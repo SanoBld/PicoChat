@@ -47,12 +47,11 @@ fun HomeScreen() {
             }
         }
 
-        // Launcher shortcut, "Share" menu, assistant card
+        // Launcher shortcut, "Share" menu, assistant card, Ctrl+N. AppNavigation has brought this tab to the front.
         val action by LaunchActions.pending.collectAsState()
         LaunchedEffect(action) {
             val a = action ?: return@LaunchedEffect
             LaunchActions.consume()
-            nav.selectTab(AppTab.Chats)
             when (a) {
                 LaunchAction.NewChat -> open(null)
                 LaunchAction.Voice -> open(null, ChatStart(dictate = true))

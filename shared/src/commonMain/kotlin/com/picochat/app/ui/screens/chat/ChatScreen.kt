@@ -59,8 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.coerceAtLeast
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.model.Conversation
@@ -71,6 +69,7 @@ import com.picochat.app.domain.Attachments
 import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.l10n.tr
+import com.picochat.app.ui.navigation.currentNav
 import com.picochat.app.ui.components.FadeSlideIn
 import com.picochat.app.ui.components.M3AppBar
 import com.picochat.app.ui.components.M3Corners
@@ -124,7 +123,7 @@ fun ChatScreen(
         mutableStateOf(TextFieldValue(draft, TextRange(draft.length)))
     }
     var files by remember(chatId) { mutableStateOf<List<Attachment>>(emptyList()) }
-    var voiceChat by remember { mutableStateOf<String?>(null) }
+    val nav = currentNav()
 
     fun target(): String = chat?.id ?: ChatStore.create().id.also(onChatCreated)
 
@@ -168,7 +167,7 @@ fun ChatScreen(
                 if (chat == null || chat.messages.isEmpty()) {
                     EmptyChat(canChat, onSuggest = { send(it) }, onOpenModels = onOpenModels, onOpenChat = onOpenChat)
                 } else {
-                    MessageList(chat, generating, busy, width)
+                    MessageList(chat, generating, busy, width) { if (canChat) ChatService.regenerate(chat) else onOpenModels() }
                 }
             }
             Box(Modifier.widthIn(max = width)) {
@@ -183,17 +182,22 @@ fun ChatScreen(
                     canSend = input.text.isNotBlank() && canChat && !busy,
                     dictateNow = start?.dictate == true && canChat,
                     onSend = { send() },
-                    onVoiceMode = { voiceChat = target() },
+                    onVoiceMode = {
+                        val id = target()
+                        nav.push("voice") { n ->
+                            VoiceModeScreen(id, onClose = { n.pop() }) {
+                                ModelMenu(onOpenModels = {
+                                    n.pop()
+                                    onOpenModels()
+                                })
+                            }
+                        }
+                    },
                 )
             }
         }
     }
 
-    voiceChat?.let { id ->
-        Dialog(onDismissRequest = { voiceChat = null }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            VoiceModeScreen(id, onClose = { voiceChat = null }) { ModelMenu(onOpenModels = { voiceChat = null; onOpenModels() }) }
-        }
-    }
     LaunchedEffect(chatId) { scope.launch { ChatStore.flush() } }
 }
 
@@ -251,7 +255,7 @@ internal fun ModelMenu(onOpenModels: () -> Unit) {
 
 /** The messages. The list follows the answer being written until the person scrolls up; an arrow brings back to the end. */
 @Composable
-private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, width: Dp) {
+private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, width: Dp, onRegenerate: () -> Unit) {
     val messages = chat.messages
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -276,7 +280,9 @@ private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, 
     }
     LaunchedEffect(chat.id, generating) {
         // The text grows smoothly between two pieces: the end stays in view on every frame
-        while (generating) {
+        // and so do the files, sources and buttons that unfold once the answer is complete
+        val end = nowMillis() + SETTLE_MS
+        while (generating || nowMillis() < end) {
             withFrameNanos { }
             if (follow && scroll.canScrollForward) scroll.scroll { scrollBy(1_000_000f) }
         }
@@ -305,7 +311,7 @@ private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, 
                             showAvatar = i == lastAnswer,
                             generating = generating && last && m.role == ChatRole.ASSISTANT,
                             last = last && !busy,
-                            onRegenerate = { ChatService.regenerate(chat) },
+                            onRegenerate = onRegenerate,
                         )
                     }
                 }
@@ -321,7 +327,7 @@ private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, 
             M3MorphSurface(
                 rest = M3Corners.all(22.dp),
                 pressed = M3Corners.all(12.dp),
-                color = s.secondaryContainer,
+                color = s.primary,
                 height = 44.dp,
                 onClick = {
                     scope.launch {
@@ -330,9 +336,10 @@ private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, 
                     }
                 },
                 modifier = Modifier.width(44.dp),
-            ) { Icon(Icons.Rounded.ArrowDownward, contentDescription = tr("jump_end"), tint = s.onSecondaryContainer) }
+            ) { Icon(Icons.Rounded.ArrowDownward, contentDescription = tr("jump_end"), tint = s.onPrimary) }
         }
     }
 }
 
 private const val FRESH_MS = 2500L
+private const val SETTLE_MS = 1000L

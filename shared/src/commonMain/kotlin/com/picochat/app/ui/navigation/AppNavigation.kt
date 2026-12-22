@@ -19,6 +19,9 @@ import androidx.compose.ui.unit.dp
 import com.picochat.app.AppContainer
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.collectAsState
+import androidx.compose.runtime.collectAsState as collectFlowAsState
+import com.picochat.app.platform.LaunchActions
+import com.picochat.app.ui.components.closeOpenMenu
 import com.picochat.app.ui.screens.home.HomeScreen
 import com.picochat.app.ui.screens.intro.IntroScreen
 import com.picochat.app.ui.screens.models.ModelsScreen
@@ -50,6 +53,10 @@ private fun MainHost() {
     val settings = AppContainer.instance.settings
     val nav = remember { NavController(startTab = settings.get(Prefs.startupTab)) }
 
+    // The Chats tab carries out what a shortcut or a share asked for
+    val asked by LaunchActions.pending.collectFlowAsState()
+    LaunchedEffect(asked) { if (asked != null) nav.selectTab(AppTab.Chats) }
+
     CompositionLocalProvider(LocalNavController provides nav) {
         Box(Modifier.fillMaxSize()) {
             // Under an opaque page the tabs are neither drawn nor animated (saves GPU and battery).
@@ -59,7 +66,7 @@ private fun MainHost() {
                     AdaptiveScaffold(
                         selectedIndex = nav.selectedTab,
                         onSelect = { nav.selectTab(it) },
-                        onEscape = { nav.pop() },
+                        onEscape = { closeOpenMenu() || nav.pop() },
                         onWideChange = { nav.wideLayout = it },
                     ) { index ->
                         TabContent(AppTab.entries[index])

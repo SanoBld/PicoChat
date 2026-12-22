@@ -169,13 +169,15 @@ fun SettingsSection(
                 translationY = (1f - progress.value) * 16f * density.density
             },
     ) {
-        Text(
-            label,
-            style = MaterialTheme.typography.titleSmall,
-            color = scheme.primary,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 32.dp, bottom = 12.dp),
-        )
+        if (label.isNotEmpty()) {
+            Text(
+                label,
+                style = MaterialTheme.typography.titleSmall,
+                color = scheme.primary,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.padding(start = 16.dp, top = 8.dp, end = 32.dp, bottom = 12.dp),
+            )
+        }
         scope.rows.forEachIndexed { i, r ->
             M3SegmentTile(index = i, count = scope.rows.size) { r() }
         }

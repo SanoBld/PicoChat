@@ -48,6 +48,7 @@ import com.picochat.app.data.model.Conversation
 import com.picochat.app.data.store.ChatStore
 import androidx.compose.runtime.collectAsState
 import com.picochat.app.l10n.tr
+import com.picochat.app.ui.components.MarkdownParser
 import com.picochat.app.ui.components.M3Corners
 import com.picochat.app.ui.components.M3DialogButtons
 import com.picochat.app.ui.components.M3EmptyState
@@ -212,7 +213,7 @@ private fun ChatRow(
     val scope = rememberCoroutineScope()
     val anchor = remember { M3MenuAnchor() }
     val title = chat.title.ifBlank { tr("new_chat") }
-    val preview = remember(chat) { chat.messages.lastOrNull { it.text.isNotBlank() }?.text.orEmpty().replace('\n', ' ') }
+    val preview = remember(chat) { chat.messages.lastOrNull { it.text.isNotBlank() }?.text.orEmpty().let { MarkdownParser.plain(it.take(400)) }.replace('\n', ' ') }
 
     fun menu() = showM3Menu(
         listOf(

@@ -114,6 +114,9 @@ private fun closeMenu() {
     MenuBus.request.value = null
 }
 
+/** Escape key: closes the open menu. False when there is none. */
+internal fun closeOpenMenu(): Boolean = (MenuBus.request.value != null).also { closeMenu() }
+
 private val ItemHeight = 48.dp
 
 /** The menu layer. It is drawn by [M3OverlayHost]. */
