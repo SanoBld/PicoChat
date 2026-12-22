@@ -17,8 +17,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.IosShare
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -30,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,17 +43,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.picochat.app.core.M3Haptic
-import com.picochat.app.core.text
+import com.picochat.app.data.backup.BackupManager
 import com.picochat.app.data.model.Conversation
 import com.picochat.app.data.store.ChatStore
 import androidx.compose.runtime.collectAsState
 import com.picochat.app.l10n.tr
+import com.picochat.app.ui.components.MarkdownParser
 import com.picochat.app.ui.components.M3Corners
 import com.picochat.app.ui.components.M3DialogButtons
 import com.picochat.app.ui.components.M3EmptyState
 import com.picochat.app.ui.components.M3MenuAnchor
 import com.picochat.app.ui.components.M3MenuItem
 import com.picochat.app.ui.components.M3MorphSurface
+import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.M3SearchField
 import com.picochat.app.ui.components.M3SegmentTile
 import com.picochat.app.ui.components.M3ShapedBox
@@ -59,6 +64,7 @@ import com.picochat.app.ui.components.showM3Menu
 import com.picochat.app.ui.navigation.LocalBottomBarSpace
 import com.picochat.app.ui.theme.m3Clickable
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** The list of chats: title, search, one connected group of rows, and the button for a new chat. */
 @Composable
@@ -88,7 +94,7 @@ fun ChatListScreen(
             M3SearchField(hint = tr("search_chats"), onChanged = { query = it }, initial = query)
             if (shown.isEmpty()) {
                 Box(Modifier.fillMaxSize().padding(bottom = barSpace + 72.dp), contentAlignment = Alignment.Center) {
-                    M3EmptyState(Icons.Rounded.Forum, tr("chats_empty"))
+                    M3EmptyState(Icons.Rounded.Forum, tr(if (query.isEmpty()) "chats_empty" else "no_results"))
                 }
             } else {
                 LazyColumn(
@@ -204,13 +210,18 @@ private fun ChatRow(
     modifier: Modifier = Modifier,
 ) {
     val scheme = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
     val anchor = remember { M3MenuAnchor() }
     val title = chat.title.ifBlank { tr("new_chat") }
-    val preview = remember(chat) { chat.messages.lastOrNull { it.text.isNotBlank() }?.text.orEmpty().replace('\n', ' ') }
+    val preview = remember(chat) { chat.messages.lastOrNull { it.text.isNotBlank() }?.text.orEmpty().let { MarkdownParser.plain(it.take(400)) }.replace('\n', ' ') }
 
     fun menu() = showM3Menu(
         listOf(
-            listOf(M3MenuItem(tr("rename"), icon = Icons.Rounded.Edit, onTap = onRename)),
+            listOf(
+                M3MenuItem(tr("rename"), icon = Icons.Rounded.Edit, onTap = onRename),
+                M3MenuItem(tr("export"), icon = Icons.Rounded.IosShare, onTap = { scope.launch { BackupManager.exportChat(chat) } }),
+                M3MenuItem(tr("import"), icon = Icons.Rounded.Download, onTap = { scope.launch { importChat() } }),
+            ),
             listOf(M3MenuItem(tr("delete"), icon = Icons.Rounded.DeleteOutline, destructive = true, onTap = onDelete)),
         ),
         anchor = anchor.rect,
@@ -255,5 +266,14 @@ private fun ChatRow(
                 Icon(Icons.Rounded.MoreVert, contentDescription = tr("more"), tint = scheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+/** Reads a chat file and says how it went. Nothing is said when the person cancels. */
+private suspend fun importChat() {
+    try {
+        if (BackupManager.importFile() != null) M3Overlay.toast(tr("imported"))
+    } catch (_: BackupManager.InvalidFile) {
+        M3Overlay.toast(tr("import_failed"))
     }
 }

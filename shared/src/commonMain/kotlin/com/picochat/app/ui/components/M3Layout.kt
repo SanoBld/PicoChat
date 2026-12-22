@@ -60,6 +60,8 @@ fun M3AppBar(
     /** How many buttons [actions] holds: they are glued to the back button in one group. */
     actionCount: Int = 0,
     actions: @Composable RowScope.() -> Unit = {},
+    /** At the far end of the bar (the model menu of the chat). */
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val hasSub = !subtitle.isNullOrEmpty()
@@ -98,6 +100,10 @@ fun M3AppBar(
                     color = scheme.onSurfaceVariant,
                 )
             }
+        }
+        if (trailing != null) {
+            Spacer(Modifier.width(8.dp))
+            trailing()
         }
     }
 }

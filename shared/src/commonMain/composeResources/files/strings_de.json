@@ -770,5 +770,6 @@
  "md_show_image": "Bild anzeigen",
   "det_size": "Größe",
   "det_file": "Datei",
-  "det_context": "Kontext"
+  "det_context": "Kontext",
+ "jump_end": "Zur neuesten Nachricht"
 }

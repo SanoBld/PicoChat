@@ -123,6 +123,16 @@ object MapService {
         return parseRoute(AppJson.parseToJsonElement(client.get(url).bodyAsText()))
     }
 
+    /** The route through the points of a card the person edited, ready to merge into it. Null when there is none. */
+    suspend fun reroute(points: List<Pair<Double, Double>>, mode: String): JsonObject? {
+        val r = routeVia(points.map { (lat, lon) -> GeoPoint(lat, lon) }, mode) ?: return null
+        return buildJsonObject {
+            put("km", r.km)
+            put("min", r.minutes)
+            put("pts", JsonArray(r.points.map(::point)))
+        }
+    }
+
     internal fun parseRoute(j: JsonElement): MapRoute? {
         val r = j.at("routes").list().firstOrNull() ?: return null
         val coords = r.at("geometry").at("coordinates").list().mapNotNull { c ->

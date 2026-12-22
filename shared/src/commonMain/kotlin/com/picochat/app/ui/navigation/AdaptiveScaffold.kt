@@ -1,5 +1,7 @@
 package com.picochat.app.ui.navigation
 
+import com.picochat.app.platform.LaunchAction
+import com.picochat.app.platform.LaunchActions
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -381,6 +383,9 @@ private fun WideLayout(
                     command && event.key == Key.One -> { onSelect(0); true }
                     command && event.key == Key.Two -> { onSelect(1); true }
                     command && event.key == Key.Three -> { onSelect(2); true }
+                    command && event.key == Key.N -> { LaunchActions.post(LaunchAction.NewChat); true }
+                    command && event.key == Key.M -> { onSelect(AppTab.Models.ordinal); true }
+                    command && event.key == Key.Comma -> { onSelect(AppTab.Settings.ordinal); true }
                     event.key == Key.Escape -> onEscape()
                     event.key == Key.F5 -> { onRefresh(); true }
                     else -> false

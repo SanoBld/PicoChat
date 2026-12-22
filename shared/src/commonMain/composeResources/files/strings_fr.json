@@ -770,5 +770,6 @@
  "md_show_image": "Afficher l’image",
   "det_size": "Taille",
   "det_file": "Fichier",
-  "det_context": "Contexte"
+  "det_context": "Contexte",
+ "jump_end": "Revenir au dernier message"
 }
