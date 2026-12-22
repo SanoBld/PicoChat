@@ -89,7 +89,7 @@ fun StoragePage(nav: NavController) {
     val parts = listOf(
         Part(tr("nav_models"), installed.sumOf { it.sizeBytes }, s.primary),
         Part(tr("st_chats"), chatSizes.values.sum(), s.tertiary),
-        Part(tr("st_memory"), memories.sumOf { it.text.encodeToByteArray().size + 1L }, s.secondary),
+        Part(tr("st_memory"), memories.sumOf { it.text.encodeToByteArray().size + 1L }, s.outline),
     )
 
     SettingsPageFrame(nav, tr("set_storage")) {

@@ -767,5 +767,8 @@
   "st_cleaned": "Unfinished downloads deleted",
  "demo_model": "Demo mode",
  "more": "More options",
- "md_show_image": "Show image"
+ "md_show_image": "Show image",
+  "det_size": "Size",
+  "det_file": "File",
+  "det_context": "Context"
 }

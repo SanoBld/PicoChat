@@ -1,6 +1,7 @@
+// First launch.
+// Ported from Flutter: lib/screens/intro_screen.dart, in the look of LastStats' onboarding
 package com.picochat.app.ui.screens.intro
 
-import com.picochat.app.data.model.recommendedModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -38,20 +39,30 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Downloading
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.PhonelinkLock
+import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -77,26 +88,45 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.picochat.app.AppContainer
 import com.picochat.app.core.L
+import com.picochat.app.core.LocaleManager
 import com.picochat.app.core.M3Haptic
 import com.picochat.app.core.PlatformCaps
+import com.picochat.app.core.SupportedLocales
 import com.picochat.app.core.rememberHaptics
 import com.picochat.app.core.tx
 import com.picochat.app.data.model.formatBytes
+import com.picochat.app.data.model.recommendedModels
+import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.collectAsState
+import com.picochat.app.data.sync.SyncCategory
+import com.picochat.app.data.sync.SyncService
+import com.picochat.app.domain.DeviceData
+import com.picochat.app.domain.DownloadState
 import com.picochat.app.domain.ModelManager
+import com.picochat.app.domain.NotifService
+import com.picochat.app.domain.WebSearch
 import com.picochat.app.l10n.tr
+import com.picochat.app.platform.PhoneSource
 import com.picochat.app.ui.components.ExpressiveSwitch
+import com.picochat.app.ui.components.ImportMemorySheet
 import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3Chip
 import com.picochat.app.ui.components.M3CookieBadge
 import com.picochat.app.ui.components.M3LabelButton
 import com.picochat.app.ui.components.M3LinearProgress
+import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.M3PressCard
+import com.picochat.app.ui.components.PicoFace
 import com.picochat.app.ui.navigation.PlatformBackHandler
+import com.picochat.app.ui.screens.models.TaskProgress
+import com.picochat.app.ui.screens.models.errorText
 import com.picochat.app.ui.screens.settings.SettingField
 import com.picochat.app.ui.screens.settings.SettingTile
 import com.picochat.app.ui.screens.settings.SettingsSection
+import com.picochat.app.ui.screens.settings.SettingsSectionScope
+import com.picochat.app.ui.screens.settings.SyncPairPanel
+import com.picochat.app.ui.screens.settings.categoryRows
 import com.picochat.app.ui.theme.AccentSwatches
 import com.picochat.app.ui.theme.LocalReducedMotion
 import com.picochat.app.ui.theme.m3Clickable
@@ -105,20 +135,27 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
 
-private const val PAGES = 5
+private enum class IntroStep { Welcome, Privacy, Style, About, Access, Sync, Model, Ready }
 
 /**
- * First launch, five steps: welcome, privacy, style, first model, name. Every choice is saved at once.
- * Skip and Finish only close the tour, after a short welcome.
+ * First launch: welcome and language, privacy, style, about you, access to the phone, sync, first model, ready.
+ * Choices are saved at once. What the person wrote about themselves is saved when the tour closes, skipped or not.
  */
 @Composable
 fun IntroScreen(onDone: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val reduced = LocalReducedMotion.current
+    // Only a phone has contacts, messages and a calendar to share.
+    val steps = remember { IntroStep.entries.filter { it != IntroStep.Access || DeviceData.supported } }
     var page by rememberSaveable { mutableStateOf(0) }
+    var name by rememberSaveable { mutableStateOf(Prefs.userName.value) }
+    var work by rememberSaveable { mutableStateOf("") }
+    var likes by rememberSaveable { mutableStateOf("") }
+    var instructions by rememberSaveable { mutableStateOf("") }
     var welcoming by remember { mutableStateOf(false) }
 
     fun finish() {
+        saveAbout(name, work, likes, instructions)
         if (reduced) onDone() else welcoming = true
     }
 
@@ -135,7 +172,7 @@ fun IntroScreen(onDone: () -> Unit) {
     ) {
         Column(Modifier.widthIn(max = 600.dp).fillMaxSize()) {
             M3LinearProgress(
-                value = (page + 1).toFloat() / PAGES,
+                value = (page + 1).toFloat() / steps.size,
                 minHeight = 6.dp,
                 modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp),
             )
@@ -143,9 +180,9 @@ fun IntroScreen(onDone: () -> Unit) {
                 Modifier.fillMaxWidth().heightIn(min = 54.dp).padding(start = 20.dp, end = 12.dp, top = 10.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("${page + 1}/$PAGES", color = scheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Text("${page + 1}/${steps.size}", color = scheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.weight(1f))
-                if (page < PAGES - 1) {
+                if (page < steps.lastIndex) {
                     M3LabelButton(label = tr("intro_skip"), onClick = { finish() }, kind = M3ButtonKind.Text, height = 40.dp)
                 }
             }
@@ -164,12 +201,15 @@ fun IntroScreen(onDone: () -> Unit) {
                 },
                 label = "onboardingPage",
             ) { index ->
-                when (index) {
-                    0 -> WelcomeStep()
-                    1 -> PrivacyStep()
-                    2 -> StyleStep()
-                    3 -> ModelStep()
-                    else -> NameStep()
+                when (steps[index]) {
+                    IntroStep.Welcome -> WelcomeStep()
+                    IntroStep.Privacy -> PrivacyStep()
+                    IntroStep.Style -> StyleStep()
+                    IntroStep.About -> AboutStep(name, { name = it }, work, { work = it }, likes, { likes = it }, instructions, { instructions = it })
+                    IntroStep.Access -> AccessStep()
+                    IntroStep.Sync -> SyncStep()
+                    IntroStep.Model -> ModelStep()
+                    IntroStep.Ready -> ReadyStep()
                 }
             }
 
@@ -186,7 +226,7 @@ fun IntroScreen(onDone: () -> Unit) {
                     )
                 }
                 Spacer(Modifier.weight(1f))
-                val last = page == PAGES - 1
+                val last = page == steps.lastIndex
                 M3LabelButton(
                     label = if (last) tr("intro_start") else tr("intro_next"),
                     onClick = { if (last) finish() else page += 1 },
@@ -197,13 +237,23 @@ fun IntroScreen(onDone: () -> Unit) {
     }
 }
 
+/** Saves the answers of the "about you" step. The ones left empty change nothing. */
+internal fun saveAbout(name: String, work: String, likes: String, instructions: String) {
+    name.trim().takeIf { it.isNotEmpty() }?.let {
+        Prefs.userName.set(it)
+        MemoryStore.add("Name: $it")
+    }
+    work.trim().takeIf { it.isNotEmpty() }?.let { MemoryStore.add("Work/studies: $it") }
+    likes.trim().takeIf { it.isNotEmpty() }?.let { MemoryStore.add("Interests: $it") }
+    instructions.trim().takeIf { it.isNotEmpty() }?.let { Prefs.systemPrompt.set(it) }
+}
+
 @Composable
 private fun WelcomeStep() {
-    Step(Icons.Rounded.Forum, tr("intro1_t"), tr("intro1_s")) {
-        SettingsSection("") {
-            row { SettingTile(title = tr("intro4_a_t"), subtitle = tr("intro4_a_s"), icon = Icons.Rounded.ChatBubble) }
-            row { SettingTile(title = tr("intro4_b_t"), subtitle = tr("intro4_b_s"), icon = Icons.Rounded.Palette) }
-        }
+    val code by LocaleManager.code.collectFlowAsState()
+    Step(Icons.Rounded.Forum, tr("intro1_t"), tr("intro1_s"), badge = { PicoFace(34.dp, it) }) {
+        Label(tr("set_language"))
+        Chips(SupportedLocales.map { it.code to "${it.flag} ${it.nativeName}" }, code) { LocaleManager.apply(it) }
     }
 }
 
@@ -211,10 +261,109 @@ private fun WelcomeStep() {
 private fun PrivacyStep() {
     Step(Icons.Rounded.Lock, tr("intro2_t"), tr("intro2_s")) {
         SettingsSection("") {
-            row { SettingTile(title = tr("priv_local"), icon = Icons.Rounded.PhoneAndroid) }
-            row { SettingTile(title = tr("priv_net"), icon = Icons.Rounded.Public) }
+            point(Icons.Rounded.PhoneAndroid, "pv_1_t", "pv_1_s")
+            point(Icons.Rounded.CloudOff, "pv_2_t", "pv_2_s")
+            point(Icons.Rounded.PersonOff, "pv_4_t", "pv_4_s")
         }
     }
+}
+
+private fun SettingsSectionScope.point(icon: ImageVector, title: String, text: String) = row {
+    SettingTile(title = tr(title), subtitle = tr(text), icon = icon)
+}
+
+/** Chips on as many lines as needed, one selected. */
+@Composable
+private fun Chips(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for ((id, label) in options) M3Chip(label, selected = id == selected, onSelected = { onSelect(id) })
+    }
+}
+
+/** Optional answers that go to the memory, and the search engine. */
+@Composable
+private fun AboutStep(
+    name: String, onName: (String) -> Unit,
+    work: String, onWork: (String) -> Unit,
+    likes: String, onLikes: (String) -> Unit,
+    instructions: String, onInstructions: (String) -> Unit,
+) {
+    var importing by remember { mutableStateOf(false) }
+    Step(Icons.Rounded.Badge, tr("onb_title"), tr("onb_sub")) {
+        SettingsSection("") {
+            row { SettingField(tr("onb_q_name"), name, hint = tr("ap_name_hint"), onChange = onName) }
+            row { SettingField(tr("onb_q_work"), work, onChange = onWork) }
+            row { SettingField(tr("onb_q_likes"), likes, onChange = onLikes) }
+            row { SettingField(tr("onb_q_ai"), instructions, hint = tr("cs_system_prompt_hint"), minLines = 2, onChange = onInstructions) }
+        }
+        Spacer(Modifier.height(12.dp))
+        M3LabelButton(tr("im_btn"), { importing = true }, kind = M3ButtonKind.Tonal, icon = Icons.Rounded.AutoAwesome, height = 48.dp)
+        Spacer(Modifier.height(20.dp))
+        Label(tr("engine_title"))
+        Chips(WebSearch.engines.toList(), Prefs.searchEngine.value) { Prefs.searchEngine.set(it) }
+    }
+    if (importing) ImportMemorySheet { importing = false }
+}
+
+/** What the assistant may read on the phone. Everything starts off. */
+@Composable
+private fun AccessStep() {
+    val scope = rememberCoroutineScope()
+    Step(Icons.Rounded.PhonelinkLock, tr("intro_acc_t"), tr("intro_acc_s")) {
+        for ((icon, key, source) in phoneSources) {
+            val pref = DeviceData.pref(source)
+            OnbSwitch(
+                tr("acc_$key"), pref.value,
+                { on ->
+                    if (!on) pref.set(false) else scope.launch {
+                        val granted = DeviceData.enable(source)
+                        // Notifications are granted on a screen of Android, the answer comes later.
+                        if (granted || source == PhoneSource.NOTIFICATIONS) pref.set(true) else M3Overlay.toast(tr("acc_denied"))
+                    }
+                },
+                icon = icon, sub = tr("acc_${key}_sub"),
+            )
+        }
+        OnbSwitch(
+            tr("n_progress"), Prefs.notifProgress.value,
+            { on ->
+                Prefs.notifProgress.set(on)
+                if (on) scope.launch { NotifService.requestPermission() }
+            },
+            icon = Icons.Rounded.Downloading, sub = tr("n_progress_sub"),
+        )
+        Hint(tr("acc_note"))
+    }
+}
+
+private val phoneSources = listOf(
+    Triple(Icons.Rounded.Contacts, "contacts", PhoneSource.CONTACTS),
+    Triple(Icons.Rounded.Sms, "sms", PhoneSource.SMS),
+    Triple(Icons.Rounded.NotificationsActive, "notif", PhoneSource.NOTIFICATIONS),
+    Triple(Icons.Rounded.Event, "cal", PhoneSource.CALENDAR),
+)
+
+/** Pairs this device with another one, then what they share. */
+@Composable
+private fun SyncStep() {
+    val sync by SyncService.config.collectFlowAsState()
+    Step(Icons.Rounded.Sync, tr("intro_sync_t"), tr("intro_sync_s")) {
+        SyncPairPanel()
+        if (sync.secret.isEmpty()) {
+            Hint(tr("intro_sync_later"))
+        } else {
+            SettingsSection(tr("intro_sync_note"), Modifier.padding(top = 16.dp)) {
+                categoryRows(sync.categories) { next ->
+                    for (c in SyncCategory.all) if ((c in next) != (c in sync.categories)) SyncService.setCategory(c, c in next)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Hint(text: String) {
+    Text(text, Modifier.padding(start = 4.dp, top = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /** Theme and accent colour, as in the first steps of LastStats. */
@@ -289,55 +438,60 @@ private fun ModelStep() {
     val tasks by ModelManager.tasks.collectFlowAsState()
     val scope = rememberCoroutineScope()
     val model = remember { recommendedModels.minBy { it.approxMb } }
-    val task = tasks.values.firstOrNull { it.repo == model.repo }
+    val all = tasks.values.filter { it.repo == model.repo }
+    val task = all.firstOrNull { it.state != DownloadState.FAILED }
     val done = installed.any { it.repo == model.repo }
-    var failed by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var starting by remember { mutableStateOf(false) }
     Step(Icons.Rounded.CloudDownload, tr("intro3_t"), tr("intro3_s")) {
         M3PressCard {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(model.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
-                    "${model.maker} · ${model.params} · ~${formatBytes(model.approxMb * 1024L * 1024L)}",
+                    "${tr(model.blurbKey)} · ${model.params} · ~${formatBytes(model.approxMb * 1024L * 1024L)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 when {
                     done -> M3Chip(tr("intro3_done"), selected = true, onSelected = null, icon = Icons.Rounded.Check)
-                    task != null -> M3LinearProgress(value = task.progress, modifier = Modifier.fillMaxWidth())
+                    task != null -> TaskProgress(task)
                     else -> M3LabelButton(
                         tr("intro3_download"),
                         kind = M3ButtonKind.Tonal,
                         icon = Icons.Rounded.Download,
                         expand = true,
+                        loading = starting,
                         onClick = {
-                            failed = false
-                            scope.launch {
+                            error = null
+                            if (!starting) scope.launch {
+                                starting = true
                                 try {
                                     ModelManager.downloadDefault(model.repo)
                                 } catch (e: CancellationException) {
                                     throw e
-                                } catch (_: Exception) {
-                                    failed = true
+                                } catch (e: Exception) {
+                                    error = errorText(e)
+                                } finally {
+                                    starting = false
                                 }
                             }
                         },
                     )
                 }
-                if (failed) Text(tr("err_t_other"), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                val problem = error ?: all.firstOrNull()?.takeIf { task == null && !done }?.let { errorText(it.error) }
+                if (problem != null) Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             }
         }
-        Spacer(Modifier.height(12.dp))
-        Text(tr("intro3_later"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Hint(tr("intro3_later"))
     }
 }
 
 @Composable
-private fun NameStep() {
-    val settings = AppContainer.instance.settings
-    val name by settings.collectAsState(Prefs.userName)
-    Step(Icons.Rounded.CheckCircle, tr("intro4_t"), tr("intro4_s")) {
-        SettingsSection(tr("onb_q_name")) {
-            row { SettingField(tr("ap_name"), name, hint = tr("ap_name_hint")) { settings.put(Prefs.userName, it) } }
+private fun ReadyStep() {
+    Step(Icons.Rounded.RocketLaunch, tr("intro4_t"), tr("intro4_s")) {
+        SettingsSection("") {
+            point(Icons.Rounded.ChatBubble, "intro4_a_t", "intro4_a_s")
+            point(Icons.Rounded.Tune, "intro4_b_t", "intro4_b_s")
         }
     }
 }
@@ -365,7 +519,14 @@ private fun OnbReveal(delayMs: Int = 0, content: @Composable () -> Unit) {
 
 /** Scaffold of one step: a header card, then the content. */
 @Composable
-private fun Step(icon: ImageVector, title: String, subtitle: String, content: @Composable () -> Unit) {
+private fun Step(
+    icon: ImageVector,
+    title: String,
+    subtitle: String,
+    /** Drawn in place of the icon, in the colour it gets. */
+    badge: (@Composable (Color) -> Unit)? = null,
+    content: @Composable () -> Unit,
+) {
     val scheme = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
@@ -380,7 +541,8 @@ private fun Step(icon: ImageVector, title: String, subtitle: String, content: @C
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 M3CookieBadge(color = scheme.primary, size = 56.dp) {
-                    Icon(icon, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(28.dp))
+                    if (badge != null) badge(scheme.onPrimary)
+                    else Icon(icon, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(28.dp))
                 }
                 Spacer(Modifier.size(16.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -255,7 +255,7 @@ object Prefs {
         listOf(systemPrompt, temperature, maxTokens, contextSize, answerLength).forEach { it.resetToDefault() }
         listOf(
             streamResponses, autoCommands, reasoningMode, ultraMode, unlimited, showSteps, stepsOpen, autoSpeak,
-            webSearch, webAuto, webAsk, webMaxSources, searchEngine,
+            webSearch, webAuto, webAsk, webMaxSources, searchEngine, autoTitle, sendOnEnter, devMode, assistModel,
         ).forEach { it.resetToDefault() }
     }
 

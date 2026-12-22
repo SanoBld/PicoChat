@@ -767,5 +767,8 @@
   "st_cleaned": "Téléchargements inachevés supprimés",
  "demo_model": "Mode démo",
  "more": "Plus d’options",
- "md_show_image": "Afficher l’image"
+ "md_show_image": "Afficher l’image",
+  "det_size": "Taille",
+  "det_file": "Fichier",
+  "det_context": "Contexte"
 }
