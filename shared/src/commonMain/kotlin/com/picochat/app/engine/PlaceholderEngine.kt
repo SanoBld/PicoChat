@@ -14,7 +14,7 @@ class PlaceholderEngine : InferenceEngine {
     override val loadedModelId: String? = null
     private var stopped = false
 
-    override suspend fun load(model: InstalledModel, contextSize: Int) = Unit
+    override suspend fun load(model: InstalledModel, contextSize: Int, projectorPath: String?) = Unit
 
     override fun generate(history: List<ChatMessage>, options: GenerationOptions): Flow<String> = flow {
         stopped = false
