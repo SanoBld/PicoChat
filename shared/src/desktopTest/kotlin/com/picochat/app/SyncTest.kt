@@ -162,7 +162,7 @@ class SyncTest {
         }
         until("chat received") { ChatStore.get(theirs.id) != null }
         until("memory") { MemoryStore.facts() == listOf("Lives in Lyon") }
-        until("settings") { Prefs.temperature.value == 0.3 && Prefs.accent.value == 0xFF112233.toInt() }
+        until("settings") { Prefs.temperature.value == 0.3 && Prefs.accent.value == "#112233" }
 
         // Changes made here travel: a setting, a message, a deletion
         Prefs.temperature.set(0.9)
