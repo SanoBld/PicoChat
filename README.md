@@ -50,11 +50,17 @@ AppImage / zip (x64, arm64), macOS dmg + zip (arm64, x64), unsigned iOS ipa.
 
 ## Design
 
-`MaterialExpressiveTheme` + `MotionScheme.expressive()` (Compose Multiplatform 1.12, Material 3 1.5 alphas).
-Colours: Material You wallpaper colours on Android 12+ (`systemColorScheme()`), otherwise a MaterialKolor palette built from the accent colour
-(`ui/theme/Theme.kt`). Navigation: bar (phone), rail (tablet), rail + list + chat (wide window).
+Everything visual comes from LastStats, with the same names: `ui/theme` (colours, 7 colour styles, fonts, shapes,
+motion, haptics), `ui/components` (`M3*` buttons, cards, menus, dialogs), `ui/navigation` (bottom bar on phones, rail
+on wide windows, page transitions) and `ui/screens/settings/AppearancePage.kt`. A fix made in one app can be copied to
+the other. `desktopApp` draws its own title bar with the theme.
 
 ## Languages
 
 `shared/src/commonMain/composeResources/files/strings_{en,fr,es,de}.json`.
 Use `tr("key")` or `tr("key", mapOf("name" to x))`.
+The pieces copied from LastStats use `tx("key")` and `files/strings/{en,fr,es,de}.json`.
+
+## License
+
+GNU GPL v3, © 2026 Sano Bld. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
