@@ -64,8 +64,8 @@ jobs:
           {
             echo '### Build errors'
             echo '```'
-            grep -E '^e: |: error: ' build.log | sed -E 's#^e: ##; s#(file://)?[^ ]*/(shared|androidApp|desktopApp|llama|iosApp)/#\2/#' | awk '!seen[$0]++' | head -80
-            grep -E 'What went wrong' -A2 build.log | head -12
+            grep -E '^e: |: (fatal +)?error|^ERROR: ' build.log | sed -E 's#^e: ##; s#(file://)?[^ ]*/(shared|androidApp|desktopApp|llama|iosApp)/#\2/#' | awk '!seen[$0]++' | head -80 || true
+            grep -E 'What went wrong' -A6 build.log | head -20 || true
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
