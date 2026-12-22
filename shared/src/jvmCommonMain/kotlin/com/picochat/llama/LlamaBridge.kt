@@ -33,13 +33,16 @@ object LlamaBridge {
 
     @JvmStatic external fun systemInfo(): String
 
-    /** Returns a handle, or throws IllegalStateException. Strings are UTF-8 bytes. */
-    @JvmStatic external fun nativeLoad(path: ByteArray, contextSize: Int, threads: Int): Long
+    /** Returns a handle, or throws IllegalStateException. Strings are UTF-8 bytes. [projector]: vision model, or null. */
+    @JvmStatic external fun nativeLoad(path: ByteArray, projector: ByteArray?, contextSize: Int, threads: Int): Long
+
+    @JvmStatic external fun nativeHasVision(handle: Long): Boolean
 
     @JvmStatic external fun nativeGenerate(
         handle: Long,
-        roles: Array<String>,
+        roles: Array<ByteArray>,
         contents: Array<ByteArray>,
+        images: Array<ByteArray>,
         temperature: Float,
         maxTokens: Int,
         callback: TokenCallback,

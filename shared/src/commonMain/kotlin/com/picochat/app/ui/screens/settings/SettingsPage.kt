@@ -25,6 +25,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.Assistant
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.PhonelinkLock
+import androidx.compose.material.icons.rounded.SettingsBackupRestore
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.TravelExplore
+import com.picochat.app.data.cloud.CloudStore
+import com.picochat.app.data.sync.SyncService
+import com.picochat.app.util.platformName
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -95,6 +106,14 @@ object SettingsPages {
             "language" -> nav.push("settings_language") { LanguagePage(it) }
             "chat" -> nav.push("settings_chat") { ChatSettingsPage(it) }
             "memory" -> nav.push("settings_memory") { MemoryPage(it) }
+            "assistant" -> nav.push("settings_assistant") { AssistantPage(it) }
+            "context" -> nav.push("settings_context") { ContextPage(it) }
+            "access" -> nav.push("settings_access") { AccessSettingsPage(it) }
+            "notifications" -> nav.push("settings_notifications") { NotificationsSettingsPage(it) }
+            "background" -> nav.push("settings_background") { BackgroundPage(it) }
+            "cloud" -> nav.push("settings_cloud") { CloudPage(it) }
+            "sync" -> nav.push("settings_sync") { SyncPage(it) }
+            "backup" -> nav.push("settings_backup") { BackupPage(it) }
             "hf" -> nav.push("settings_hf") { HfPage(it) }
             "battery" -> nav.push("settings_battery") { BatterySaverPage(it) }
             "storage" -> nav.push("settings_storage") { StoragePage(it) }
@@ -132,6 +151,7 @@ private class CardData(
 /** Sections of the settings home, in order, as Metrolist's root groups. */
 private enum class SettingsGroup(val title: () -> String) {
     Assistant({ tr("set_my_ai") }),
+    Phone({ tr("set_phone") }),
     Interface({ tx("set_grp_interface") }),
     Data({ tx("set_grp_data") }),
     About({ tx("set_grp_about") }),
@@ -151,16 +171,35 @@ private fun quickLinks(): List<QuickLink> = listOf(
 )
 
 private fun buildCards(): List<CardData> = buildList {
+    add(CardData("cloud", Icons.Rounded.Cloud, { tr("cloud_title") }, { cloudSummary() }, SettingsKeywords.cloud, SettingsGroup.Assistant))
     add(CardData("chat", Icons.Rounded.ChatBubble, { tr("set_chat") }, { tr("set_chat_sub") }, SettingsKeywords.chat, SettingsGroup.Assistant))
     add(CardData("memory", Icons.Rounded.Psychology, { tr("memory_title") }, { tr("memory_sub") }, SettingsKeywords.memory, SettingsGroup.Assistant))
+    add(CardData("context", Icons.Rounded.TravelExplore, { tr("set_context") }, { tr("set_context_sub") }, SettingsKeywords.context, SettingsGroup.Assistant))
     add(CardData("hf", Icons.Rounded.CloudDownload, { tr("set_hf") }, { tr("set_hf_sub") }, SettingsKeywords.hf, SettingsGroup.Assistant))
+    if (platformName == "android") {
+        add(CardData("assistant", Icons.Rounded.Assistant, { tr("set_assistant") }, { tr("set_assistant_sub") }, SettingsKeywords.assistant, SettingsGroup.Phone))
+        add(CardData("access", Icons.Rounded.PhonelinkLock, { tr("acc_title") }, { tr("acc_sub") }, SettingsKeywords.access, SettingsGroup.Phone))
+    }
+    add(CardData("notifications", Icons.Rounded.Notifications, { tr("n_title") }, { tr("n_sub") }, SettingsKeywords.notifications, SettingsGroup.Phone))
+    add(CardData("background", Icons.Rounded.Layers, { tr("bg_title") }, { tr("bg_sub") }, SettingsKeywords.background, SettingsGroup.Phone))
     add(CardData("appearance", Icons.Rounded.Palette, { L.settingsAppearance }, { L.settingsCardAppearanceSub }, SettingsKeywords.appearance, SettingsGroup.Interface))
     add(CardData("startup", Icons.Rounded.RocketLaunch, { L.settingsStartupPage }, { tx("ui_choose_the_tab_display") }, SettingsKeywords.startup, SettingsGroup.Interface))
     add(CardData("language", Icons.Rounded.Translate, { L.settingsLanguage }, { supportedLocaleFor(LocaleManager.code.value).nativeName }, SettingsKeywords.language, SettingsGroup.Interface))
     add(CardData("battery", Icons.Rounded.BatterySaver, { tx("ui_battery_saver") }, { tx("ui_save_battery_fewer_eff") }, SettingsKeywords.battery, SettingsGroup.Interface))
+    add(CardData("sync", Icons.Rounded.Sync, { tr("sync_title") }, { syncSummary() }, SettingsKeywords.sync, SettingsGroup.Data))
+    add(CardData("backup", Icons.Rounded.SettingsBackupRestore, { tr("bk_title") }, { tr("bk_sub") }, SettingsKeywords.backup, SettingsGroup.Data))
     add(CardData("storage", Icons.Rounded.Storage, { tr("set_storage") }, { tr("set_storage_sub") }, SettingsKeywords.storage, SettingsGroup.Data))
     add(CardData("privacy", Icons.Rounded.Lock, { tr("set_privacy") }, { tr("set_privacy_sub") }, SettingsKeywords.privacy, SettingsGroup.Data))
     add(CardData("about", Icons.Rounded.Info, { tr("set_about") }, { tr("set_about_sub") }, SettingsKeywords.about, SettingsGroup.About))
+}
+
+private fun cloudSummary(): String =
+    if (Prefs.cloudEnabled.value) tr("set_cloud_on", mapOf("n" to "${CloudStore.accounts.value.size}")) else tr("set_off")
+
+private fun syncSummary(): String = when {
+    !SyncService.configured -> tr("sync_sub")
+    SyncService.connectedCount > 0 -> tr("sync_status_on", mapOf("n" to "${SyncService.connectedCount}"))
+    else -> tr("sync_status_wait")
 }
 
 /** The settings tab. */

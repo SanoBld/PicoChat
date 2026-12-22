@@ -41,6 +41,18 @@ val generateBuildInfo = tasks.register("generateBuildInfo") {
     }
 }
 
+/** Native library of sherpa-onnx for the computer that builds, like compose.desktop.currentOs. None for Windows on ARM. */
+fun sherpaNative(): String? {
+    val os = System.getProperty("os.name").lowercase()
+    val arm = System.getProperty("os.arch").lowercase() in setOf("aarch64", "arm64")
+    val target = when {
+        "win" in os -> if (arm) return null else "win-x64"
+        "mac" in os -> if (arm) "osx-aarch64" else "osx-x64"
+        else -> if (arm) "linux-aarch64" else "linux-x64"
+    }
+    return "sherpa-onnx-native-lib-$target"
+}
+
 // Search index of the settings pages (task generateSettingsIndex).
 apply(from = "settings-index.gradle.kts")
 
@@ -86,6 +98,7 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.androidx.core.ktx)
             implementation(libs.androidx.work)
+            implementation("com.k2fsa.sherpa:sherpa-onnx:${libs.versions.sherpa.get()}@aar") // offline voice
             implementation(libs.coroutines.android)
             implementation(libs.pdfbox.android)
         }
@@ -101,6 +114,7 @@ kotlin {
             implementation(compose.components.resources)
             implementation(libs.coroutines.core)
             implementation(libs.serialization.json)
+            implementation(libs.datetime)
             implementation(libs.okio)
             implementation(libs.materialkolor)
             implementation(libs.datetime)
@@ -124,6 +138,8 @@ kotlin {
         named("desktopMain") {
             dependencies {
                 implementation(compose.desktop.currentOs)
+                implementation("com.k2fsa.sherpa:sherpa-onnx:${libs.versions.sherpa.get()}@jar") // offline voice
+                sherpaNative()?.let { runtimeOnly("com.k2fsa.sherpa:$it:${libs.versions.sherpa.get()}@jar") }
                 implementation(libs.coroutines.swing)
                 implementation(libs.pdfbox)
             }

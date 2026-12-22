@@ -70,7 +70,7 @@ compose.desktop {
                 iconFile.set(project.file("icons/icon.ico"))
                 menuGroup = "PicoChat"
                 // Same id as the Inno Setup installer (desktopApp/installer.iss)
-                upgradeUuid = "8D2F0A64-5B0E-4F7E-9A1C-7A3D6F5E2B10"
+                upgradeUuid = "45FD41E5-7804-4F29-B36C-5C8B95DDEA9E"
                 shortcut = true
             }
             macOS {

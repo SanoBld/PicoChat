@@ -186,7 +186,7 @@ object Prefs {
     val voiceEngine = reg(StringPref("voiceEngine", "whisper"))
     /** "tiny", "base" or "small". */
     val voiceModel = reg(StringPref("voiceModel", "base"))
-    val voiceNeural = reg(BoolPref("voiceNeural", false))
+    val voiceNeural = reg(BoolPref("voiceNeural", true))
     val autoSpeak = reg(BoolPref("autoSpeak", false))
     /** Model of the Android assistant, "" = same as the app. */
     val assistModel = reg(StringPref("assistModel", ""))

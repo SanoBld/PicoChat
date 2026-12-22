@@ -1,23 +1,44 @@
 name: Bug report
-description: Something does not work
-labels: [bug]
+description: Something does not work as expected
+labels: ["bug"]
 body:
   - type: textarea
     id: what
     attributes:
-      label: "What happened?"
-      description: "Steps to reproduce and what you expected"
+      label: What happens?
+      description: What you see, and what you expected. Add a screenshot if you can.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to reproduce it
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options: [Android, Windows, macOS, Linux, iPhone / iPad]
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: "PicoChat version"
+      label: PicoChat version
+      placeholder: "0.1.0"
+    validations:
+      required: true
   - type: input
     id: device
     attributes:
-      label: "Device and Android version"
+      label: Device and system version
+      placeholder: "Pixel 8, Android 16"
   - type: input
     id: model
     attributes:
-      label: "Model used (local GGUF or cloud)"
+      label: Model used
+      placeholder: "Local GGUF file or cloud model"
