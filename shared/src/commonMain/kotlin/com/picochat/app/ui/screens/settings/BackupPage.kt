@@ -24,8 +24,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.picochat.app.data.backup.Backup
-import com.picochat.app.data.sync.ALL_CATS
+import com.picochat.app.data.backup.BackupManager
+import com.picochat.app.data.sync.SyncCategory
 import com.picochat.app.data.sync.SyncData
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.M3ButtonKind
@@ -42,7 +42,7 @@ private class PickedBackup(val data: JsonObject, val counts: Map<String, Int>)
 @Composable
 fun BackupPage(nav: NavController) {
     val scope = rememberCoroutineScope()
-    var selected by remember { mutableStateOf(ALL_CATS.toSet()) }
+    var selected by remember { mutableStateOf(SyncCategory.all.toSet()) }
     var busy by remember { mutableStateOf(false) }
     var picked by remember { mutableStateOf<PickedBackup?>(null) }
 
@@ -64,7 +64,7 @@ fun BackupPage(nav: NavController) {
             row {
                 M3LabelButton(
                     tr("bk_make"),
-                    onClick = { run { if (Backup.exportSelected(selected)) M3Overlay.toast(tr("bk_done")) } },
+                    onClick = { run { if (BackupManager.exportSelected(selected)) M3Overlay.toast(tr("bk_done")) } },
                     modifier = Modifier.padding(16.dp),
                     icon = Icons.Rounded.FileDownload,
                     expand = true,
@@ -81,9 +81,13 @@ fun BackupPage(nav: NavController) {
                         tr("bk_choose"),
                         onClick = {
                             run {
-                                val data = Backup.pickBackup()
-                                val counts = data?.let { SyncData.peek(it) }.orEmpty()
-                                if (data == null || counts.isEmpty()) M3Overlay.toast(tr("bk_invalid")) else picked = PickedBackup(data, counts)
+                                try {
+                                    val data = BackupManager.pickBackup() ?: return@run // cancelled
+                                    val counts = SyncData.peek(data)
+                                    if (counts.isEmpty()) M3Overlay.toast(tr("bk_invalid")) else picked = PickedBackup(data, counts)
+                                } catch (_: BackupManager.InvalidFile) {
+                                    M3Overlay.toast(tr("bk_invalid"))
+                                }
                             }
                         },
                         kind = M3ButtonKind.Tonal,
@@ -97,7 +101,7 @@ fun BackupPage(nav: NavController) {
     }
 
     picked?.let { file ->
-        val present = ALL_CATS.filter { it in file.counts }
+        val present = SyncCategory.all.filter { it in file.counts }
         var restore by remember(file) { mutableStateOf(present.toSet()) }
         AlertDialog(
             onDismissRequest = { picked = null },
@@ -116,7 +120,7 @@ fun BackupPage(nav: NavController) {
                     tr("bk_restore"), {
                         picked = null
                         run {
-                            Backup.restoreSelected(file.data, restore)
+                            BackupManager.restoreSelected(file.data, restore)
                             M3Overlay.toast(tr("bk_restored"))
                         }
                     },

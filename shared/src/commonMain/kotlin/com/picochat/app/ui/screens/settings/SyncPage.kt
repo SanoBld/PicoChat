@@ -60,10 +60,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.picochat.app.data.sync.ALL_CATS
-import com.picochat.app.data.sync.CAT_APPEARANCE
-import com.picochat.app.data.sync.CAT_CHATS
-import com.picochat.app.data.sync.CAT_MEMORY
+import com.picochat.app.data.sync.SyncCategory
 import com.picochat.app.data.sync.SyncService
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.M3ButtonKind
@@ -77,14 +74,14 @@ import kotlinx.coroutines.launch
 
 /** Icon and translation key of a category ("cat_chats", with its description in "cat_chats_sub"). */
 internal fun categoryOf(cat: String): Pair<ImageVector, String> = when (cat) {
-    CAT_CHATS -> Icons.Rounded.Forum to "cat_chats"
-    CAT_MEMORY -> Icons.Rounded.Psychology to "cat_memory"
-    CAT_APPEARANCE -> Icons.Rounded.Palette to "cat_appearance"
+    SyncCategory.CHATS -> Icons.Rounded.Forum to "cat_chats"
+    SyncCategory.MEMORY -> Icons.Rounded.Psychology to "cat_memory"
+    SyncCategory.APPEARANCE -> Icons.Rounded.Palette to "cat_appearance"
     else -> Icons.Rounded.Tune to "cat_behavior"
 }
 
 /** One line per category of [cats] with a tick. [counts] shows how many items each one holds. */
-fun SettingsSectionScope.categoryRows(selected: Set<String>, cats: List<String> = ALL_CATS, counts: Map<String, Int>? = null, onChanged: (Set<String>) -> Unit) {
+fun SettingsSectionScope.categoryRows(selected: Set<String>, cats: List<String> = SyncCategory.all, counts: Map<String, Int>? = null, onChanged: (Set<String>) -> Unit) {
     cats.forEach { c ->
         row { CategoryRow(c, c in selected, counts?.let { it[c] ?: 0 }) { on -> onChanged(if (on) selected + c else selected - c) } }
     }
@@ -105,10 +102,12 @@ internal fun CategoryRow(cat: String, checked: Boolean, count: Int?, onChecked: 
 @Composable
 fun SyncPage(nav: NavController) {
     val scope = rememberCoroutineScope()
-    val state by SyncService.state.collectAsState()
-    val connected = state.devices.count { it.connected }
-    val supported = SyncService.supported
-    val configured = supported && state.enabled && state.secret.isNotEmpty()
+    val state by SyncService.config.collectAsState()
+    val devices by SyncService.devices.collectAsState()
+    val port by SyncService.port.collectAsState()
+    val lastError by SyncService.lastError.collectAsState()
+    val connected = devices.count { it.connected }
+    val configured = state.enabled && state.secret.isNotEmpty()
     val on = configured && connected > 0
     var leaving by remember { mutableStateOf(false) }
 
@@ -116,14 +115,12 @@ fun SyncPage(nav: NavController) {
         SettingsStatusCard(
             on = on,
             title = when {
-                !supported -> tr("sync_title")
                 on -> tr("sync_status_on", mapOf("n" to "$connected"))
                 configured -> tr("sync_status_wait")
                 else -> tr("sync_status_off")
             },
             subtitle = tr(
                 when {
-                    !supported -> "sync_unsupported"
                     on -> "sync_status_sub_on"
                     configured -> "sync_status_sub_wait"
                     else -> "sync_status_sub_off"
@@ -133,8 +130,7 @@ fun SyncPage(nav: NavController) {
             iconOff = Icons.Rounded.SyncDisabled,
             pill = if (on) "$connected" else null,
         )
-        if (!supported) return@SettingsPageFrame
-        val note = tr("sync_note", mapOf("p" to "${state.port ?: SyncService.PORT}"))
+        val note = tr("sync_note", mapOf("p" to "${port ?: SyncService.PORT}"))
         if (state.secret.isEmpty()) {
             SettingsSection(tr("sync_setup"), footer = note) { row { SyncPairPanel(Modifier.padding(16.dp)) } }
             return@SettingsPageFrame
@@ -149,15 +145,15 @@ fun SyncPage(nav: NavController) {
             row { SettingTextRow(Icons.Rounded.Devices, tr("sync_name"), "", state.deviceName, { v -> scope.launch { SyncService.setName(v) } }) }
         }
         SettingsSection(tr("sync_devices")) {
-            if (state.devices.isEmpty()) {
+            if (devices.isEmpty()) {
                 row {
                     SettingTile(
                         title = tr("sync_waiting"), icon = Icons.Rounded.Radar,
-                        subtitle = state.lastError?.let { tr("sync_error", mapOf("e" to it)) },
+                        subtitle = lastError?.let { tr("sync_error", mapOf("e" to it)) },
                     )
                 }
             }
-            state.devices.forEach { d ->
+            devices.forEach { d ->
                 row {
                     val s = MaterialTheme.colorScheme
                     SettingTile(
@@ -174,15 +170,15 @@ fun SyncPage(nav: NavController) {
             }
         }
         SettingsSection(tr("sync_what")) {
-            ALL_CATS.forEach { c ->
+            SyncCategory.all.forEach { c ->
                 row {
                     val (icon, key) = categoryOf(c)
-                    SettingSwitchRow(icon, tr(key), c in state.cats, { v -> scope.launch { SyncService.setCategory(c, v) } }, subtitle = tr("${key}_sub"))
+                    SettingSwitchRow(icon, tr(key), c in state.categories, { v -> SyncService.setCategory(c, v) }, subtitle = tr("${key}_sub"))
                 }
             }
             row {
                 SettingSwitchRow(
-                    Icons.Rounded.Bolt, tr("sync_live"), state.live, { v -> scope.launch { SyncService.setLive(v) } },
+                    Icons.Rounded.Bolt, tr("sync_live"), state.live, SyncService::setLive,
                     subtitle = tr("sync_live_sub"),
                 )
             }
@@ -225,10 +221,10 @@ fun SyncPage(nav: NavController) {
 /** The group code, big, with a copy button and a QR code that opens below it. */
 @Composable
 fun SyncCodeCard(modifier: Modifier = Modifier) {
-    val state by SyncService.state.collectAsState()
+    val state by SyncService.config.collectAsState()
     val s = MaterialTheme.colorScheme
     val t = MaterialTheme.typography
-    val code = SyncService.formattedSecret
+    val code = remember(state.secret) { SyncService.formattedSecret() }
     val soft = s.onPrimaryContainer.copy(alpha = 0.8f)
     var qr by remember { mutableStateOf(false) }
     Column(
@@ -269,7 +265,7 @@ fun SyncCodeCard(modifier: Modifier = Modifier) {
 @Composable
 fun SyncPairPanel(modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()
-    val state by SyncService.state.collectAsState()
+    val state by SyncService.config.collectAsState()
     if (state.secret.isNotEmpty()) return SyncCodeCard(modifier)
     var code by rememberSaveable { mutableStateOf("") }
     var joining by rememberSaveable { mutableStateOf(false) }

@@ -27,8 +27,9 @@ private val engines = listOf("duckduckgo" to "DuckDuckGo", "bing" to "Bing", "go
 fun ContextPage(nav: NavController) {
     val scope = rememberCoroutineScope()
     val voice = rememberVoiceModels()
-    val busy by LocationService.busy.collectAsState()
-    val label by LocationService.label.collectAsState()
+    val place by LocationService.state.collectAsState()
+    val busy = place.busy
+    val label = place.label
     val located = Prefs.locationEnabled.value
 
     SettingsPageFrame(nav, tr("set_context")) {

@@ -90,6 +90,7 @@ import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.domain.AppServices
 import com.picochat.app.domain.Attachment
 import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.DeviceData
@@ -112,6 +113,7 @@ import com.picochat.app.ui.navigation.PlatformBackHandler
 import com.picochat.app.ui.screens.settings.CloudProviderLogo
 import com.picochat.app.ui.theme.AppTooltip
 import com.picochat.app.ui.theme.M3Motion
+import com.picochat.app.ui.theme.PicoTheme
 import com.picochat.app.ui.theme.m3Clickable
 import com.picochat.app.ui.theme.rememberLoop
 import com.picochat.app.util.Disk
@@ -331,6 +333,17 @@ private class AssistState(private val scope: CoroutineScope) {
             cropSent = false
         }
     }
+}
+
+/** Root of the assistant window: loads the app data, then shows the card over the current app. */
+@Composable
+fun AssistApp(host: AssistHost) {
+    var ready by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        AppServices.load()
+        ready = true
+    }
+    if (ready) PicoTheme { AssistOverlay(host) }
 }
 
 @Composable
