@@ -6,8 +6,10 @@ plugins {
 
 android {
     namespace = "com.picochat.llama"
-    compileSdk = 36
-    ndkVersion = "29.0.13113456"
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
+    ndkVersion = "29.0.14206865"
 
     defaultConfig {
         minSdk = 26
