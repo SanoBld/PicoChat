@@ -12,6 +12,7 @@ import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 
 /** One saved setting. Reading [value] inside a composable makes the UI follow changes. */
 abstract class Pref<T>(val key: String, val default: T) {
@@ -46,6 +47,11 @@ class BoolPref(key: String, default: Boolean) : Pref<Boolean>(key, default) {
 class IntPref(key: String, default: Int) : Pref<Int>(key, default) {
     override fun decode(e: JsonElement) = e.jsonPrimitive.intOrNull
     override fun encode(v: Int): JsonElement = JsonPrimitive(v)
+}
+
+class LongPref(key: String, default: Long) : Pref<Long>(key, default) {
+    override fun decode(e: JsonElement) = e.jsonPrimitive.longOrNull
+    override fun encode(v: Long): JsonElement = JsonPrimitive(v)
 }
 
 class DoublePref(key: String, default: Double) : Pref<Double>(key, default) {
@@ -98,6 +104,62 @@ object Prefs {
     /** How many memories are sent to the model (0 = all). */
     val memoryLimit = reg(IntPref("memoryLimit", 25))
 
+    // ---- How the AI answers
+    val streamResponses = reg(BoolPref("streamResponses", true))
+    val sendOnEnter = reg(BoolPref("sendOnEnter", true))
+    /** Understand "go to max", "turn off web search"... typed in a message. */
+    val autoCommands = reg(BoolPref("autoCommands", true))
+    /** "auto", "on" or "off": a private analysis pass before the answer. */
+    val reasoningMode = reg(StringPref("reasoningMode", "auto"))
+    val ultraMode = reg(BoolPref("ultraMode", false))
+    /** No limit on length, reasoning, memories and sources. */
+    val unlimited = reg(BoolPref("unlimited", false))
+    val showSteps = reg(BoolPref("showSteps", true))
+    val stepsOpen = reg(BoolPref("stepsOpen", true))
+    val autoSpeak = reg(BoolPref("autoSpeak", false))
+    /** Tokens per second, timings and the full prompt under each answer. */
+    val devMode = reg(BoolPref("devMode", false))
+
+    // ---- Web search
+    /** Globe button: search the web for every message. */
+    val webSearch = reg(BoolPref("webSearch", false))
+    /** The model may decide by itself to search. */
+    val webAuto = reg(BoolPref("webAuto", true))
+    /** Ask before any internet use (web, weather, scores, maps). */
+    val webAsk = reg(BoolPref("webAsk", true))
+    /** 0 = no limit. */
+    val webMaxSources = reg(IntPref("webMaxSources", 8))
+    /** duckduckgo, bing, google or mojeek. */
+    val searchEngine = reg(StringPref("searchEngine", "duckduckgo"))
+
+    // ---- Context given to the AI
+    val contextTime = reg(BoolPref("contextTime", true))
+    val locationEnabled = reg(BoolPref("locationEnabled", false))
+    /** City typed by hand, "" = use the device position. */
+    val cityManual = reg(StringPref("cityManual", ""))
+
+    // ---- Cloud AI (optional, off by default): accounts are in CloudStore
+    val cloudEnabled = reg(BoolPref("cloudEnabled", false))
+    /** "cloud:<account>/<model>", "" = local model. */
+    val activeCloud = reg(StringPref("activeCloud", ""))
+    val cloudCtxMemory = reg(BoolPref("cloudCtxMemory", true))
+    val cloudCtxTime = reg(BoolPref("cloudCtxTime", true))
+    val cloudCtxLocation = reg(BoolPref("cloudCtxLocation", false))
+    val cloudCtxFiles = reg(BoolPref("cloudCtxFiles", true))
+    val cloudCtxWeb = reg(BoolPref("cloudCtxWeb", true))
+    val cloudCtxDevice = reg(BoolPref("cloudCtxDevice", false))
+    /** Messages of history sent to the cloud (0 = all). */
+    val cloudHistory = reg(IntPref("cloudHistory", 40))
+
+    /** When the memory list last changed on any device (ms): the newest list wins in a sync. */
+    internal val memoryModifiedAt = reg(LongPref("memoryModifiedAt", 0L))
+
+    /** Called after a setting changed (device sync listens here). */
+    internal var onChange: ((key: String) -> Unit)? = null
+
+    /** A setting by its key, null when this version does not have it. */
+    fun find(key: String): Pref<*>? = all.firstOrNull { it.key == key }
+
     private var loaded = false
 
     fun load() {
@@ -118,6 +180,10 @@ object Prefs {
 
     fun resetChatSettings() {
         listOf(systemPrompt, temperature, maxTokens, contextSize, answerLength).forEach { it.resetToDefault() }
+        listOf(
+            streamResponses, autoCommands, reasoningMode, ultraMode, unlimited, showSteps, stepsOpen, autoSpeak,
+            webSearch, webAuto, webAsk, webMaxSources, searchEngine,
+        ).forEach { it.resetToDefault() }
     }
 
     fun resetAll() = all.forEach { it.resetToDefault() }
@@ -125,6 +191,7 @@ object Prefs {
     internal fun put(key: String, v: JsonElement) {
         raw[key] = v
         runCatching { Disk.writeAtomic(file(), AppJson.encodeToString(raw.toMap())) }
+        onChange?.invoke(key)
     }
 
     private fun file() = Disk.dir("data") + "/prefs.json"

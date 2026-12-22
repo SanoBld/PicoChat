@@ -15,8 +15,11 @@ interface InferenceEngine {
     /** True when answers are fake (no real engine available). */
     val isPlaceholder: Boolean
     val loadedModelId: String?
+    /** True when the loaded model can read images. */
+    val supportsVision: Boolean get() = false
 
-    suspend fun load(model: InstalledModel, contextSize: Int)
+    /** [projectorPath]: vision projector (mmproj) of the model, null for a text model. */
+    suspend fun load(model: InstalledModel, contextSize: Int, projectorPath: String? = null)
 
     /** Streams the answer piece by piece. [history] starts with the system message. */
     fun generate(history: List<ChatMessage>, options: GenerationOptions): Flow<String>

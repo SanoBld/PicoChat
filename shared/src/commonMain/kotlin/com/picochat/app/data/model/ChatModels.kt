@@ -42,6 +42,8 @@ data class ChatMessage(
     val stats: JsonObject = JsonObject(emptyMap()),
     /** Image paths of this turn: kept in memory only. */
     @Transient val images: List<String> = emptyList(),
+    /** Developer mode: the full text sent to the model, kept in memory only. */
+    @Transient val prompt: String = "",
 )
 
 @Serializable
