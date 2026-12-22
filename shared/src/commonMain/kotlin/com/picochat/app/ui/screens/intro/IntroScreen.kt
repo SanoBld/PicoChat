@@ -133,7 +133,7 @@ fun IntroScreen(onDone: () -> Unit) {
         Modifier.fillMaxSize().background(scheme.surface).windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(Modifier.fillMaxSize().widthIn(max = 600.dp)) {
+        Column(Modifier.widthIn(max = 600.dp).fillMaxSize()) {
             M3LinearProgress(
                 value = (page + 1).toFloat() / PAGES,
                 minHeight = 6.dp,
