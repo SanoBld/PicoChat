@@ -761,5 +761,8 @@
  "pal_fruit_salad": "Obstsalat",
  "pal_monochrome": "Monochrom",
  "ap_pure_black": "Reines Schwarz (AMOLED)",
- "ap_pure_black_sub": "Spart Akku bei OLED-Displays im dunklen Modus."
+ "ap_pure_black_sub": "Spart Akku bei OLED-Displays im dunklen Modus.",
+ "demo_model": "Demomodus",
+ "more": "Mehr Optionen",
+ "md_show_image": "Bild anzeigen"
 }

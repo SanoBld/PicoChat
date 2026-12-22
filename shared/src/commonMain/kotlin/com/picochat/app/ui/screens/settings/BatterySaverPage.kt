@@ -174,12 +174,8 @@ fun BatterySaverPage(nav: NavController) {
         )
 
         SettingsSection(tx("eco_chg")) {
-            row { SettingTile(title = tx("eco_chg1"), icon = Icons.Rounded.ScreenRotationAlt) }
             row { SettingTile(title = tx("eco_chg2"), icon = Icons.Rounded.Speed) }
-            row { SettingTile(title = tx("eco_chg3"), icon = Icons.Rounded.Sync) }
             row { SettingTile(title = tx("eco_chg4"), icon = Icons.Rounded.Animation) }
-            row { SettingTile(title = tx("eco_chg5"), icon = Icons.Rounded.Vibration) }
-            row { SettingTile(title = tx("eco_chg6"), icon = Icons.Rounded.CloudOff) }
         }
 
         Text(

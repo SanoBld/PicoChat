@@ -761,5 +761,8 @@
  "pal_fruit_salad": "Macedonia",
  "pal_monochrome": "Monocromo",
  "ap_pure_black": "Negro puro (AMOLED)",
- "ap_pure_black_sub": "Ahorra batería en pantallas OLED en modo oscuro."
+ "ap_pure_black_sub": "Ahorra batería en pantallas OLED en modo oscuro.",
+ "demo_model": "Modo demo",
+ "more": "Más opciones",
+ "md_show_image": "Mostrar imagen"
 }

@@ -73,7 +73,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -129,100 +131,9 @@ val SettingsAccentOptions = listOf(
     AccentOption(Color(0xFF607D8B), "neutral", "accent_neutral"),
 )
 
-/** Every stat card the dashboard can show: id and icon. */
-val AllStatCards: List<Pair<String, ImageVector>> = listOf(
-    "top_artist" to Icons.Rounded.Mic,
-    "top_album" to Icons.Rounded.Album,
-    "top_track" to Icons.Rounded.MusicNote,
-    "last_track" to Icons.Rounded.History,
-    "total" to Icons.Rounded.GraphicEq,
-    "avg_day" to Icons.Rounded.Bolt,
-    "avg_week" to Icons.Rounded.DateRange,
-    "favorites_count" to Icons.Rounded.Favorite,
-    "days_active" to Icons.Rounded.Today,
-    "since" to Icons.Rounded.CalendarMonth,
-    "country" to Icons.Rounded.Public,
-    "top_artist_week" to Icons.Rounded.Mic,
-    "top_album_week" to Icons.Rounded.Album,
-    "top_track_week" to Icons.Rounded.MusicNote,
-    "artist_count" to Icons.Rounded.Groups,
-    "track_count" to Icons.Rounded.LibraryMusic,
-    "album_count" to Icons.Rounded.CollectionsBookmark,
-    "scrobbles_week" to Icons.Rounded.BarChart,
-)
-
-fun sectionOrderLabel(id: String): String = when (id) {
-    "stats" -> L.dashStats
-    "discover" -> L.dashDiscoverTitle
-    "recent" -> L.dashRecentPlaysLabel
-    "friends" -> L.dashFriends
-    "chart" -> tx("sec_chart")
-    else -> id
-}
-
-fun sectionOrderIcon(id: String): ImageVector = when (id) {
-    "stats" -> Icons.Rounded.BarChart
-    "discover" -> Icons.Rounded.Explore
-    "recent" -> Icons.Rounded.History
-    "friends" -> Icons.Rounded.People
-    "chart" -> Icons.Rounded.GridOn
-    else -> Icons.Rounded.Widgets
-}
-
-fun statCardLabel(id: String): String = when (id) {
-    "top_artist" -> L.dashArtist1
-    "top_album" -> L.dashAlbum1
-    "top_track" -> L.dashTrack1
-    "last_track" -> L.dashLastTrack
-    "total" -> L.dashTotalScrobblesLabel
-    "avg_day" -> tx("stat_avg_day")
-    "avg_week" -> tx("stat_avg_week")
-    "favorites_count" -> L.settingsFavoritesSection
-    "days_active" -> tx("stat_days_active")
-    "since" -> L.dashMemberSinceLabel
-    "country" -> L.dashCountryLabel
-    "top_artist_week" -> L.dashArtistWeekLabel
-    "top_album_week" -> L.dashAlbumWeekLabel
-    "top_track_week" -> L.dashTrackWeekLabel
-    "artist_count" -> L.dashUniqueArtistsLabel
-    "track_count" -> L.dashUniqueTracksLabel
-    "album_count" -> L.dashUniqueAlbumsLabel
-    "scrobbles_week" -> tx("stat_scrobbles_week")
-    else -> id
-}
-
-/** Icon and label of the tabs the app can open at launch. The order matches [startupTabIndex]. */
-fun buildStartupLabels(): List<Pair<ImageVector, String>> = listOf(
-    Icons.Rounded.Dashboard to L.navDashboard,
-    Icons.Rounded.Search to L.navSearch,
-    Icons.Rounded.EmojiEvents to L.navRankings,
-    Icons.Rounded.AutoGraph to L.navCharts,
-    Icons.Rounded.History to L.navHistory,
-)
-
-data class HeaderChoice(val id: String, val label: String, val icon: ImageVector)
-
-fun buildHeaderSources(): List<HeaderChoice> = listOf(
-    HeaderChoice("nowplaying", L.headerNowPlaying, Icons.Rounded.PlayCircle),
-    HeaderChoice("top_track", L.headerTopTrack, Icons.Rounded.MusicNote),
-    HeaderChoice("top_album", L.headerTopAlbum, Icons.Rounded.Album),
-    HeaderChoice("top_artist", L.headerTopArtist, Icons.Rounded.Mic),
-    HeaderChoice("custom", L.headerCustomImage, Icons.Rounded.Image),
-    HeaderChoice("none", L.headerThemeColor, Icons.Rounded.Palette),
-)
-
-fun buildHeaderAnimations(): List<HeaderChoice> = listOf(
-    HeaderChoice("none", L.headerAnimNone, Icons.Rounded.Block),
-    HeaderChoice("fade", L.headerAnimFade, Icons.Rounded.Opacity),
-    HeaderChoice("slide", L.headerAnimSlide, Icons.Rounded.SwapHoriz),
-    HeaderChoice("zoom", L.headerAnimZoom, Icons.Rounded.ZoomIn),
-)
-
-fun buildHeaderPeriods(): List<Pair<String, String>> = listOf(
-    "7day" to L.headerPeriodWeek,
-    "1month" to L.headerPeriodMonth,
-    "overall" to L.headerPeriodAllTime,
-)
+/** Icon and label of the tabs the app can open at launch, in tab order. */
+fun buildStartupLabels(): List<Pair<ImageVector, String>> =
+    com.picochat.app.ui.navigation.AppTab.entries.map { it.filled to it.label }
 
 // ── Section ──────────────────────────────────────────────────────────────────
 
@@ -609,7 +520,7 @@ fun ExportSheet(payload: String, defaultName: String, onDismiss: () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ReorderSheet(
+fun ReorderSheet(
     title: String,
     ids: List<String>,
     iconOf: (String) -> ImageVector,
@@ -670,32 +581,6 @@ private fun ReorderSheet(
     }
 }
 
-/** Sort the stat cards of the dashboard. */
-@Composable
-fun CardReorderSheet(cards: List<String>, onSave: (List<String>) -> Unit, onDismiss: () -> Unit) {
-    ReorderSheet(
-        title = L.reorderCardsTitle,
-        ids = cards,
-        iconOf = { id -> AllStatCards.firstOrNull { it.first == id }?.second ?: Icons.Rounded.Dashboard },
-        labelOf = ::statCardLabel,
-        onSave = onSave,
-        onDismiss = onDismiss,
-    )
-}
-
-/** Sort the blocks of the dashboard. */
-@Composable
-fun SectionOrderSheet(order: List<String>, onSave: (List<String>) -> Unit, onDismiss: () -> Unit) {
-    ReorderSheet(
-        title = tx("reorder"),
-        ids = order,
-        iconOf = ::sectionOrderIcon,
-        labelOf = ::sectionOrderLabel,
-        onSave = onSave,
-        onDismiss = onDismiss,
-    )
-}
-
 // ── Page frame ───────────────────────────────────────────────────────────────
 
 /** Top bar and a scrolling column. Every settings sub page starts with it. */
@@ -751,4 +636,23 @@ fun SettingsNote(icon: ImageVector, text: String, modifier: Modifier = Modifier,
         Spacer(Modifier.width(10.dp))
         Text(text, style = MaterialTheme.typography.bodySmall, color = fg)
     }
+}
+
+/** 24 hour time picker in a dialog. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun TimeDialog(hour: Int, minute: Int, onDismiss: () -> Unit, onPicked: (Int, Int) -> Unit) {
+    val state = rememberTimePickerState(initialHour = hour, initialMinute = minute, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { TimePicker(state = state) },
+        confirmButton = {
+            com.picochat.app.ui.components.M3DialogButtons(
+                dismissLabel = L.commonCancel,
+                onDismiss = onDismiss,
+                confirmLabel = L.commonApply,
+                onConfirm = { onPicked(state.hour, state.minute) },
+            )
+        },
+    )
 }

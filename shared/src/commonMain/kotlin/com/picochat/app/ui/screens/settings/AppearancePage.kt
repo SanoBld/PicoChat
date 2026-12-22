@@ -20,7 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Album
+import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Brightness4
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Check
@@ -31,7 +31,6 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.FontDownload
 import androidx.compose.material.icons.rounded.FormatSize
 import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.MusicOff
 import androidx.compose.material.icons.rounded.NightlightRound
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Palette
@@ -68,18 +67,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.picochat.app.AppContainer
 import com.picochat.app.core.L
+import com.picochat.app.core.PlatformCaps
 import com.picochat.app.core.tx
 import com.picochat.app.data.store.CustomFontStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.collectAsState
-import com.picochat.app.system.WidgetService
-import com.picochat.app.system.SystemHost
+import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.navigation.NavController
 import com.picochat.app.ui.theme.FontCatalog
 import com.picochat.app.ui.theme.accentFromString
 import com.picochat.app.ui.theme.buildAppScheme
 import com.picochat.app.ui.theme.colorToHex
+import com.picochat.app.util.pickFile
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -108,11 +108,8 @@ fun AppearancePage(nav: NavController) {
     val dayStart by settings.collectAsState(Prefs.dayStartHour)
     val nightStart by settings.collectAsState(Prefs.nightStartHour)
     val useDynamic by settings.collectAsState(Prefs.dynamicColor)
-    val useNowPlaying by settings.collectAsState(Prefs.useNowPlayingColor)
-    val fallbackKey by settings.collectAsState(Prefs.nowPlayingFallbackColor)
-    val keepLast by settings.collectAsState(Prefs.keepLastArtworkColor)
-    val artworkTheme by settings.collectAsState(Prefs.artworkColorTheme)
     val textScale by settings.collectAsState(Prefs.textScale)
+    val boxed by settings.collectAsState(Prefs.boxedAnswers)
     val appFont by settings.collectAsState(Prefs.appFont)
 
     val customName by CustomFontStore.name.collectFlowAsState()
@@ -121,24 +118,14 @@ fun AppearancePage(nav: NavController) {
     var scaleDraft by remember { mutableFloatStateOf(textScale.toFloat().coerceIn(0.8f, 1.5f)) }
     var dialog by remember { mutableStateOf<String?>(null) }
 
-    // Old styles are gone: only the default one is left.
-    LaunchedEffect(Unit) {
-        if (settings.get(Prefs.themeStyle) != "default") settings.put(Prefs.themeStyle, "default")
-    }
-    // Home screen widgets pick up the new colours when the page closes.
-    DisposableEffect(Unit) {
-        onDispose { AppContainer.instance.appScope.launch { WidgetService.updateAll() } }
-    }
-
     val accentColor = accentFromString(accent)
     val darkAccentColor = accentFromString(accentDarkKey.ifEmpty { accent })
-    val fallbackColor = if (fallbackKey.isEmpty()) accentColor else accentFromString(fallbackKey)
-    val autoAccent = useDynamic || useNowPlaying
+    val autoAccent = useDynamic
     val isCustomAccent = accent.startsWith("#") || SettingsAccentOptions.none { it.key == accent }
     val isDarkNow = scheme.surface.luminance() < 0.5f
 
     SettingsPageFrame(nav, L.settingsAppearance) {
-        // Covers, interface and widgets each open their own page
+        // Interface and shapes each open their own page
         AppearanceSubPageLinks(nav)
 
         // ── Text ─────────────────────────────────────────────────────────────
@@ -176,8 +163,7 @@ fun AppearancePage(nav: NavController) {
                     subtitle = tx("font_import_s"),
                     onClick = {
                         scope.launch {
-                            val file = SystemHost.files.pickFile(listOf("font/ttf", "font/otf", "application/octet-stream"))
-                                ?: return@launch
+                            val file = pickFile(listOf("ttf", "otf")) ?: return@launch
                             val err = CustomFontStore.import(settings, file.bytes, file.name)
                             if (err == null) settings.put(Prefs.appFont, CustomFontStore.FAMILY)
                             else M3Overlay.toast(tx("font_bad"))
@@ -195,8 +181,6 @@ fun AppearancePage(nav: NavController) {
                 }
             }
         }
-
-        AppIconSection()
 
         // ── Theme ────────────────────────────────────────────────────────────
         SettingsSection(L.settingsTheme) {
@@ -401,66 +385,28 @@ fun AppearancePage(nav: NavController) {
             }
         }
 
-        SettingsSection(L.settingsDynamicColor, footer = L.settingsMusicColorNote) {
-            row {
-                SettingSwitchRow(
-                    Icons.Rounded.Colorize, L.settingsMaterialYou, useDynamic,
-                    { v ->
-                        settings.put(Prefs.dynamicColor, v)
-                        if (v) settings.put(Prefs.useNowPlayingColor, false)
-                    },
-                    subtitle = if (com.picochat.app.core.PlatformCaps.name == "desktop") tx("my_desktop_s") else L.settingsMaterialYouSub,
-                )
-            }
-            row {
-                SettingSwitchRow(
-                    Icons.Rounded.Album, L.settingsMusicColor, useNowPlaying,
-                    if (useDynamic) null else ({ v -> settings.put(Prefs.useNowPlayingColor, v) }),
-                    subtitle = if (useDynamic) L.settingsMusicColorLocked else L.settingsMusicColorSub,
-                )
-            }
-            if (useNowPlaying && !useDynamic) {
+        if (PlatformCaps.dynamicColor) {
+            SettingsSection(L.settingsDynamicColor) {
                 row {
-                    SettingTile(
-                        title = L.apColorWhenNothingPlays,
-                        icon = Icons.Rounded.MusicOff,
-                        subtitle = L.apColorWhenNothingPlaysSub,
-                        trailing = {
-                            Box(
-                                Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(fallbackColor)
-                                    .border(2.dp, scheme.outlineVariant, CircleShape),
-                            )
-                        },
-                        onClick = { dialog = "fallback" },
+                    SettingSwitchRow(
+                        Icons.Rounded.Colorize, L.settingsMaterialYou, useDynamic,
+                        { v -> settings.put(Prefs.dynamicColor, v) },
+                        subtitle = if (PlatformCaps.name == "desktop") tx("my_desktop_s") else L.settingsMaterialYouSub,
                     )
                 }
-                row {
-                    Box(Modifier.padding(start = 40.dp, bottom = 10.dp)) { HexRow(fallbackColor, 14.dp) { dialog = "fallback" } }
-                }
-            }
-            row {
-                SettingSwitchRow(
-                    Icons.Rounded.Palette, L.apKeepLastArtworkTitle, keepLast,
-                    if (useNowPlaying && !useDynamic) ({ v -> settings.put(Prefs.keepLastArtworkColor, v) }) else null,
-                    subtitle = L.apKeepLastArtworkSub,
-                )
             }
         }
 
-        SettingsSection(L.apDetailPagesSection) {
+        // ── PicoChat's own style settings ────────────────────────────────────
+        SettingsSection(tr("nav_chats")) {
             row {
                 SettingSwitchRow(
-                    Icons.Rounded.Palette, L.apArtworkColorTheme, artworkTheme,
-                    { v -> settings.put(Prefs.artworkColorTheme, v) },
-                    subtitle = L.apArtworkColorThemeSub,
+                    Icons.Rounded.ChatBubble, tr("ap_shapes"), boxed,
+                    { v -> settings.put(Prefs.boxedAnswers, v) },
+                    subtitle = tr("ap_shapes_sub"),
                 )
             }
         }
-
-        RestartBanner()
     }
 
     when (dialog) {
@@ -472,11 +418,6 @@ fun AppearancePage(nav: NavController) {
         "dark" -> ColorPickerDialog(
             initial = darkAccentColor,
             onApply = { settings.put(Prefs.accentDark, colorToHex(it)); dialog = null },
-            onDismiss = { dialog = null },
-        )
-        "fallback" -> ColorPickerDialog(
-            initial = fallbackColor,
-            onApply = { settings.put(Prefs.nowPlayingFallbackColor, colorToHex(it)); dialog = null },
             onDismiss = { dialog = null },
         )
         "dayStart" -> TimeDialog(dayStart, 0, { dialog = null }) { h, _ ->

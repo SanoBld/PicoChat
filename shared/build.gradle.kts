@@ -41,6 +41,9 @@ val generateBuildInfo = tasks.register("generateBuildInfo") {
     }
 }
 
+// Search index of the settings pages (task generateSettingsIndex).
+apply(from = "settings-index.gradle.kts")
+
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
 kotlin {
     // Default hierarchy (common > native > ios ...) plus our own group shared by Android and desktop:
@@ -88,6 +91,7 @@ kotlin {
         }
 
         commonMain { kotlin.srcDir(files(buildInfoDir).builtBy(generateBuildInfo)) }
+        commonMain { kotlin.srcDir(files(layout.buildDirectory.dir("generated/settingsindex")).builtBy("generateSettingsIndex")) }
         commonMain.dependencies {
             implementation(compose.runtime)
             implementation(compose.foundation)

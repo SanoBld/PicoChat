@@ -1,39 +1,28 @@
 package com.picochat.app.ui.navigation
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.picochat.app.AppContainer
 import com.picochat.app.data.store.Prefs
-import androidx.compose.runtime.collectAsState as collectFlowAsState
 import com.picochat.app.data.store.collectAsState
-import com.picochat.app.ui.screens.onboarding.OnboardingFlow
-import com.picochat.app.ui.screens.setup.SetupScreen
-import com.picochat.app.ui.theme.M3Transitions
+import com.picochat.app.ui.screens.home.HomeScreen
+import com.picochat.app.ui.screens.intro.IntroScreen
+import com.picochat.app.ui.screens.models.ModelsScreen
+import com.picochat.app.ui.screens.settings.SettingsPage
 import com.picochat.app.ui.theme.M3Origin
 import com.picochat.app.ui.theme.LocalReducedMotion
 import com.picochat.app.ui.theme.blockPointerInput
@@ -46,52 +35,22 @@ import androidx.compose.ui.graphics.graphicsLayer
 import com.picochat.app.ui.theme.softBlur
 
 /**
- * Root of the screens.
- *
- * Signed out (no username or no key): the sign-in flow.
- * Signed in: the tabs with a stack of pages above them.
- *
- * The person is signed in as soon as a username and a key are saved.
- * Logout removes them, so this switches back to sign-in by itself.
+ * Root of the screens: the first launch tour, then the tabs with a stack of pages above them.
  */
 @Composable
 fun AppNavigation() {
-    val settings = AppContainer.instance.settings
-    val username by settings.collectAsState(Prefs.username)
-    val apiKey by settings.collectAsState(Prefs.apiKey)
-    val signedIn = username.isNotEmpty() && apiKey.isNotEmpty()
-    val onboarding by AppContainer.instance.onboardingPending.collectFlowAsState()
-
+    val introDone by AppContainer.instance.settings.collectAsState(Prefs.introDone)
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        if (signedIn && onboarding) {
-            OnboardingFlow()
-        } else if (signedIn) {
-            // A new account starts again on the saved start tab.
-            key(username) { MainHost() }
-        } else {
-            SignedOutHost()
-        }
+        if (introDone) MainHost() else IntroScreen(onDone = { Prefs.introDone.set(true) })
     }
 }
 
 @Composable
 private fun MainHost() {
     val settings = AppContainer.instance.settings
-    val nav = remember {
-        NavController(startTab = settings.get(Prefs.startupTab).coerceIn(0, AppTab.HISTORY_INDEX))
-    }
+    val nav = remember { NavController(startTab = settings.get(Prefs.startupTab)) }
 
     CompositionLocalProvider(LocalNavController provides nav) {
-        com.picochat.app.ui.screens.home.HomeEffects(nav)
-        com.picochat.app.ui.screens.detail.InstallDetailOpener(nav)
-        com.picochat.app.ui.screens.achievements.InstallAchievementsOpener(nav)
-        com.picochat.app.ui.screens.profile.InstallProfileOpener(nav)
-        com.picochat.app.ui.screens.compare.InstallTasteCompareOpener(nav)
-        com.picochat.app.ui.screens.folders.FolderSheetHost(nav)
-        // After a login with one service: "also connect the other one?"
-        com.picochat.app.ui.screens.settings.OtherServicePromptHost(nav)
-        // Same friend name on both services: "same person?"
-        com.picochat.app.ui.screens.profile.FriendLinkPromptHost()
         Box(Modifier.fillMaxSize()) {
             // Under an opaque page the tabs are neither drawn nor animated (saves GPU and battery).
             val covered = nav.coverIndex >= 0
@@ -294,12 +253,9 @@ private fun Modifier.tabsMotion(nav: NavController, reduced: Boolean): Modifier 
 @Composable
 internal fun TabContent(tab: AppTab) {
     when (tab) {
-        AppTab.Dashboard -> com.picochat.app.ui.screens.dashboard.DashboardPage()
-        AppTab.Charts -> com.picochat.app.ui.screens.charts.ChartsPage()
-        AppTab.Rankings -> ReadableWidth { com.picochat.app.ui.screens.rankings.RankingsPage() }
-        AppTab.Search -> ReadableWidth { com.picochat.app.ui.screens.search.SearchPage() }
-        AppTab.History -> ReadableWidth { com.picochat.app.ui.screens.history.HistoryPage() }
-        AppTab.Settings -> com.picochat.app.ui.screens.settings.SettingsPage()
+        AppTab.Chats -> HomeScreen()
+        AppTab.Models -> ReadableWidth { ModelsScreen() }
+        AppTab.Settings -> SettingsPage()
     }
 }
 
@@ -316,87 +272,5 @@ private fun ReadableWidth(content: @Composable () -> Unit) {
     }
 }
 
-/** Shown by a tab whose screen is not written yet. It shows the real tab name and icon. */
-@Composable
-private fun TabPending(tab: AppTab) {
-    Column(
-        Modifier.fillMaxSize().padding(32.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            imageVector = tab.filled,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(48.dp),
-        )
-        Spacer(Modifier.height(16.dp))
-        Text(
-            text = tab.label,
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-        )
-    }
-}
-
-/**
- * Sign-in flow. The project news open above it as pages, the same ones as on the home
- * screen, so they can be read before signing in.
- */
-@Composable
-private fun SignedOutHost() {
-    val settings = AppContainer.instance.settings
-    val nav = remember { NavController() }
-    var news by remember { androidx.compose.runtime.mutableStateOf<List<com.picochat.app.data.model.NewsItem>>(emptyList()) }
-    val seen by settings.collectAsState(Prefs.newsSeen)
-    LaunchedEffect(Unit) { news = com.picochat.app.data.remote.NewsService.fetch() }
-
-    fun openNews() {
-        nav.push("news") { n ->
-            com.picochat.app.ui.screens.dashboard.NewsPage(
-                items = news,
-                update = null,
-                seen = settings.collectAsState(Prefs.newsSeen).value.toSet(),
-                onSeen = { ids -> settings.put(Prefs.newsSeen, (settings.get(Prefs.newsSeen) + ids).distinct()) },
-                onBack = { n.pop() },
-                onOpen = { d ->
-                    n.push("notification_detail") { n2 ->
-                        com.picochat.app.ui.screens.dashboard.NotificationDetailPage(d, onBack = { n2.pop() })
-                    }
-                },
-            )
-        }
-    }
-
-    CompositionLocalProvider(LocalNavController provides nav) {
-        Box(Modifier.fillMaxSize()) {
-            SetupScreen(
-                home = com.picochat.app.ui.screens.setup.SetupHome(
-                    news = news,
-                    unread = news.count { it.id !in seen },
-                    onOpenNews = { openNews() },
-                ),
-            )
-            PageStack(nav)
-        }
-    }
-    PlatformPredictiveBackHandler(
-        enabled = nav.canPop,
-        onProgress = { p, left -> nav.backProgress(p, left) },
-        onCancel = { nav.backCancelled() },
-        onBack = { nav.pop() },
-    )
-}
-
-/**
- * Opens the settings. With the side rail they are a tab; on a phone the bottom bar has
- * no settings tab, so they open as a page above the tabs, with a back button.
- */
-fun NavController.openSettings() {
-    if (wideLayout) {
-        selectTab(AppTab.Settings)
-    } else {
-        push("settings") { n -> com.picochat.app.ui.screens.settings.SettingsPage(onBack = { n.pop() }) }
-    }
-}
+/** Opens the settings tab. */
+fun NavController.openSettings() = selectTab(AppTab.Settings)

@@ -2,143 +2,104 @@ package com.picochat.app.ui.screens.settings
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.lazy.grid.itemsIndexed
-import com.picochat.app.ui.theme.m3Clickable
-import com.picochat.app.ui.components.observePress
-import com.picochat.app.ui.components.settingsRowContainerColor
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.material.icons.rounded.Devices
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.ArrowForwardIos
 import androidx.compose.material.icons.rounded.BatterySaver
+import androidx.compose.material.icons.rounded.ChatBubble
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Contrast
-import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.EmojiEvents
 import androidx.compose.material.icons.rounded.FontDownload
-import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Link
-import androidx.compose.material.icons.rounded.Newspaper
-import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material.icons.rounded.HelpOutline
-import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RocketLaunch
 import androidx.compose.material.icons.rounded.Storage
-import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Vibration
-import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState as collectFlowAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.picochat.app.AppContainer
-import com.picochat.app.core.DataSource
 import com.picochat.app.core.L
+import com.picochat.app.core.LocaleManager
 import com.picochat.app.core.M3Haptic
 import com.picochat.app.core.PlatformCaps
+import com.picochat.app.core.StringTable
 import com.picochat.app.core.rememberHaptics
 import com.picochat.app.core.supportedLocaleFor
 import com.picochat.app.core.tx
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.collectAsState
-import com.picochat.app.data.model.UpdateChannel
-import com.picochat.app.data.remote.LastFmService
-import com.picochat.app.data.remote.UpdateService
-import com.picochat.app.system.WidgetService
-import com.picochat.app.ui.components.M3CookieBadge
-import com.picochat.app.ui.components.M3NetImage
-import com.picochat.app.ui.components.M3PressCard
+import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.M3SearchField
-import com.picochat.app.ui.components.M3Spinner
 import com.picochat.app.ui.navigation.NavController
 import com.picochat.app.ui.navigation.currentNav
-import com.picochat.app.ui.screens.home.HomeUpdate
+import com.picochat.app.ui.screens.about.AboutPage
 import com.picochat.app.ui.theme.accentFromString
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import kotlinx.datetime.Clock
+import com.picochat.app.ui.theme.m3Clickable
+import com.picochat.app.util.AppInfo
 
 /** True on a phone or tablet app. */
 val isMobileApp: Boolean get() = PlatformCaps.name == "android" || PlatformCaps.name == "ios"
 
 /** Opens one settings page above the tabs. */
 object SettingsPages {
-    fun open(nav: NavController, id: String, username: String) {
+    fun open(nav: NavController, id: String) {
         when (id) {
             "appearance" -> nav.push("settings_appearance") { AppearancePage(it) }
-            "dashboard" -> nav.push("settings_dashboard") { DashboardSettingsPage(it) }
             "startup" -> nav.push("settings_startup") { StartupPage(it) }
-            "notifications" -> nav.push("settings_notifications") { NotificationsPage(it) }
-            "sync" -> nav.push("settings_sync") { SyncPage(it) }
-            "battery" -> nav.push("settings_battery") { BatterySaverPage(it) }
             "language" -> nav.push("settings_language") { LanguagePage(it) }
-            "account" -> nav.push("settings_account") { AccountPage(it, username) }
-            "cache" -> nav.push("settings_cache") { CachePage(it) }
-            "api" -> nav.push("settings_api") { ApiPage(it) }
-            "backup" -> nav.push("settings_backup") { BackupPage(it) }
-            "updates" -> nav.push("settings_updates") { UpdatesPage(it) }
+            "chat" -> nav.push("settings_chat") { ChatSettingsPage(it) }
+            "memory" -> nav.push("settings_memory") { MemoryPage(it) }
+            "hf" -> nav.push("settings_hf") { HfPage(it) }
+            "battery" -> nav.push("settings_battery") { BatterySaverPage(it) }
+            "storage" -> nav.push("settings_storage") { StoragePage(it) }
+            "privacy" -> nav.push("settings_privacy") { PrivacyPage(it) }
             "about" -> nav.push("settings_about") { AboutPage(it) }
-            "faq" -> nav.push("settings_faq") { FaqPage(it) }
-            "connections" -> nav.push("settings_connections") { ConnectionsPage(it, username) }
-            "devices" -> nav.push("settings_devices") { DevicesPage(it) }
         }
     }
 }
@@ -162,31 +123,24 @@ private class QuickLink(
 private class CardData(
     val id: String,
     val icon: ImageVector,
-    val bg: (androidx.compose.material3.ColorScheme) -> Color,
-    val fg: (androidx.compose.material3.ColorScheme) -> Color,
     val title: () -> String,
     val subtitle: () -> String,
     val keywords: List<String>,
-    val updateBadge: Boolean = false,
-    /** Section of the settings home (Metrolist groups its pages: interface, playback, storage, about...). */
-    val group: SettingsGroup = SettingsGroup.Interface,
+    val group: SettingsGroup,
 )
 
 /** Sections of the settings home, in order, as Metrolist's root groups. */
-private enum class SettingsGroup(val titleKey: String) {
-    Account("set_grp_account"),
-    Interface("set_grp_interface"),
-    Alerts("set_grp_alerts"),
-    Data("set_grp_data"),
-    About("set_grp_about"),
+private enum class SettingsGroup(val title: () -> String) {
+    Assistant({ tr("set_my_ai") }),
+    Interface({ tx("set_grp_interface") }),
+    Data({ tx("set_grp_data") }),
+    About({ tx("set_grp_about") }),
 }
 
 private fun quickToggles(): List<QuickToggle> = listOf(
     QuickToggle(SettingsKeywords.toggleOled, Icons.Rounded.Contrast, "qs_t1_t", "qs_t1_s", Prefs.pureBlack),
     QuickToggle(SettingsKeywords.toggleEco, Icons.Rounded.BatterySaver, "qs_t2_t", "qs_t2_s", Prefs.ecoMode, available = isMobileApp),
-    QuickToggle(SettingsKeywords.toggleNews, Icons.Rounded.Newspaper, "qs_t3_t", "qs_t3_s", Prefs.notifNewsEnabled),
-    QuickToggle(SettingsKeywords.toggleHaptic, Icons.Rounded.Vibration, "qs_t4_t", "qs_t4_s", Prefs.hapticFeedback),
-    QuickToggle(SettingsKeywords.toggleAchievements, Icons.Rounded.EmojiEvents, "qs_t5_t", "qs_t5_s", Prefs.achievementsEnabled),
+    QuickToggle(SettingsKeywords.toggleHaptic, Icons.Rounded.Vibration, "qs_t4_t", "qs_t4_s", Prefs.hapticFeedback, available = isMobileApp),
 )
 
 private fun quickLinks(): List<QuickLink> = listOf(
@@ -194,97 +148,42 @@ private fun quickLinks(): List<QuickLink> = listOf(
     QuickLink(SettingsKeywords.linkTheme, Icons.Rounded.DarkMode, "qs_l2_t", "appearance"),
     QuickLink(SettingsKeywords.linkFont, Icons.Rounded.FontDownload, "qs_l8_t", "appearance"),
     QuickLink(SettingsKeywords.linkLanguage, Icons.Rounded.Language, "qs_l3_t", "language"),
-    QuickLink(SettingsKeywords.linkPlatform, Icons.Rounded.GraphicEq, "qs_l4_t", "startup"),
-    QuickLink(SettingsKeywords.linkAccount, Icons.Rounded.Person, "qs_l5_t", "account"),
-    QuickLink(SettingsKeywords.linkSync, Icons.Rounded.Sync, "qs_l6_t", "sync"),
-    QuickLink(SettingsKeywords.linkCache, Icons.Rounded.Storage, "qs_l7_t", "cache"),
 )
 
-private fun buildCards(localeCode: String): List<CardData> = buildList {
-    add(CardData("connections", Icons.Rounded.Link, { it.secondaryContainer }, { it.onSecondaryContainer }, { tx("conn_btn_t") }, { if (DataSource.lb) tx("conn_btn_s").replace("Last.fm", "ListenBrainz") else tx("conn_btn_s") }, SettingsKeywords.account, group = SettingsGroup.Account))
-    add(CardData("devices", Icons.Rounded.Devices, { it.secondaryContainer }, { it.onSecondaryContainer }, { tx("dev_title") }, { tx("dev_card_sub") }, listOf("device", "appareil", "sync", "nearby", "proximité", "pair", "qr", "wifi", "bluetooth"), group = SettingsGroup.Account))
-    add(CardData("appearance", Icons.Rounded.Palette, { it.primaryContainer }, { it.onPrimaryContainer }, { L.settingsAppearance }, { L.settingsCardAppearanceSub }, SettingsKeywords.appearance))
-    add(CardData("dashboard", Icons.Rounded.Dashboard, { it.secondaryContainer }, { it.onSecondaryContainer }, { L.settingsDashboardSection }, { L.settingsCardDashboardSub }, SettingsKeywords.dashboard))
-    add(CardData("startup", Icons.Rounded.RocketLaunch, { it.tertiaryContainer }, { it.onTertiaryContainer }, { L.settingsStartupPage }, { L.settingsCardStartupSub }, SettingsKeywords.startup))
-    add(CardData("language", Icons.Rounded.Translate, { lerp(it.primaryContainer, it.secondaryContainer, 0.5f) }, { it.onPrimaryContainer }, { L.settingsLanguage }, { supportedLocaleFor(localeCode).nativeName }, SettingsKeywords.language))
-    add(CardData("notifications", Icons.Rounded.Notifications, { lerp(it.primaryContainer, it.tertiaryContainer, 0.5f) }, { it.onPrimaryContainer }, { L.settingsNotifications }, { L.settingsCardNotificationsSub }, SettingsKeywords.notifications, group = SettingsGroup.Alerts))
-    add(CardData("sync", Icons.Rounded.Sync, { it.secondaryContainer }, { it.onSecondaryContainer }, { L.settingsSync }, { L.settingsCardSyncSub }, SettingsKeywords.sync, group = SettingsGroup.Alerts))
-    if (isMobileApp) {
-        add(CardData("battery", Icons.Rounded.BatterySaver, { it.tertiaryContainer }, { it.onTertiaryContainer }, { tx("ui_battery_saver") }, { tx("ui_save_battery_fewer_eff") }, SettingsKeywords.battery, group = SettingsGroup.Alerts))
-    }
-    add(CardData("cache", Icons.Rounded.Storage, { lerp(it.primaryContainer, it.tertiaryContainer, 0.5f) }, { it.onPrimaryContainer }, { L.settingsCache }, { L.settingsCardCacheSub }, SettingsKeywords.cache, group = SettingsGroup.Data))
-    add(CardData("backup", Icons.Rounded.Backup, { it.secondaryContainer }, { it.onSecondaryContainer }, { L.settingsBackup }, { L.settingsCardBackupSub }, SettingsKeywords.backup, group = SettingsGroup.Data))
-    add(CardData("api", Icons.Rounded.Hub, { lerp(it.secondaryContainer, it.primaryContainer, 0.5f) }, { it.onSecondaryContainer }, { L.apiTitle }, { L.apiCardSub }, SettingsKeywords.api, group = SettingsGroup.Data))
-    add(CardData("updates", Icons.Rounded.SystemUpdate, { it.tertiaryContainer }, { it.onTertiaryContainer }, { L.settingsUpdates }, { L.settingsCardUpdatesSub }, SettingsKeywords.updates, updateBadge = true, group = SettingsGroup.About))
-    add(CardData("faq", Icons.Rounded.HelpOutline, { lerp(it.secondaryContainer, it.tertiaryContainer, 0.5f) }, { it.onSecondaryContainer }, { L.settingsFaq }, { L.settingsCardFaqSub }, SettingsKeywords.faq, group = SettingsGroup.About))
-    add(CardData("about", Icons.Rounded.Info, { lerp(it.tertiaryContainer, it.surface, 0.4f) }, { it.onTertiaryContainer }, { L.settingsAbout }, { L.settingsCardAboutSub }, SettingsKeywords.about, group = SettingsGroup.About))
+private fun buildCards(): List<CardData> = buildList {
+    add(CardData("chat", Icons.Rounded.ChatBubble, { tr("set_chat") }, { tr("set_chat_sub") }, SettingsKeywords.chat, SettingsGroup.Assistant))
+    add(CardData("memory", Icons.Rounded.Psychology, { tr("memory_title") }, { tr("memory_sub") }, SettingsKeywords.memory, SettingsGroup.Assistant))
+    add(CardData("hf", Icons.Rounded.CloudDownload, { tr("set_hf") }, { tr("set_hf_sub") }, SettingsKeywords.hf, SettingsGroup.Assistant))
+    add(CardData("appearance", Icons.Rounded.Palette, { L.settingsAppearance }, { L.settingsCardAppearanceSub }, SettingsKeywords.appearance, SettingsGroup.Interface))
+    add(CardData("startup", Icons.Rounded.RocketLaunch, { L.settingsStartupPage }, { tx("ui_choose_the_tab_display") }, SettingsKeywords.startup, SettingsGroup.Interface))
+    add(CardData("language", Icons.Rounded.Translate, { L.settingsLanguage }, { supportedLocaleFor(LocaleManager.code.value).nativeName }, SettingsKeywords.language, SettingsGroup.Interface))
+    add(CardData("battery", Icons.Rounded.BatterySaver, { tx("ui_battery_saver") }, { tx("ui_save_battery_fewer_eff") }, SettingsKeywords.battery, SettingsGroup.Interface))
+    add(CardData("storage", Icons.Rounded.Storage, { tr("set_storage") }, { tr("set_storage_sub") }, SettingsKeywords.storage, SettingsGroup.Data))
+    add(CardData("privacy", Icons.Rounded.Lock, { tr("set_privacy") }, { tr("set_privacy_sub") }, SettingsKeywords.privacy, SettingsGroup.Data))
+    add(CardData("about", Icons.Rounded.Info, { tr("set_about") }, { tr("set_about_sub") }, SettingsKeywords.about, SettingsGroup.About))
 }
 
 /** The settings tab. */
 @Composable
 fun SettingsPage(onBack: (() -> Unit)? = null) {
     val nav = currentNav()
-    val container = AppContainer.instance
-    val settings = container.settings
+    val settings = AppContainer.instance.settings
     val scheme = MaterialTheme.colorScheme
     val haptic = rememberHaptics()
-    val scope = rememberCoroutineScope()
-    val username by settings.collectAsState(Prefs.username)
-    val apiKey by settings.collectAsState(Prefs.apiKey)
-    val localeCode by settings.collectAsState(Prefs.locale)
+    val localeCode by LocaleManager.code.collectFlowAsState()
     val accent by settings.collectAsState(Prefs.accent)
     val theme by settings.collectAsState(Prefs.themeMode)
     val font by settings.collectAsState(Prefs.appFont)
-    val platform by settings.collectAsState(Prefs.musicPlatform)
-    val widgetTint by settings.collectAsState(Prefs.widgetTint)
-    val autoUpdate by settings.collectAsState(Prefs.autoUpdateCheck)
-    val beta by settings.collectAsState(Prefs.betaChannel)
-    val updateInfo by HomeUpdate.info.collectFlowAsState()
     var query by remember { mutableStateOf("") }
-    var avatar by remember { mutableStateOf<String?>(null) }
-    var checking by remember { mutableStateOf(false) }
 
-    // Profile picture
-    LaunchedEffect(username, apiKey) {
-        if (apiKey.isEmpty() || username.isEmpty() || DataSource.lb) return@LaunchedEffect
-        try {
-            val p = LastFmService(apiKey, username, "", "").getUserInfo(username)
-            val url = p?.image?.real.orEmpty()
-            if (url.isNotEmpty()) avatar = url
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Throwable) {
-            // The initial letter stays.
-        }
-    }
-
-    // Update check, at most once a day
-    LaunchedEffect(autoUpdate) {
-        if (!autoUpdate) return@LaunchedEffect
-        val last = settings.get(Prefs.lastUpdateCheck)
-        val now = Clock.System.now().toEpochMilliseconds()
-        if (now - last < 24L * 60 * 60 * 1000) return@LaunchedEffect
-        checking = true
-        try {
-            val info = UpdateService.checkForUpdate(if (beta) UpdateChannel.Beta else UpdateChannel.Stable)
-            settings.put(Prefs.lastUpdateCheck, now)
-            HomeUpdate.set(info)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Throwable) {
-            // The next visit tries again.
-        }
-        checking = false
-    }
-
-    val cards = remember(localeCode) { buildCards(localeCode) }
+    val cards = remember(localeCode) { buildCards() }
     val q = query.trim().lowercase()
     val filtered = if (q.isEmpty()) cards else cards.filter { c ->
         SettingsLogic.matches(q, listOf(c.title(), c.subtitle()) + c.keywords)
     }
     // Every text of every settings page (index built at compile time), so a new setting is found too
     // Pages this device doesn't have (battery saver on a computer) are left out
-    val deep = remember(q, localeCode) { deepSearch(q).filter { h -> h.route == "connections" || cards.any { it.id == h.route } } }
+    val deep = remember(q, localeCode) { deepSearch(q).filter { h -> cards.any { it.id == h.route } } }
 
     // Metrolist's settings home: a large collapsing title, the search field, then the pages in titled
     // groups of connected rows (plain icon, title, summary, chevron). Wide screens keep one centred column.
@@ -334,47 +233,16 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
                     if (q.isNotEmpty()) {
                         QuickResults(
                             q = q,
-                            widgetTint = widgetTint,
                             accent = accent,
                             theme = theme,
                             font = font,
                             locale = localeCode,
-                            platform = platform,
-                            onWidgetTint = { v ->
-                                settings.put(Prefs.widgetTint, v)
-                                scope.launch { WidgetService.updateAll(themeOnly = true) }
-                            },
-                            onOpen = { page -> haptic(M3Haptic.Light); SettingsPages.open(nav, page, username) },
+                            onOpen = { page -> haptic(M3Haptic.Light); SettingsPages.open(nav, page) },
                         )
                     }
                     if (deep.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
-                        DeepResults(deep, cards) { page -> haptic(M3Haptic.Light); SettingsPages.open(nav, page, username) }
-                    }
-                    val info = updateInfo
-                    if (info != null) {
-                        Spacer(Modifier.height(16.dp))
-                        UpdateBanner(info.version) { haptic(M3Haptic.Light); SettingsPages.open(nav, "updates", username) }
-                    }
-                }
-            }
-            // The profile leads the account group, as Metrolist's account card
-            if (q.isEmpty()) {
-                item(key = "group_account") {
-                    SettingsRootGroup(tx(SettingsGroup.Account.titleKey)) {
-                        val rows = groups[SettingsGroup.Account].orEmpty()
-                        ProfileRow(
-                            username = username,
-                            avatar = avatar,
-                            first = true,
-                            last = rows.isEmpty(),
-                            onClick = { haptic(M3Haptic.Light); SettingsPages.open(nav, "account", username) },
-                        )
-                        rows.forEachIndexed { i, c ->
-                            SettingsNavigationRow(c, first = false, last = i == rows.lastIndex, badge = false) {
-                                haptic(M3Haptic.Light); SettingsPages.open(nav, c.id, username)
-                            }
-                        }
+                        DeepResults(deep, cards) { page -> haptic(M3Haptic.Light); SettingsPages.open(nav, page) }
                     }
                 }
             }
@@ -390,36 +258,24 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
                 }
             }
             for (g in SettingsGroup.entries) {
-                if (g == SettingsGroup.Account && q.isEmpty()) continue
                 val rows = groups[g].orEmpty()
                 if (rows.isEmpty()) continue
                 item(key = "group_${g.name}") {
-                    SettingsRootGroup(tx(g.titleKey)) {
+                    SettingsRootGroup(g.title()) {
                         rows.forEachIndexed { i, c ->
-                            SettingsNavigationRow(c, first = i == 0, last = i == rows.lastIndex, badge = c.updateBadge && updateInfo != null) {
-                                haptic(M3Haptic.Light); SettingsPages.open(nav, c.id, username)
+                            SettingsNavigationRow(c, first = i == 0, last = i == rows.lastIndex) {
+                                haptic(M3Haptic.Light); SettingsPages.open(nav, c.id)
                             }
                         }
                     }
                 }
             }
-            item(key = "restart") {
-                Box(Modifier.settingsColumn()) { RestartNotice() }
-            }
             item(key = "foot") {
                 Column(Modifier.settingsColumn(), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        UpdateService.displayVersion?.let { "LastStats $it" } ?: "LastStats (dev)",
+                        "PicoChat ${AppInfo.VERSION}",
                         style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant,
                     )
-                    if (checking) {
-                        Spacer(Modifier.height(6.dp))
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            M3Spinner(Modifier.size(10.dp), color = scheme.onSurfaceVariant)
-                            Spacer(Modifier.width(6.dp))
-                            Text(L.settingsCheckingUpdates, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                        }
-                    }
                 }
             }
         }
@@ -452,13 +308,10 @@ private fun SettingsRootGroup(title: String, rows: @Composable () -> Unit) {
 @Composable
 private fun QuickResults(
     q: String,
-    widgetTint: Boolean,
     accent: String,
     theme: String,
     font: String,
     locale: String,
-    platform: String,
-    onWidgetTint: (Boolean) -> Unit,
     onOpen: (String) -> Unit,
 ) {
     val settings = AppContainer.instance.settings
@@ -473,14 +326,6 @@ private fun QuickResults(
                 haptic(M3Haptic.Selection)
                 settings.put(t.pref, v)
             }
-        }
-        shown++
-    }
-    val tintWords = listOf(tx("ui_colored_widgets"), tx("ui_tint_home_screen_widge")) + SettingsKeywords.widgetTint
-    if (SettingsLogic.matches(q, tintWords)) {
-        QuickToggleTile(Icons.Rounded.Widgets, tx("ui_colored_widgets"), tx("ui_tint_home_screen_widge"), widgetTint) { v ->
-            haptic(M3Haptic.Selection)
-            onWidgetTint(v)
         }
         shown++
     }
@@ -504,15 +349,6 @@ private fun QuickResults(
                     style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant,
                 )
                 "qs_l3_t" -> Text(locale.uppercase(), style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                "qs_l4_t" -> {
-                    val n = SettingsLogic.platformCount(platform)
-                    val label = when {
-                        n == 0 -> tx("ui_all")
-                        n > 1 -> n.toString()
-                        else -> platform
-                    }
-                    Text(label, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-                }
                 else -> Icon(Icons.Rounded.ChevronRight, null, tint = scheme.onSurfaceVariant)
             }
         }
@@ -558,7 +394,7 @@ private fun QuickToggleTile(icon: ImageVector, title: String, subtitle: String, 
  * a row of a connected group whose corners round fully while pressed. Adapted from Metrolist (C) 2026 Metrolist Project, GPL-3.0.
  */
 @Composable
-private fun SettingsNavigationRow(data: CardData, first: Boolean, last: Boolean, badge: Boolean, onClick: () -> Unit) {
+private fun SettingsNavigationRow(data: CardData, first: Boolean, last: Boolean, onClick: () -> Unit) {
     NavigationRowFrame(first, last, onClick) {
         Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
             Icon(data.icon, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
@@ -568,40 +404,8 @@ private fun SettingsNavigationRow(data: CardData, first: Boolean, last: Boolean,
             Text(data.title(), style = MaterialTheme.typography.bodyLarge)
             Text(data.subtitle(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (badge) {
-            Spacer(Modifier.width(8.dp))
-            Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.tertiary))
-        }
         Spacer(Modifier.width(12.dp))
         Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-/** The profile at the top of the account group, with its picture (Metrolist's account hero row). */
-@Composable
-private fun ProfileRow(username: String, avatar: String?, first: Boolean, last: Boolean, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    NavigationRowFrame(first, last, onClick, minHeight = 88.dp) {
-        if (avatar != null) {
-            M3NetImage(url = avatar, size = 48.dp, seed = username)
-        } else {
-            M3CookieBadge(color = scheme.primary, size = 48.dp) {
-                Text(
-                    if (username.isNotEmpty()) username.first().uppercase() else "?",
-                    fontSize = 20.sp, color = scheme.onPrimary, fontWeight = FontWeight.ExtraBold,
-                )
-            }
-        }
-        Spacer(Modifier.width(16.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                username.ifEmpty { L.settingsAccount }, style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
-            Text(L.settingsConnectedProfile, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(12.dp))
-        Icon(Icons.Rounded.ChevronRight, null, tint = scheme.onSurfaceVariant)
     }
 }
 
@@ -633,40 +437,6 @@ private fun NavigationRowFrame(
     )
 }
 
-@Composable
-private fun UpdateBanner(version: String, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    M3PressCard(color = scheme.tertiaryContainer, radius = 16.dp, padding = 12.dp, onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.SystemUpdate, null, tint = scheme.onTertiaryContainer, modifier = Modifier.size(24.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(L.settingsUpdateBanner(version), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = scheme.onTertiaryContainer)
-                Text(L.settingsTapToDownload, style = MaterialTheme.typography.bodySmall, color = scheme.onTertiaryContainer.copy(alpha = 0.7f))
-            }
-            Icon(Icons.Rounded.ChevronRight, null, tint = scheme.onTertiaryContainer)
-        }
-    }
-}
-
-@Composable
-private fun RestartNotice() {
-    val scheme = MaterialTheme.colorScheme
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(scheme.surfaceContainerHighest)
-            .border(1.dp, scheme.outlineVariant.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(Icons.Rounded.RestartAlt, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(10.dp))
-        Text(L.settingsRestartNotice, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-    }
-}
-
 /** One hit of the full search: the page it is on and the text found there. */
 private class DeepHit(val route: String, val text: String)
 
@@ -676,7 +446,8 @@ private fun deepSearch(q: String): List<DeepHit> {
     val seen = HashSet<String>()
     for ((route, keys) in settingsSearchIndex) {
         for (k in keys.split(' ')) {
-            val raw = com.picochat.app.core.StringTable.getOrNull(k) ?: continue
+            // "tr:" marks a text of l10n/Strings, the others are in the table shared with LastStats
+            val raw = if (k.startsWith("tr:")) tr(k.removePrefix("tr:")) else StringTable.getOrNull(k) ?: continue
             val text = SettingsLogic.cleanLabel(raw)
             if (text.length < 3 || !SettingsLogic.matchesText(q, text)) continue
             if (seen.add(route + "|" + text.lowercase())) out.add(DeepHit(route, text))
@@ -694,12 +465,11 @@ private fun DeepResults(hits: List<DeepHit>, cards: List<CardData>, onOpen: (Str
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(scheme.surfaceContainer),
     ) {
         for ((route, group) in hits.groupBy { it.route }) {
-            val card = cards.firstOrNull { it.id == route }
-            val pageName = card?.title?.invoke() ?: if (route == "connections") tx("conn_btn_t") else route
+            val card = cards.firstOrNull { it.id == route } ?: continue
             Row(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(card?.icon ?: Icons.Rounded.Link, null, tint = scheme.primary, modifier = Modifier.size(16.dp))
+                Icon(card.icon, null, tint = scheme.primary, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(pageName, style = MaterialTheme.typography.labelLarge, color = scheme.primary, fontWeight = FontWeight.Bold)
+                Text(card.title(), style = MaterialTheme.typography.labelLarge, color = scheme.primary, fontWeight = FontWeight.Bold)
             }
             for (h in group.take(5)) {
                 Row(

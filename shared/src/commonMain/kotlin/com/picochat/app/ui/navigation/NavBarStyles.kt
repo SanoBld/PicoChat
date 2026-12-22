@@ -63,9 +63,8 @@ object NavStyle {
     /** The bar floats over the page: the page goes on under it. */
     fun floats(style: String) = style == FLOATING || style == PILL
 
-    /** Saved style; before the setting existed, the "floating bar" switch chose between two. */
-    fun resolve(saved: String, legacyFloating: Boolean) =
-        saved.takeIf { it in all } ?: if (legacyFloating) FLOATING else CLASSIC
+    /** Saved style, or the classic bar when the value is unknown. */
+    fun resolve(saved: String) = saved.takeIf { it in all } ?: CLASSIC
 }
 
 /** Flat docked bar with a sliding pill indicator behind the icon and the label underneath. */

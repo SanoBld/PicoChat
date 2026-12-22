@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
 
 private val brandCache = HashMap<String, ImageVector?>()
 
-/** Name of a logo from a path like "assets/icons/lastfm.svg" or from a plain name. */
+/** Name of a logo from a path like "assets/icons/github.svg" or from a plain name. */
 private fun brandKey(asset: String): String =
     asset.substringAfterLast('/').substringBeforeLast('.').lowercase()
 
@@ -61,7 +61,7 @@ internal fun brandVector(asset: String): ImageVector? {
 }
 
 /**
- * Brand logo (lastfm, spotify, ytmusic, applemusic, deezer, musicbrainz, listenbrainz, github…).
+ * Brand logo (chatgpt, claude, gemini, mistral, huggingface, github…).
  * [asset] can be the old file path or just the name. When the logo does not exist, [fallback] is drawn.
  */
 @Composable

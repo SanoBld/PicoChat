@@ -28,11 +28,15 @@ import androidx.compose.ui.unit.dp
 import com.picochat.app.AppContainer
 import com.picochat.app.core.L
 import com.picochat.app.core.LocaleManager
+import com.picochat.app.core.SupportedLocale
 import com.picochat.app.core.SupportedLocales
+import com.picochat.app.core.supportedLocaleFor
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.collectAsState
+import com.picochat.app.l10n.tr
 import com.picochat.app.ui.navigation.NavController
 import com.picochat.app.ui.theme.m3Clickable
+import com.picochat.app.util.systemLanguage
 
 /** Pick the language of the app. */
 @Composable
@@ -40,20 +44,18 @@ fun LanguagePage(nav: NavController) {
     val scheme = MaterialTheme.colorScheme
     val settings = AppContainer.instance.settings
     val saved by settings.collectAsState(Prefs.locale)
-    val current = SupportedLocales.firstOrNull { it.code == saved }?.code ?: SupportedLocales.first().code
+    // "" = follow the system
+    val choices = listOf(SupportedLocale("", "🌐", tr("lang_follow_system"), supportedLocaleFor(systemLanguage()).nativeName)) + SupportedLocales
     SettingsPageFrame(nav, L.settingsLanguage) {
         SettingsSection(L.settingsLanguage) {
-            for (lang in SupportedLocales) {
+            for (lang in choices) {
                 row {
-                    val sel = current == lang.code
+                    val sel = saved == lang.code
                     Row(
                         Modifier
                             .fillMaxWidth()
                             .m3Clickable(
-                                onClick = {
-                                    settings.put(Prefs.locale, lang.code)
-                                    LocaleManager.apply(lang.code)
-                                },
+                                onClick = { LocaleManager.apply(lang.code) },
                                 shape = RoundedCornerShape(28.dp),
                             )
                             .padding(horizontal = 16.dp, vertical = 14.dp),

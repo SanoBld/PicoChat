@@ -1,10 +1,9 @@
 package com.picochat.app.domain
 
+import com.picochat.app.core.LocaleManager
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
-import com.picochat.app.l10n.Strings
-import com.picochat.app.util.systemLanguage
 
 /** Erase data: chats only, or the whole app. */
 object ResetManager {
@@ -22,6 +21,6 @@ object ResetManager {
         ChatStore.flush()
         MemoryStore.clear()
         Prefs.resetAll()
-        Strings.setLanguage(systemLanguage())
+        LocaleManager.apply("")
     }
 }

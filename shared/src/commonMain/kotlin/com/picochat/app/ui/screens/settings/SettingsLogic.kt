@@ -2,9 +2,6 @@ package com.picochat.app.ui.screens.settings
 
 /** Plain logic of the settings pages. No screen code here, so it can be tested. */
 object SettingsLogic {
-    /** The blocks under "now playing" that can be hidden and sorted. */
-    val DefaultSectionOrder = listOf("stats", "discover", "recent", "friends", "chart")
-
     private const val FROM = "àáâãäåçèéêëìíîïñòóôõöùúûüýÿœ"
     private const val TO = "aaaaaaceeeeiiiinooooouuuuyyo"
 
@@ -54,14 +51,6 @@ object SettingsLogic {
     private val placeholderRx = Regex("\\{[^\\}]*\\}")
     private val spacesRx = Regex("\\s+")
 
-    /** Drops unknown ids and adds the missing ones at the end. */
-    fun migrateSectionOrder(saved: List<String>?): List<String> {
-        if (saved.isNullOrEmpty()) return DefaultSectionOrder.toList()
-        val out = saved.filter { it in DefaultSectionOrder }.distinct().toMutableList()
-        for (id in DefaultSectionOrder) if (id !in out) out.add(id)
-        return out
-    }
-
     /** Moves one item of a list to a new place. Out of range moves return the same list. */
     fun <T> move(list: List<T>, from: Int, to: Int): List<T> {
         if (from !in list.indices || to !in list.indices || from == to) return list
@@ -73,9 +62,6 @@ object SettingsLogic {
 
     /** "system" | "dark" | "light" for the theme row. Unknown values count as system. */
     fun themeKey(v: String): String = if (v == "dark" || v == "light") v else "system"
-
-    /** Short label of the music platform value: all, a name, or the number of platforms. */
-    fun platformCount(v: String): Int = if (v.isEmpty() || v == "all") 0 else v.split(',').count { it.isNotBlank() }
 
     /** "5 Mar 2026". [months] has an empty first item, like the app strings. */
     fun longDate(year: Int, month: Int, day: Int, months: List<String>): String =

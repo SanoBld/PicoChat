@@ -1,89 +1,101 @@
 package com.picochat.app.ui.screens.chat
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.material.icons.rounded.ArrowUpward
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.collectAsState as collectFlowAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.isShiftPressed
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.picochat.app.AppContainer
+import com.picochat.app.core.M3Haptic
+import com.picochat.app.core.text
 import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.store.collectAsState
 import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.l10n.tr
+import com.picochat.app.ui.components.AppMark
+import com.picochat.app.ui.components.M3AppBar
+import com.picochat.app.ui.components.M3BarAction
+import com.picochat.app.ui.components.M3ButtonKind
+import com.picochat.app.ui.components.M3Chip
+import com.picochat.app.ui.components.M3CookieBadge
+import com.picochat.app.ui.components.M3Corners
+import com.picochat.app.ui.components.M3LabelButton
+import com.picochat.app.ui.components.M3LoadingIndicator
+import com.picochat.app.ui.components.M3MorphSurface
+import com.picochat.app.ui.components.M3Overlay
+import com.picochat.app.ui.components.M3SegmentTile
 import com.picochat.app.ui.components.MarkdownLite
-import com.picochat.app.ui.components.copyToClipboard
-import com.picochat.app.ui.theme.AnswerBoxShape
-import com.picochat.app.ui.theme.PicoMotion
-import com.picochat.app.ui.theme.UserBubbleShape
-import com.picochat.app.util.platformName
+import com.picochat.app.ui.theme.M3PopIn
+import com.picochat.app.ui.theme.M3Switcher
+import com.picochat.app.ui.theme.m3Clickable
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** Below this width the bubbles use the whole screen. */
+private val CONTENT_WIDTH = 820.dp
+
+/** The question bubble: its last corner is tight, on the side of the person. */
+val UserBubbleShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomEnd = 6.dp, bottomStart = 26.dp)
+
+/** The box around an answer: its first corner is tight, on the side of the assistant. */
+val AnswerBoxShape = RoundedCornerShape(topStart = 8.dp, topEnd = 28.dp, bottomEnd = 28.dp, bottomStart = 28.dp)
+
 @Composable
 fun ChatScreen(
     chatId: String?,
@@ -91,10 +103,10 @@ fun ChatScreen(
     onOpenModels: () -> Unit,
     onChatCreated: (String) -> Unit,
 ) {
-    val chats by ChatStore.chats.collectAsState()
+    val chats by ChatStore.chats.collectFlowAsState()
     val chat = chats.firstOrNull { it.id == chatId }
-    val generatingId by ChatService.generatingChatId.collectAsState()
-    val installed by ModelManager.installed.collectAsState()
+    val generatingId by ChatService.generatingChatId.collectFlowAsState()
+    val installed by ModelManager.installed.collectFlowAsState()
     val active = installed.firstOrNull { it.id == Prefs.activeModelId.value }
     val generating = generatingId != null && generatingId == chat?.id
     val busy = generatingId != null
@@ -108,23 +120,13 @@ fun ChatScreen(
         ChatService.send(id, t)
     }
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
+    PlainScaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(chat?.title?.ifBlank { null } ?: tr("new_chat"), maxLines = 1, style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            active?.displayName ?: "demo",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                },
-                navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) } },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+            M3AppBar(
+                title = chat?.title?.ifBlank { null } ?: tr("new_chat"),
+                subtitle = active?.displayName ?: tr("demo_model"),
+                onBack = onBack,
+                modifier = Modifier.statusBarsPadding(),
             )
         },
         bottomBar = {
@@ -138,8 +140,8 @@ fun ChatScreen(
                 onStop = { ChatService.stop() },
             )
         },
-    ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
+    ) {
+        Column(Modifier.fillMaxSize()) {
             if (active == null) DemoBanner(onOpenModels)
             if (chat == null || chat.messages.isEmpty()) {
                 EmptyState(onPick = { send(it) })
@@ -147,6 +149,16 @@ fun ChatScreen(
                 MessageList(chat.messages, generating, onRegenerate = { ChatService.regenerate(chat) })
             }
         }
+    }
+}
+
+/** The bar, the messages, then the composer that stays above the keyboard. */
+@Composable
+private fun PlainScaffold(topBar: @Composable () -> Unit, bottomBar: @Composable () -> Unit, content: @Composable () -> Unit) {
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface), horizontalAlignment = Alignment.CenterHorizontally) {
+        topBar()
+        Box(Modifier.weight(1f).widthIn(max = CONTENT_WIDTH).fillMaxWidth()) { content() }
+        Box(Modifier.widthIn(max = CONTENT_WIDTH)) { bottomBar() }
     }
 }
 
@@ -161,11 +173,13 @@ private fun Composer(
     onSend: () -> Unit,
     onStop: () -> Unit,
 ) {
-    val corner by animateDpAsState(if (generating) 14.dp else 28.dp, PicoMotion.spatial(), label = "sendShape")
+    val scheme = MaterialTheme.colorScheme
+    val sendOnEnter by AppContainer.instance.settings.collectAsState(Prefs.sendOnEnter)
+    val live = generating || canSend
     Surface(
         modifier = Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal = 12.dp, vertical = 8.dp),
-        shape = MaterialTheme.shapes.extraLarge,
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        shape = RoundedCornerShape(32.dp),
+        color = scheme.surfaceContainerHigh,
     ) {
         Row(Modifier.padding(start = 4.dp, end = 8.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
             TextField(
@@ -173,7 +187,7 @@ private fun Composer(
                 onValueChange = onValueChange,
                 modifier = Modifier.weight(1f).onPreviewKeyEvent { e ->
                     // desktop: Enter sends, Shift+Enter adds a line (phones keep the newline key)
-                    if (platformName == "desktop" && e.key == Key.Enter && e.type == KeyEventType.KeyDown && !e.isShiftPressed) {
+                    if (sendOnEnter && platformName == "desktop" && e.key == Key.Enter && e.type == KeyEventType.KeyDown && !e.isShiftPressed) {
                         onSend()
                         true
                     } else {
@@ -190,16 +204,24 @@ private fun Composer(
                     disabledIndicatorColor = Color.Transparent,
                 ),
             )
-            FilledIconButton(
+            // Round to send, a squarer block to stop: the corners, the colour and the icon all morph
+            M3MorphSurface(
+                rest = M3Corners.all(if (generating) 16.dp else 24.dp),
+                pressed = M3Corners.all(12.dp),
+                color = if (generating) scheme.tertiary else if (canSend) scheme.primary else scheme.surfaceContainerHighest,
+                enabled = live,
+                haptic = M3Haptic.Light,
+                height = 48.dp,
                 onClick = if (generating) onStop else onSend,
-                enabled = generating || canSend,
-                shape = RoundedCornerShape(corner),
-                modifier = Modifier.padding(bottom = 4.dp).size(48.dp),
+                modifier = Modifier.padding(bottom = 4.dp).width(48.dp),
             ) {
-                Icon(
-                    if (generating) Icons.Default.Stop else Icons.AutoMirrored.Filled.Send,
-                    contentDescription = if (generating) tr("stop") else tr("send"),
-                )
+                M3Switcher(generating) { stopping ->
+                    Icon(
+                        if (stopping) Icons.Rounded.Stop else Icons.Rounded.ArrowUpward,
+                        contentDescription = if (stopping) tr("stop") else tr("send"),
+                        tint = if (stopping) scheme.onTertiary else if (canSend) scheme.onPrimary else scheme.onSurfaceVariant,
+                    )
+                }
             }
         }
     }
@@ -207,53 +229,59 @@ private fun Composer(
 
 @Composable
 private fun DemoBanner(onOpenModels: () -> Unit) {
-    Card(
-        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer),
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(RoundedCornerShape(28.dp)).background(scheme.tertiaryContainer)
+            .padding(start = 18.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(tr("demo_banner"), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onTertiaryContainer)
-            TextButton(onClick = onOpenModels) { Text(tr("get_model")) }
-        }
+        Text(tr("demo_banner"), Modifier.weight(1f).padding(end = 8.dp), style = MaterialTheme.typography.bodyMedium, color = scheme.onTertiaryContainer)
+        M3LabelButton(tr("get_model"), onClick = onOpenModels, height = 40.dp)
     }
 }
 
+/** A new chat: the logo, a greeting and four ideas to start with. */
 @Composable
 private fun EmptyState(onPick: (String) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     val name = Prefs.userName.value.trim()
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        M3PopIn { M3CookieBadge(color = scheme.primaryContainer, size = 104.dp) { AppMark(60.dp) } }
+        Spacer(Modifier.height(20.dp))
         Text(
             if (name.isEmpty()) tr("empty_title") else tr("empty_title_name", mapOf("name" to name)),
             style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.ExtraBold,
             textAlign = TextAlign.Center,
         )
         Text(
             tr("empty_sub"),
             style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            color = scheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 8.dp, bottom = 24.dp),
         )
-        Column(Modifier.widthIn(max = 520.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("suggest_1", "suggest_2", "suggest_3", "suggest_4").forEach { key ->
+        Column(Modifier.widthIn(max = 520.dp)) {
+            SuggestionKeys.forEachIndexed { i, key ->
                 val text = tr(key)
-                Surface(
-                    onClick = { onPick(text) },
-                    shape = MaterialTheme.shapes.large,
-                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(text, Modifier.padding(horizontal = 18.dp, vertical = 14.dp), style = MaterialTheme.typography.bodyLarge)
+                M3SegmentTile(i, SuggestionKeys.size) {
+                    Text(
+                        text,
+                        Modifier.fillMaxWidth().m3Clickable(onClick = { onPick(text) }).padding(horizontal = 20.dp, vertical = 16.dp),
+                        style = MaterialTheme.typography.bodyLarge,
+                    )
                 }
             }
         }
     }
 }
+
+private val SuggestionKeys = listOf("suggest_1", "suggest_2", "suggest_3", "suggest_4")
 
 @Composable
 private fun MessageList(messages: List<ChatMessage>, generating: Boolean, onRegenerate: () -> Unit) {
@@ -265,7 +293,7 @@ private fun MessageList(messages: List<ChatMessage>, generating: Boolean, onRege
     LazyColumn(
         state = state,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(12.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         items(messages, key = { it.id }) { m ->
@@ -296,7 +324,7 @@ private fun MessageItem(m: ChatMessage, showActions: Boolean, streaming: Boolean
         }
         return
     }
-    val boxed = Prefs.boxedAnswers.value
+    val boxed by AppContainer.instance.settings.collectAsState(Prefs.boxedAnswers)
     Column(
         Modifier.fillMaxWidth().widthIn(max = 760.dp).then(
             if (boxed) Modifier.clip(AnswerBoxShape).background(MaterialTheme.colorScheme.surfaceContainerLow).padding(16.dp) else Modifier,
@@ -304,23 +332,18 @@ private fun MessageItem(m: ChatMessage, showActions: Boolean, streaming: Boolean
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (m.text.isNotEmpty()) MarkdownLite(m.text)
-        if (streaming && m.text.isEmpty()) TypingDots()
+        if (streaming && m.text.isEmpty()) M3LoadingIndicator(size = 40.dp)
         if (m.failed) ErrorCard(m, onRetry = onRegenerate)
         if (m.memories.isNotEmpty()) {
-            AssistChip(
-                onClick = {},
-                label = { Text(tr("memory_saved")) },
-                leadingIcon = { Icon(Icons.Default.Psychology, contentDescription = null, Modifier.size(18.dp)) },
-                shape = MaterialTheme.shapes.large,
-            )
+            M3Chip(tr("memory_saved"), selected = false, onSelected = null, icon = Icons.Rounded.Psychology, compact = true)
         }
         if (m.stopped) Text(tr("stopped"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (showActions) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { copyToClipboard(m.text) }) { Icon(Icons.Default.ContentCopy, contentDescription = tr("copy")) }
-                IconButton(onClick = onRegenerate) { Icon(Icons.Default.Refresh, contentDescription = tr("regenerate")) }
+                M3BarAction(Icons.Rounded.ContentCopy, tr("copy"), onClick = { M3Overlay.copy(m.text, tr("copied")) }, index = 0, groupSize = 2)
+                M3BarAction(Icons.Rounded.Refresh, tr("regenerate"), onClick = onRegenerate, index = 1, groupSize = 2)
                 speedLabel(m)?.let {
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
+                    Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 10.dp))
                 }
             }
         }
@@ -336,37 +359,21 @@ private fun speedLabel(m: ChatMessage): String? {
 }
 
 @Composable
-private fun TypingDots() {
-    val transition = rememberInfiniteTransition(label = "dots")
-    Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        repeat(3) { i ->
-            val a by transition.animateFloat(
-                initialValue = 0.25f,
-                targetValue = 1f,
-                animationSpec = infiniteRepeatable(tween(600, delayMillis = i * 160), RepeatMode.Reverse),
-                label = "dot$i",
-            )
-            Box(Modifier.size(10.dp).alpha(a).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
-        }
-    }
-}
-
-@Composable
 private fun ErrorCard(m: ChatMessage, onRetry: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
     val kind = m.errorKind.ifEmpty { "other" }
     var details by remember { mutableStateOf(false) }
-    Card(
-        Modifier.fillMaxWidth().padding(top = 6.dp),
-        shape = MaterialTheme.shapes.large,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer),
+    Column(
+        Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(24.dp)).background(scheme.errorContainer).animateContentSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Column(Modifier.padding(14.dp)) {
-            Text(tr("err_t_$kind"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onErrorContainer)
-            Text(tr("err_b_$kind"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer)
-            if (m.error.isNotEmpty() && details) Text(m.error, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
-            Row {
-                TextButton(onClick = onRetry) { Text(tr("retry")) }
-                if (m.error.isNotEmpty()) TextButton(onClick = { details = !details }) { Text(if (details) tr("err_hide") else tr("err_details")) }
+        Text(tr("err_t_$kind"), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = scheme.onErrorContainer)
+        Text(tr("err_b_$kind"), style = MaterialTheme.typography.bodyMedium, color = scheme.onErrorContainer)
+        if (details) Text(m.error, style = MaterialTheme.typography.bodySmall, color = scheme.onErrorContainer)
+        Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            M3LabelButton(tr("retry"), onClick = onRetry, icon = Icons.Rounded.Refresh, height = 40.dp)
+            if (m.error.isNotEmpty()) {
+                M3LabelButton(tr(if (details) "err_hide" else "err_details"), onClick = { details = !details }, kind = M3ButtonKind.Text, height = 40.dp)
             }
         }
     }

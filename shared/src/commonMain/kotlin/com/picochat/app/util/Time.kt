@@ -25,3 +25,6 @@ fun isoFromMillis(ms: Long): String {
 }
 
 fun nowIso(): String = isoFromMillis(nowMillis())
+
+/** Local hour of the day, 0 to 23. */
+fun currentHour(): Int = localDateTimeString().substring(11, 13).toInt()

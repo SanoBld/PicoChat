@@ -7,12 +7,13 @@ import android.os.BatteryManager
 import android.os.PowerManager
 import android.view.Display
 import com.picochat.app.AndroidPlatform
+import com.picochat.app.util.AndroidContext
 
 actual object PowerStatus {
     actual val systemSaverSupported: Boolean = true
 
     actual fun batteryLevel(): Int = try {
-        val i: Intent? = AndroidPlatform.app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        val i: Intent? = AndroidContext.app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = i?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = i?.getIntExtra(BatteryManager.EXTRA_SCALE, -1) ?: -1
         if (level < 0 || scale <= 0) -1 else (level * 100 / scale).coerceIn(0, 100)
@@ -21,7 +22,7 @@ actual object PowerStatus {
     }
 
     actual fun isSystemSaverOn(): Boolean = try {
-        val pm = AndroidPlatform.app.getSystemService(Context.POWER_SERVICE) as PowerManager
+        val pm = AndroidContext.app.getSystemService(Context.POWER_SERVICE) as PowerManager
         pm.isPowerSaveMode
     } catch (_: Exception) {
         false

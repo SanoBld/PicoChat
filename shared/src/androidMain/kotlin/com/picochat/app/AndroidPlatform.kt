@@ -1,13 +1,10 @@
 package com.picochat.app
 
 import android.app.Activity
-import android.app.Application
 
-/** Gives the shared code the Android application. Set it in Application.onCreate before AppBootstrap.start(). */
+/** The visible activity, for the screen refresh rate and the system pickers. */
 object AndroidPlatform {
-    lateinit var app: Application
-
-    /** The visible main activity, or null. Set by MainActivity. Used to cap the screen refresh rate. */
+    /** Set by MainActivity, null when no window is open. */
     @Volatile
     var activity: Activity? = null
 }

@@ -761,5 +761,8 @@
  "pal_fruit_salad": "Fruit salad",
  "pal_monochrome": "Monochrome",
  "ap_pure_black": "Pure black (AMOLED)",
- "ap_pure_black_sub": "Saves battery on OLED screens in dark mode."
+ "ap_pure_black_sub": "Saves battery on OLED screens in dark mode.",
+ "demo_model": "Demo mode",
+ "more": "More options",
+ "md_show_image": "Show image"
 }
