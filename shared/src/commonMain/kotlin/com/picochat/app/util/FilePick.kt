@@ -15,6 +15,7 @@ import kotlinx.io.buffered
 import kotlinx.io.readByteArray
 import okio.Path.Companion.toPath
 import okio.buffer
+import okio.use
 
 /** A file chosen by the person. */
 class PickedFile internal constructor(private val file: PlatformFile) {
