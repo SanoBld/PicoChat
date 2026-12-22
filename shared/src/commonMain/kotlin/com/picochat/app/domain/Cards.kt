@@ -169,6 +169,10 @@ object CardService {
         if (matches.isEmpty()) return null
         fun JsonObject.side(s: String) = this[s]
         val facts = matches.joinToString("; ") { m ->
+            // A coming match is sent with the score 0 - 0
+            val coming = m["state"].text() == "pre"
+            if (coming) return@joinToString "${m.side("home").at("name").text()} - ${m.side("away").at("name").text()} " +
+                "has not started yet (${m["league"].text()}, ${m["detail"].text()})"
             "${m.side("home").at("name").text()} ${m.side("home").at("score").text()} - " +
                 "${m.side("away").at("score").text()} ${m.side("away").at("name").text()} (${m["league"].text()}, ${m["detail"].text()})"
         }

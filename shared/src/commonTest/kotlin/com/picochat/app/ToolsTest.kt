@@ -1,6 +1,7 @@
 package com.picochat.app
 
 import com.picochat.app.domain.Calculator
+import com.picochat.app.domain.CardService
 import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.FileOutput
 import com.picochat.app.domain.MapService
@@ -10,6 +11,10 @@ import com.picochat.app.domain.WebIntent
 import com.picochat.app.domain.WebSearch
 import com.picochat.app.domain.withoutThoughts
 import com.picochat.app.util.text
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -71,6 +76,17 @@ class ToolsTest {
         assertEquals("https://b.org/", WebSearch.parseBing(bing).single().url)
         assertEquals("2 days ago · it's", WebSearch.parseBing(bing).single().snippet)
         assertEquals("[1] A & B\nSome text\nhttps://www.a.org/x", WebSearch.format(listOf(r), 500))
+    }
+
+    @Test
+    fun comingMatchHasNoScore() = runTest {
+        fun team(side: String, name: String) = """{"homeAway":"$side","score":"0","team":{"displayName":"$name"}}"""
+        val board = """{"events":[{"status":{"type":{"state":"pre","shortDetail":"7 PM"}},
+            "competitions":[{"competitors":[${team("home", "Toronto Raptors")},${team("away", "Miami Heat")}]}]}]}"""
+        val client = HttpClient(MockEngine { respond(board) })
+        val summary = CardService.build("score Raptors", client)?.summary.orEmpty()
+        assertTrue("has not started yet" in summary)
+        assertFalse("0 - 0" in summary)
     }
 
     @Test
