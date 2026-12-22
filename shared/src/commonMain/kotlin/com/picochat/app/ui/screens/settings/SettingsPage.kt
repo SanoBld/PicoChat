@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.material.icons.rounded.TravelExplore
 import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.sync.SyncService
+import com.picochat.app.util.platformName
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.CloudDownload
