@@ -1,12 +1,12 @@
 package com.picochat.app
 
 import android.app.Application
-import com.picochat.app.util.AndroidContext
+import com.picochat.app.platform.AndroidPlatform
 
-/** Process entry point: gives the shared code access to the app context. */
+/** Process entry point: gives the shared code access to Android. */
 class PicoChatApp : Application() {
     override fun onCreate() {
         super.onCreate()
-        AndroidContext.app = this
+        AndroidPlatform.init(this)
     }
 }

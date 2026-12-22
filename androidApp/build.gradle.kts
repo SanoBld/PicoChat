@@ -62,7 +62,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // sherpa-onnx: the app only uses its JNI library, and has no 32-bit x86 build
+        jniLibs.excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so", "lib/x86/**")
+    }
     androidResources { localeFilters += listOf("en", "fr", "es", "de") }
     lint { abortOnError = false; checkReleaseBuilds = false }
 }
