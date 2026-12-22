@@ -78,6 +78,9 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.Strings
+import com.picochat.app.domain.GeoPoint
+import com.picochat.app.domain.MapService
+import com.picochat.app.domain.Pictures
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.theme.LocalReducedMotion
 import com.picochat.app.ui.theme.M3Motion
@@ -90,6 +93,8 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
@@ -115,7 +120,7 @@ fun InfoCard(
     modifier: Modifier = Modifier,
     onChange: (JsonObject) -> Unit = {},
     onRetryImage: (JsonObject) -> Unit = {},
-    onRoute: suspend (points: List<Pair<Double, Double>>, mode: String) -> JsonObject? = { _, _ -> null },
+    onRoute: suspend (points: List<Pair<Double, Double>>, mode: String) -> JsonObject? = ::routeThrough,
 ) {
     val type = data.text("type")
     if (type !in setOf("weather", "score", "calc", "map", "genimg")) return
@@ -127,6 +132,16 @@ fun InfoCard(
             "map" -> MapCard(data, onChange, onRoute)
             "genimg" -> GeneratedImageCard(data) { onRetryImage(data) }
         }
+    }
+}
+
+/** The way through [points], with the fields a map card holds. */
+private suspend fun routeThrough(points: List<Pair<Double, Double>>, mode: String): JsonObject? {
+    val route = MapService.routeVia(points.map { (lat, lon) -> GeoPoint(lat, lon) }, mode) ?: return null
+    return buildJsonObject {
+        put("pts", JsonArray(route.points.map { JsonArray(listOf(JsonPrimitive(it.lat), JsonPrimitive(it.lon))) }))
+        put("km", route.km)
+        put("min", route.minutes)
     }
 }
 
@@ -430,7 +445,7 @@ private fun GeneratedImageCard(d: JsonObject, onRetry: () -> Unit) {
     val prompt = d.text("prompt")
     when (d.text("state")) {
         "done" -> {
-            val path = d.text("path")
+            val path = remember(d) { Pictures.pathOf(d) }.orEmpty()
             val scope = rememberCoroutineScope()
             var viewing by remember { mutableStateOf(false) }
             Column(Modifier.widthIn(max = 560.dp)) {
