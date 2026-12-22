@@ -34,6 +34,7 @@ object AppServices {
         }
         Strings.load()
         Strings.setLanguage(Prefs.locale.value.ifEmpty { systemLanguage() })
+        SyncService.init()
         start()
         loaded = true
     }

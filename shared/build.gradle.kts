@@ -88,6 +88,11 @@ kotlin {
             baseName = "Shared"
             isStatic = true
         }
+        // llama.cpp and sherpa-onnx through our own small C headers. The code itself is linked by the Xcode project.
+        it.compilations.getByName("main").cinterops.create("pico") {
+            definitionFile.set(file("src/nativeInterop/cinterop/pico.def"))
+            includeDirs(rootProject.file("native"), rootProject.file("native/ios"))
+        }
     }
 
     sourceSets {
