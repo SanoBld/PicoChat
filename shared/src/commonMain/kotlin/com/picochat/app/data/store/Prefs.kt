@@ -112,7 +112,7 @@ object Prefs {
     val introDone = reg(BoolPref("introDone", false))
     val memoryEnabled = reg(BoolPref("memoryEnabled", true))
     /** How many memories are sent to the model (0 = all). */
-    val memoryLimit = reg(IntPref("memoryLimit", 25))
+    val memoryLimit = reg(IntPref("memoryLimit", 30))
 
     // ── Same settings as the Flutter app: the name is the Flutter notifier's name ──
 
