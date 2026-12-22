@@ -1,8 +1,10 @@
 package com.picochat.app.domain
 
+import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.sync.SyncService
 import com.picochat.app.l10n.Strings
 import com.picochat.app.util.systemLanguage
 import kotlinx.coroutines.CoroutineScope
@@ -27,9 +29,12 @@ object AppServices {
             ChatStore.load()
             MemoryStore.load()
             ModelManager.init()
+            CloudStore.load()
+            Attachments.clearCache()
         }
         Strings.load()
         Strings.setLanguage(Prefs.locale.value.ifEmpty { systemLanguage() })
+        SyncService.init()
         start()
         loaded = true
     }

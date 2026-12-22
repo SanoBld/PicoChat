@@ -1,5 +1,6 @@
 package com.picochat.app.domain
 
+import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.hf.HfException
 import com.picochat.app.data.hf.HfService
 import com.picochat.app.data.model.AppJson
@@ -7,9 +8,11 @@ import com.picochat.app.data.model.HfFileInfo
 import com.picochat.app.data.model.InstalledModel
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.util.Disk
+import com.picochat.app.util.FilePick
 import com.picochat.app.util.Http
 import com.picochat.app.util.nowIso
 import com.picochat.app.util.nowMillis
+import com.picochat.app.util.platformName
 import io.ktor.client.request.header
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
@@ -19,13 +22,17 @@ import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
 import okio.Path.Companion.toPath
 import okio.buffer
@@ -42,9 +49,18 @@ data class DownloadTask(
     val state: DownloadState = DownloadState.RUNNING,
     val bytesPerSec: Long = 0,
     val error: String = "",
+    /** Name in the repo, when it is not [fileName]. */
+    val remoteName: String = fileName,
 ) {
+    /** A file being copied from the device: it can be cancelled, not paused. */
+    val isImport: Boolean get() = repo == LOCAL_REPO
+
     val progress: Float get() = if (totalBytes > 0) (doneBytes.toFloat() / totalBytes).coerceIn(0f, 1f) else 0f
 }
+
+private const val LOCAL_REPO = "local"
+
+enum class ImportResult { DONE, CANCELLED, NOT_A_MODEL }
 
 /** Installed models and resumable downloads from Hugging Face. */
 object ModelManager {
@@ -61,26 +77,55 @@ object ModelManager {
     private fun modelsDir() = Disk.dir("models")
     private fun registry() = Disk.dir("data") + "/models.json"
 
+    /** A download that is not finished: it comes back paused at the next start. */
+    @Serializable
+    private data class Partial(val repo: String, val fileName: String, val total: Long = 0, val remoteName: String = fileName)
+
+    private val partials = ListSerializer(Partial.serializer())
+    private fun partialsFile() = Disk.dir("data") + "/downloads.json"
+
     fun key(repo: String, file: String) = "$repo/$file"
     private fun localName(repo: String, file: String) = repo.replace('/', '_') + "__" + file.substringAfterLast('/')
 
     fun init() {
         val txt = Disk.readText(registry())
         val list = txt?.let { runCatching { AppJson.decodeFromString(serializer, it) }.getOrNull() } ?: emptyList()
-        _installed.value = list.filter { Disk.exists(it.path) }
+        // The folder of the app moves when iOS updates it: only the file name is reliable.
+        _installed.value = list.map { it.copy(path = modelsDir() + "/" + it.path.replace('\\', '/').substringAfterLast('/')) }
+            .filter { Disk.exists(it.path) }
+        if (activeModel() == null) Prefs.activeModelId.set(_installed.value.firstOrNull()?.id ?: "")
+        val unfinished = Disk.readText(partialsFile())?.let { runCatching { AppJson.decodeFromString(partials, it) }.getOrNull() }.orEmpty()
+        _tasks.value = unfinished.mapNotNull { p ->
+            val done = Disk.size(partPath(p.repo, p.fileName))
+            if (done == 0L || isInstalled(p.repo, p.fileName)) return@mapNotNull null
+            DownloadTask(key(p.repo, p.fileName), p.repo, p.fileName, p.total, done, DownloadState.PAUSED, remoteName = p.remoteName)
+        }.associateBy { it.key }
+    }
+
+    private fun savePartials() {
+        val list = _tasks.value.values.filterNot { it.isImport }.map { Partial(it.repo, it.fileName, it.totalBytes, it.remoteName) }
+        runCatching { Disk.writeAtomic(partialsFile(), AppJson.encodeToString(partials, list)) }
     }
 
     private fun saveRegistry() {
         runCatching { Disk.writeAtomic(registry(), AppJson.encodeToString(serializer, _installed.value)) }
     }
 
-    fun activeModel(): InstalledModel? = _installed.value.firstOrNull { it.id == Prefs.activeModelId.value }
+    fun byId(id: String): InstalledModel? = _installed.value.firstOrNull { it.id == id }
 
-    fun setActive(id: String) = Prefs.activeModelId.set(id)
+    fun activeModel(): InstalledModel? = byId(Prefs.activeModelId.value)
+
+    /** The person picks a local model: chats use it instead of a cloud model. */
+    fun setActive(id: String) {
+        Prefs.activeModelId.set(id)
+        CloudStore.clearActive()
+    }
 
     fun delete(model: InstalledModel) {
         Disk.delete(model.path)
-        _installed.value = _installed.value.filterNot { it.id == model.id }
+        _installed.update { list -> list.filterNot { it.id == model.id } }
+        // The projector goes with the last model of its repo.
+        if (_installed.value.none { it.repo == model.repo }) Disk.delete(projectorPath(model.repo))
         if (Prefs.activeModelId.value == model.id) Prefs.activeModelId.set(_installed.value.firstOrNull()?.id ?: "")
         saveRegistry()
     }
@@ -99,10 +144,10 @@ object ModelManager {
         jobs.values.forEach { it.cancel() }
         jobs.clear()
         _tasks.value = emptyMap()
-        _installed.value.forEach { Disk.delete(it.path) }
-        Disk.listNames(modelsDir()).filter { it.endsWith(".part") }.forEach { Disk.delete(modelsDir() + "/" + it) }
+        Disk.listNames(modelsDir()).forEach { Disk.delete(modelsDir() + "/" + it) }
         _installed.value = emptyList()
         saveRegistry()
+        savePartials()
     }
 
     fun isInstalled(repo: String, file: String): Boolean = _installed.value.any { it.id == key(repo, file) }
@@ -115,41 +160,115 @@ object ModelManager {
     }
 
     fun download(repo: String, file: HfFileInfo) {
-        val k = key(repo, file.name)
-        if (jobs[k]?.isActive == true || isInstalled(repo, file.name)) return
-        setTask(DownloadTask(k, repo, file.name, file.sizeBytes, Disk.size(partPath(repo, file.name))))
-        jobs[k] = scope.launch { runDownload(k, repo, file) }
+        if (!isInstalled(repo, file.name)) startDownload(repo, file.name, file)
+    }
+
+    /** [remote] is the file in the repo, [fileName] its name here. */
+    private fun startDownload(repo: String, fileName: String, remote: HfFileInfo) {
+        val k = key(repo, fileName)
+        if (jobs[k]?.isActive == true) return
+        setTask(DownloadTask(k, repo, fileName, remote.sizeBytes, Disk.size(partPath(repo, fileName)), remoteName = remote.name))
+        savePartials()
+        jobs[k] = scope.launch { runDownload(k, repo, fileName, remote) }
+    }
+
+    // ---- Vision projector: makes a model of the same repo read images. It is never listed as a model.
+
+    private const val PROJECTOR = "mmproj.gguf"
+    private fun projectorPath(repo: String) = modelsDir() + "/" + localName(repo, PROJECTOR)
+
+    /** Projector saved for the repo of [m], or null. */
+    fun projectorFor(m: InstalledModel): String? =
+        if (m.repo == LOCAL_REPO) null else projectorPath(m.repo).takeIf(Disk::exists)
+
+    fun projectorTask(repo: String): DownloadTask? = _tasks.value[key(repo, PROJECTOR)]
+
+    /** Starts the download of the projector of [repo]. Throws [HfException] ("notFound" when it has none). */
+    suspend fun downloadProjector(repo: String) {
+        if (Disk.exists(projectorPath(repo))) return
+        val pick = HfService.pickProjector(HfService.listFiles(repo)) ?: throw HfException("notFound")
+        startDownload(repo, PROJECTOR, pick)
+    }
+
+    // ---- Import
+
+    /** Lets the person choose a .gguf file of the device and copies it (its progress shows in [tasks]). */
+    suspend fun importFile(): ImportResult = withContext(Dispatchers.IO) {
+        // Android does not know this file type: every file has to be selectable there.
+        val file = FilePick.open(if (platformName == "android") null else listOf("gguf")).firstOrNull() ?: return@withContext ImportResult.CANCELLED
+        if (file.head(MAGIC.length).decodeToString() != MAGIC) return@withContext ImportResult.NOT_A_MODEL
+        val k = key(LOCAL_REPO, file.name)
+        val part = partPath(LOCAL_REPO, file.name)
+        val job = currentCoroutineContext()[Job]
+        setTask(DownloadTask(k, LOCAL_REPO, file.name, file.size))
+        try {
+            var lastTick = 0L
+            file.copyTo(part) { done ->
+                job?.ensureActive()
+                if (_tasks.value[k] == null) throw CancellationException("import cancelled")
+                if (nowMillis() - lastTick >= 300) {
+                    lastTick = nowMillis()
+                    updateTask(k) { it.copy(doneBytes = done) }
+                }
+            }
+            install(LOCAL_REPO, file.name, part)
+            ImportResult.DONE
+        } catch (e: CancellationException) {
+            Disk.delete(part)
+            job?.ensureActive()
+            ImportResult.CANCELLED
+        } catch (e: Exception) {
+            Disk.delete(part)
+            throw e
+        } finally {
+            _tasks.update { it - k }
+        }
     }
 
     fun pause(k: String) {
+        if (_tasks.value[k]?.isImport == true) return
         jobs[k]?.cancel()
-        _tasks.value[k]?.let { setTask(it.copy(state = DownloadState.PAUSED, bytesPerSec = 0)) }
+        updateTask(k) { it.copy(state = DownloadState.PAUSED, bytesPerSec = 0) }
+        savePartials()
     }
 
     fun resume(k: String) {
         val t = _tasks.value[k] ?: return
         if (jobs[k]?.isActive == true) return
         setTask(t.copy(state = DownloadState.RUNNING, error = ""))
-        jobs[k] = scope.launch { runDownload(k, t.repo, HfFileInfo(t.fileName, t.totalBytes)) }
+        val before = jobs[k]
+        jobs[k] = scope.launch {
+            before?.join() // it may still be closing the file
+            runDownload(k, t.repo, t.fileName, HfFileInfo(t.remoteName, t.totalBytes))
+        }
     }
 
     fun cancel(k: String) {
-        jobs[k]?.cancel()
-        _tasks.value[k]?.let { Disk.delete(partPath(it.repo, it.fileName)) }
-        _tasks.value = _tasks.value - k
+        val running = jobs.remove(k)
+        running?.cancel()
+        val t = _tasks.value[k]
+        _tasks.update { it - k }
+        savePartials()
+        if (t == null || t.isImport) return // the import deletes its own file
+        scope.launch {
+            running?.join() // Windows cannot delete an open file
+            if (jobs[k]?.isActive != true) Disk.delete(partPath(t.repo, t.fileName))
+        }
     }
 
     private fun partPath(repo: String, file: String) = modelsDir() + "/" + localName(repo, file) + ".part"
 
-    private fun setTask(t: DownloadTask) {
-        _tasks.value = _tasks.value + (t.key to t)
-    }
+    private fun setTask(t: DownloadTask) = _tasks.update { it + (t.key to t) }
 
-    private suspend fun runDownload(k: String, repo: String, file: HfFileInfo) {
-        val part = partPath(repo, file.name)
+    /** Does nothing when the task was cancelled. */
+    private fun updateTask(k: String, change: (DownloadTask) -> DownloadTask) =
+        _tasks.update { all -> all[k]?.let { all + (k to change(it)) } ?: all }
+
+    private suspend fun runDownload(k: String, repo: String, fileName: String, file: HfFileInfo) {
+        val part = partPath(repo, fileName)
         try {
             val total = fetchToPart(k, repo, file, part)
-            finish(k, repo, file, part, total)
+            finish(k, repo, fileName, part, total)
         } catch (e: CancellationException) {
             throw e
         } catch (e: HfException) {
@@ -160,7 +279,7 @@ object ModelManager {
     }
 
     private fun fail(k: String, message: String) {
-        _tasks.value[k]?.let { setTask(it.copy(state = DownloadState.FAILED, error = message, bytesPerSec = 0)) }
+        updateTask(k) { it.copy(state = DownloadState.FAILED, error = message, bytesPerSec = 0) }
     }
 
     /** Streams the file into [part] (resuming when it already exists). Returns the total size. */
@@ -232,7 +351,7 @@ object ModelManager {
                 val now = nowMillis()
                 if (now - lastTick >= 300) {
                     val speed = (done - lastDone) * 1000 / (now - lastTick)
-                    _tasks.value[k]?.let { setTask(it.copy(doneBytes = done, totalBytes = if (total > 0) total else it.totalBytes, bytesPerSec = speed)) }
+                    updateTask(k) { it.copy(doneBytes = done, totalBytes = if (total > 0) total else it.totalBytes, bytesPerSec = speed) }
                     lastTick = now
                     lastDone = done
                 }
@@ -242,27 +361,39 @@ object ModelManager {
         }
     }
 
-    private fun finish(k: String, repo: String, file: HfFileInfo, part: String, total: Long) {
-        val size = Disk.size(part)
-        if (total > 0 && size != total) throw HfException("incomplete")
-        val magic = Disk.fs.read(part.toPath()) { readUtf8(4) }
-        if (magic != "GGUF") {
+    private fun finish(k: String, repo: String, fileName: String, part: String, total: Long) {
+        if (total > 0 && Disk.size(part) != total) throw HfException("incomplete")
+        val magic = Disk.fs.read(part.toPath()) { if (request(MAGIC.length.toLong())) readUtf8(MAGIC.length.toLong()) else "" }
+        if (magic != MAGIC) {
             Disk.delete(part)
             throw HfException("invalid")
         }
-        val final = modelsDir() + "/" + localName(repo, file.name)
-        Disk.fs.atomicMove(part.toPath(), final.toPath())
+        if (fileName == PROJECTOR) {
+            Disk.fs.atomicMove(part.toPath(), projectorPath(repo).toPath())
+        } else {
+            install(repo, fileName, part)
+        }
+        _tasks.update { it - k }
+        savePartials()
+    }
+
+    /** A complete file becomes a model of the list. The first one is used at once. */
+    private fun install(repo: String, fileName: String, part: String) {
+        val path = modelsDir() + "/" + localName(repo, fileName)
+        Disk.fs.atomicMove(part.toPath(), path.toPath())
         val model = InstalledModel(
-            id = key(repo, file.name),
+            id = key(repo, fileName),
             repo = repo,
-            fileName = file.name.substringAfterLast('/'),
-            path = final,
-            sizeBytes = size,
+            fileName = fileName.substringAfterLast('/'),
+            path = path,
+            sizeBytes = Disk.size(path),
             addedAt = nowIso(),
         )
-        _installed.value = _installed.value.filterNot { it.id == model.id } + model
-        _tasks.value = _tasks.value - k
-        if (Prefs.activeModelId.value.isEmpty()) Prefs.activeModelId.set(model.id)
+        _installed.update { list -> list.filterNot { it.id == model.id } + model }
+        if (activeModel() == null) Prefs.activeModelId.set(model.id)
         saveRegistry()
     }
+
+    /** First bytes of every GGUF file. */
+    private const val MAGIC = "GGUF"
 }
