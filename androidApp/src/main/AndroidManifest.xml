@@ -40,8 +40,11 @@
         android:fullBackupContent="@xml/backup_rules"
         android:localeConfig="@xml/locales_config"
         android:largeHeap="true"
+<<<<<<< HEAD
         android:extractNativeLibs="true"
         android:usesCleartextTraffic="true"
+=======
+>>>>>>> 2dfe765
         android:theme="@style/Theme.PicoChat">
 
         <activity
