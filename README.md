@@ -19,7 +19,7 @@ version.properties  App version (synced with CHANGELOG.md)
 ```
 
 LlamaBridge (JNI) lives in `shared/src/jvmCommonMain` and is used by Android and desktop.
-iOS will use cinterop (see `native/ios/README.md`): the app starts but has no local engine yet.
+iOS uses the same C code through cinterop (see `native/ios/README.md`).
 
 ## Build
 
