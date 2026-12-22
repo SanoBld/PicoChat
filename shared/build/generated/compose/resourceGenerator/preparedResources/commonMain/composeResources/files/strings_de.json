@@ -749,5 +749,17 @@
  "priv_token": "Dein Hugging-Face-Token, falls du einen hinzufügst, wird in der Einstellungsdatei dieses Geräts gespeichert und nur an Hugging Face gesendet.",
  "search": "Suchen",
  "set_about_sub": "Version, Engine und Links",
- "set_language_sub": "App-Sprache"
+ "set_language_sub": "App-Sprache",
+ "nav_chats": "Chats",
+ "chats_empty": "Noch keine Chats.\nTippe auf den Button, um einen zu starten.",
+ "ap_palette": "Farbstil",
+ "pal_tonal_spot": "Tonal",
+ "pal_vibrant": "Lebhaft",
+ "pal_expressive": "Ausdrucksstark",
+ "pal_neutral": "Neutral",
+ "pal_rainbow": "Regenbogen",
+ "pal_fruit_salad": "Obstsalat",
+ "pal_monochrome": "Monochrom",
+ "ap_pure_black": "Reines Schwarz (AMOLED)",
+ "ap_pure_black_sub": "Spart Akku bei OLED-Displays im dunklen Modus."
 }

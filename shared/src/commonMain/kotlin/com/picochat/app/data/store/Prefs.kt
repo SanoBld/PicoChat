@@ -98,6 +98,82 @@ object Prefs {
     /** How many memories are sent to the model (0 = all). */
     val memoryLimit = reg(IntPref("memoryLimit", 25))
 
+    // ── Same settings as the Flutter app: the name is the Flutter notifier's name ──
+
+    // Appearance
+    val colorHarmony = reg(StringPref("colorHarmony", "mono"))
+    val textScale = reg(DoublePref("textScale", 1.0))
+    val hapticFeedback = reg(BoolPref("hapticFeedback", true))
+    /** Light that runs around the message box when the app starts. */
+    val openingAnim = reg(BoolPref("openingAnim", true))
+    /** Energy saving: no animations. */
+    val ecoMode = reg(BoolPref("ecoMode", false))
+
+    // Chat
+    val streamResponses = reg(BoolPref("streamResponses", true))
+    val sendOnEnter = reg(BoolPref("sendOnEnter", true))
+    /** "auto", "on" or "off". */
+    val reasoningMode = reg(StringPref("reasoningMode", "auto"))
+    val showSteps = reg(BoolPref("showSteps", true))
+    val stepsOpen = reg(BoolPref("stepsOpen", true))
+    val ultraMode = reg(BoolPref("ultraMode", false))
+    /** No limit on length, reasoning, memories and sources. */
+    val unlimited = reg(BoolPref("unlimited", false))
+    /** Tokens per second and prompt viewer. */
+    val devMode = reg(BoolPref("devMode", false))
+
+    // Web and context
+    /** "duckduckgo", "bing", "google" or "mojeek". */
+    val searchEngine = reg(StringPref("searchEngine", "duckduckgo"))
+    val webSearch = reg(BoolPref("webSearch", false))
+    val webAuto = reg(BoolPref("webAuto", true))
+    /** Ask before any internet use. */
+    val webAsk = reg(BoolPref("webAsk", true))
+    /** Web pages read for one answer (0 = no limit). */
+    val webMaxSources = reg(IntPref("webMaxSources", 8))
+    val autoCommands = reg(BoolPref("autoCommands", true))
+    val locationEnabled = reg(BoolPref("locationEnabled", false))
+    val cityManual = reg(StringPref("cityManual", ""))
+    val contextTime = reg(BoolPref("contextTime", true))
+
+    // Voice and assistant
+    /** "whisper" or "system". */
+    val voiceEngine = reg(StringPref("voiceEngine", "whisper"))
+    /** "tiny", "base" or "small". */
+    val voiceModel = reg(StringPref("voiceModel", "base"))
+    val voiceNeural = reg(BoolPref("voiceNeural", false))
+    val autoSpeak = reg(BoolPref("autoSpeak", false))
+    /** Model of the Android assistant, "" = same as the app. */
+    val assistModel = reg(StringPref("assistModel", ""))
+
+    // Phone access (Android)
+    val accContacts = reg(BoolPref("accContacts", false))
+    val accSms = reg(BoolPref("accSms", false))
+    val accNotif = reg(BoolPref("accNotif", false))
+    val accCalendar = reg(BoolPref("accCalendar", false))
+
+    // Notifications and background
+    val notifProgress = reg(BoolPref("notifProgress", true))
+    val notifDone = reg(BoolPref("notifDone", true))
+    val notifBackground = reg(BoolPref("notifBackground", true))
+    val bgSync = reg(BoolPref("bgSync", false))
+    val bgAnswers = reg(BoolPref("bgAnswers", true))
+    /** Desktop: the close button hides the window. */
+    val bgClose = reg(BoolPref("bgClose", false))
+
+    // Cloud AI (off by default)
+    val cloudEnabled = reg(BoolPref("cloudEnabled", false))
+    /** "cloud:<account>/<model>" or "". */
+    val activeCloud = reg(StringPref("activeCloud", ""))
+    val cloudCtxMemory = reg(BoolPref("cloudCtxMemory", true))
+    val cloudCtxTime = reg(BoolPref("cloudCtxTime", true))
+    val cloudCtxLocation = reg(BoolPref("cloudCtxLocation", false))
+    val cloudCtxFiles = reg(BoolPref("cloudCtxFiles", true))
+    val cloudCtxWeb = reg(BoolPref("cloudCtxWeb", true))
+    val cloudCtxDevice = reg(BoolPref("cloudCtxDevice", false))
+    /** Messages sent to the cloud model (0 = all). */
+    val cloudHistory = reg(IntPref("cloudHistory", 40))
+
     private var loaded = false
 
     fun load() {
