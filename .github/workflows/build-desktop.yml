@@ -94,6 +94,8 @@ jobs:
       - name: Collect files
         shell: pwsh
         run: |
+          # The AI engine must be inside the packaged app
+          if (-not (Get-ChildItem -Recurse desktopApp/build/compose/binaries/main/app -Filter picochat_llama.dll)) { throw 'picochat_llama.dll is missing' }
           New-Item -ItemType Directory -Force dist | Out-Null
           Compress-Archive -Path "desktopApp/build/compose/binaries/main/app/PicoChat" -DestinationPath "dist/picochat-windows${{ matrix.suffix }}.zip"
           Copy-Item "desktopApp/installer_output/PicoChat-Setup${{ matrix.suffix }}.exe" "dist/PicoChat-Setup${{ matrix.suffix }}.exe"
@@ -164,6 +166,8 @@ jobs:
         run: |
           mkdir -p dist
           SRC=desktopApp/build/compose/binaries/main
+          # The AI engine must be inside the packaged app
+          find "$SRC/app" -name 'libpicochat_llama.*' | grep .
           (cd "$SRC/app" && zip -qr "$GITHUB_WORKSPACE/dist/picochat-linux${{ matrix.suffix }}.zip" PicoChat)
           cp "$SRC"/deb/*.deb "dist/picochat-linux${{ matrix.suffix }}.deb"
           cp "$SRC"/rpm/*.rpm "dist/picochat-linux${{ matrix.suffix }}.rpm"
@@ -248,6 +252,8 @@ jobs:
         run: |
           mkdir -p dist
           SRC=desktopApp/build/compose/binaries/main
+          # The AI engine must be inside the packaged app
+          find "$SRC/app" -name 'libpicochat_llama.*' | grep .
           ditto -c -k --keepParent "$SRC/app/PicoChat.app" "dist/picochat-macos-${{ matrix.arch }}.zip"
           cp "$SRC"/dmg/*.dmg "dist/PicoChat-macos-${{ matrix.arch }}.dmg"
           ls -la dist
