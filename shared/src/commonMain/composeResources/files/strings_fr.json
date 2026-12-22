@@ -767,5 +767,6 @@
   "st_cleaned": "Téléchargements inachevés supprimés",
  "demo_model": "Mode démo",
  "more": "Plus d’options",
- "md_show_image": "Afficher l’image"
+ "md_show_image": "Afficher l’image",
+ "jump_end": "Revenir au dernier message"
 }

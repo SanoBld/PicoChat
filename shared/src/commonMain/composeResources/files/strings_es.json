@@ -767,5 +767,6 @@
   "st_cleaned": "Descargas sin terminar eliminadas",
  "demo_model": "Modo demo",
  "more": "Más opciones",
- "md_show_image": "Mostrar imagen"
+ "md_show_image": "Mostrar imagen",
+ "jump_end": "Volver al último mensaje"
 }
