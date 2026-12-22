@@ -13,7 +13,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import com.materialkolor.PaletteStyle
@@ -40,6 +39,7 @@ import com.picochat.app.resources.roboto_light
 import com.picochat.app.resources.roboto_medium
 import com.picochat.app.resources.roboto_regular
 import com.picochat.app.resources.space_grotesk_regular
+import org.jetbrains.compose.resources.Font
 
 /** Accent choices (seed colours): translation key to colour. */
 val accentChoices: List<Pair<String, Int>> = listOf(

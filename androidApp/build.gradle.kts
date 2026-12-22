@@ -1,25 +1,33 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
 
-// -PversionName=1.2.3 -PversionCode=42 (CI) or the defaults in gradle.properties.
-val vName = providers.gradleProperty("versionName").orElse(providers.gradleProperty("appVersionName")).get()
-val vCode = providers.gradleProperty("versionCode").orElse(providers.gradleProperty("appVersionCode")).get().toInt()
+// -PversionName=1.2.3 -PversionCode=42 (CI) or the defaults in version.properties.
+val versionProps = Properties().apply {
+    rootProject.file("version.properties").inputStream().use { load(it) }
+}
+val appVersionName: String =
+    providers.gradleProperty("versionName").orNull ?: versionProps.getProperty("VERSION_NAME")
+val appVersionCode: Int =
+    providers.gradleProperty("versionCode").orNull?.toInt() ?: versionProps.getProperty("VERSION_CODE").toInt()
 
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 
 android {
     namespace = "com.picochat.app"
-    compileSdk = 36
+    compileSdk {
+        version = release(37) { minorApiLevel = 2 }
+    }
 
     defaultConfig {
         applicationId = "com.picochat.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = vCode
-        versionName = vName
+        versionCode = appVersionCode
+        versionName = appVersionName
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -41,10 +49,10 @@ android {
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
-    // One universal APK + one per CPU architecture (names are read by the in-app updater).
+    // -PabiSplits=true: one universal APK + one per CPU architecture.
     splits {
         abi {
-            isEnable = true
+            isEnable = project.hasProperty("abiSplits")
             reset()
             include("arm64-v8a", "armeabi-v7a", "x86_64")
             isUniversalApk = true
