@@ -39,9 +39,15 @@ object WebSearch {
     /** [max] 0 = every result of the page. */
     suspend fun run(query: String, max: Int = 8, client: HttpClient = Http.web): List<WebResult> {
         val chosen = Prefs.searchEngine.value
-        val found = one(chosen, query, client)
-        val out = if (found.isEmpty() && chosen != "duckduckgo") one("duckduckgo", query, client) else found
+        val out = (listOf(chosen) + fallbacks(chosen)).firstNotNullOfOrNull { e -> one(e, query, client).ifEmpty { null } }.orEmpty()
         return if (max > 0) out.take(max) else out
+    }
+
+    /** Google often refuses simple page requests: Bing takes over. A person who chose DuckDuckGo is never sent elsewhere. */
+    private fun fallbacks(chosen: String): List<String> = when (chosen) {
+        "duckduckgo" -> emptyList()
+        "google" -> listOf("bing", "duckduckgo")
+        else -> listOf("duckduckgo")
     }
 
     private suspend fun one(engine: String, query: String, client: HttpClient): List<WebResult> = try {
@@ -74,9 +80,16 @@ object WebSearch {
     // ---- Result pages. The start tag of each result is found first, then the text up to the next one is read:
     // no long lazy regex over a whole page (they are slow and can overflow the stack on some engines).
 
+    private val numericEntity = Regex("&#([xX][0-9a-fA-F]+|[0-9]+);")
+
     private fun clean(s: String): String = s
         .replace(Regex("<[^>]*>"), "")
-        .replace("&quot;", "\"").replace("&#x27;", "'").replace("&#39;", "'")
+        .replace(numericEntity) { m ->
+            val code = m.groupValues[1].let { if (it[0] in "xX") it.drop(1).toIntOrNull(16) else it.toIntOrNull() }
+            // Above 0xFFFF: emoji, not worth a pair of surrogates here.
+            if (code != null && code in 1..0xFFFF) code.toChar().toString() else ""
+        }
+        .replace("&quot;", "\"").replace("&apos;", "'")
         .replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ")
         .replace("&amp;", "&")
         .trim()
