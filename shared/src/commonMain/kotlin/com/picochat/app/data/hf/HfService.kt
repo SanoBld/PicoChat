@@ -68,6 +68,7 @@ object HfService {
                 downloads = o["downloads"]?.jsonPrimitive?.longOrNull ?: 0L,
                 likes = o["likes"]?.jsonPrimitive?.longOrNull ?: 0L,
                 pipelineTag = o["pipeline_tag"]?.jsonPrimitive?.contentOrNull ?: "",
+                gated = o["gated"]?.jsonPrimitive?.contentOrNull.let { it != null && it != "false" }, // false, "auto" or "manual"
             )
         }
     }

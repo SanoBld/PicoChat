@@ -1,9 +1,9 @@
 package com.picochat.app.domain
 
-import com.picochat.app.AppBootstrap
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.picochat.app.AppBootstrap
 import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
@@ -37,7 +37,6 @@ object AppServices {
             CloudStore.load()
             Attachments.clearCache()
         }
-        SyncService.init()
         start()
         ready = true
     }

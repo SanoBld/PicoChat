@@ -157,16 +157,19 @@ private fun duration(minutes: Double): String {
     return if (m >= 60) "${m / 60} h ${m % 60} min" else "$m min"
 }
 
-private val darkTiles = ColorFilter.colorMatrix(
-    ColorMatrix(
-        floatArrayOf(
-            -0.8f, 0f, 0f, 0f, 255f,
-            0f, -0.8f, 0f, 0f, 255f,
-            0f, 0f, -0.8f, 0f, 255f,
-            0f, 0f, 0f, 1f, 0f,
+/** Dark theme: the light tiles inverted. Lazy, so that the map maths work without a screen (unit tests). */
+private val darkTiles by lazy {
+    ColorFilter.colorMatrix(
+        ColorMatrix(
+            floatArrayOf(
+                -0.8f, 0f, 0f, 0f, 255f,
+                0f, -0.8f, 0f, 0f, 255f,
+                0f, 0f, -0.8f, 0f, 255f,
+                0f, 0f, 0f, 1f, 0f,
+            ),
         ),
-    ),
-)
+    )
+}
 
 @Composable
 internal fun MapCard(

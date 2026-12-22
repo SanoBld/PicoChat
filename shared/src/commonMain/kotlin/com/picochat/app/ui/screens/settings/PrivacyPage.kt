@@ -1,12 +1,18 @@
 package com.picochat.app.ui.screens.settings
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.CloudOff
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.PersonOff
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.vector.ImageVector
+import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.navigation.NavController
@@ -24,7 +30,10 @@ fun PrivacyPage(nav: NavController) {
             iconOff = Icons.Rounded.Lock,
         )
         SettingsSection(tr("set_privacy")) {
-            row { SettingTile(title = tr("priv_net"), icon = Icons.Rounded.Public) }
+            point(Icons.Rounded.PhoneAndroid, "pv_1")
+            if (Prefs.cloudEnabled.value) point(Icons.Rounded.Cloud, "pv_cloud") else point(Icons.Rounded.CloudOff, "pv_2")
+            point(Icons.Rounded.Download, "pv_3")
+            point(Icons.Rounded.PersonOff, "pv_4")
             row { SettingTile(title = tr("priv_token"), icon = Icons.Rounded.Key) }
             row {
                 val dir = remember { appDataDir() }
@@ -37,4 +46,8 @@ fun PrivacyPage(nav: NavController) {
             }
         }
     }
+}
+
+private fun SettingsSectionScope.point(icon: ImageVector, key: String) = row {
+    SettingTile(title = tr("${key}_t"), subtitle = tr("${key}_s"), icon = icon)
 }

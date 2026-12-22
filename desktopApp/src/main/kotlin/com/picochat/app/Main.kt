@@ -41,7 +41,7 @@ fun main() {
                 onDispose { presence.window = null }
             }
             window.minimumSize = Dimension(420, 640)
-            // A minimized or closed window counts as hidden: looping animations and background work pause.
+            // A minimized window, or one closed to the tray, counts as hidden: looping animations pause.
             LaunchedEffect(windowState.isMinimized, presence.visible) { AppVisibility.set(presence.visible && !windowState.isMinimized) }
             App(
                 frame = { content ->

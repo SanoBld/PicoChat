@@ -1,63 +1,65 @@
+// Hugging Face: the token of the person and the server the models come from.
+// Ported from Flutter: lib/screens/settings/hf_page.dart
 package com.picochat.app.ui.screens.settings
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.RestartAlt
+import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import com.picochat.app.AppContainer
 import com.picochat.app.data.store.DEFAULT_HF_ENDPOINT
 import com.picochat.app.data.store.Prefs
-import com.picochat.app.data.store.collectAsState
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.navigation.NavController
-import kotlinx.serialization.json.put
 
-/** Hugging Face token and server. */
+private const val DOTS = "••••••••"
+
+/** Only the end of a token is ever shown. */
+internal fun maskToken(token: String): String = if (token.isEmpty()) "" else DOTS + if (token.length > 4) token.takeLast(4) else ""
+
+private val servers = listOf("Hugging Face" to DEFAULT_HF_ENDPOINT, "HF-Mirror" to "https://hf-mirror.com")
+
 @Composable
 fun HfPage(nav: NavController) {
-    val settings = AppContainer.instance.settings
-    val token by settings.collectAsState(Prefs.hfToken)
-    val endpoint by settings.collectAsState(Prefs.hfEndpoint)
+    val token = Prefs.hfToken.value
+    val endpoint = Prefs.hfEndpoint.value
     SettingsPageFrame(nav, tr("set_hf")) {
-        SettingsSection(tr("hf_token")) {
+        SettingsNote(Icons.Rounded.Info, tr("hf_info"), tone = 1)
+        SettingsSection(tr("hf_access")) {
             row {
-                // The token itself is never shown, only that there is one
-                SettingActionRow(
-                    icon = Icons.Rounded.Key,
-                    title = tr("hf_token"),
-                    subtitle = if (token.isEmpty()) tr("set_off") else tr("set_on"),
+                SettingTextRow(
+                    Icons.Rounded.Key, tr("hf_token"), "hf_…", maskToken(token),
+                    onChanged = { v -> if ('•' !in v) Prefs.hfToken.set(v.trim()) }, // dots: the masked token was left as it is
                 )
             }
-            row { SettingField(tr("hf_token"), token, secret = true) { settings.put(Prefs.hfToken, it.trim()) } }
             row {
                 SettingActionRow(
-                    icon = Icons.AutoMirrored.Rounded.OpenInNew,
-                    title = tr("hf_get_token"),
+                    Icons.AutoMirrored.Rounded.OpenInNew, tr("hf_get_token"),
                     onClick = { M3Overlay.openUrl("https://huggingface.co/settings/tokens") },
                 )
             }
             if (token.isNotEmpty()) {
+                row { SettingActionRow(Icons.Rounded.DeleteOutline, tr("hf_remove_token"), danger = true, onClick = { Prefs.hfToken.set("") }) }
+            }
+        }
+        SettingsSection(tr("hf_advanced")) {
+            servers.forEach { (name, url) ->
                 row {
                     SettingActionRow(
-                        icon = Icons.Rounded.DeleteOutline,
-                        title = tr("hf_remove_token"),
-                        danger = true,
-                        onClick = { settings.put(Prefs.hfToken, "") },
+                        if (endpoint == url) Icons.Rounded.RadioButtonChecked else Icons.Rounded.RadioButtonUnchecked,
+                        name, subtitle = url, onClick = { Prefs.hfEndpoint.set(url) }, trailing = {},
                     )
                 }
             }
-        }
-        SettingsSection(tr("hf_endpoint")) {
-            row { SettingField(tr("hf_endpoint"), endpoint) { settings.put(Prefs.hfEndpoint, it.trim()) } }
             row {
-                SettingActionRow(
-                    icon = Icons.Rounded.RestartAlt,
-                    title = tr("inst_reset"),
-                    onClick = { settings.put(Prefs.hfEndpoint, DEFAULT_HF_ENDPOINT) },
+                SettingTextRow(
+                    Icons.Rounded.Dns, tr("hf_endpoint"), DEFAULT_HF_ENDPOINT, endpoint,
+                    onChanged = { Prefs.hfEndpoint.set(it.trim().ifEmpty { DEFAULT_HF_ENDPOINT }) },
                 )
             }
         }
