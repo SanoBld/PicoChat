@@ -62,7 +62,11 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+    packaging {
+        resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Compressed native libraries: smaller APKs (replaces extractNativeLibs in the manifest)
+        jniLibs.useLegacyPackaging = true
+    }
     androidResources { localeFilters += listOf("en", "fr", "es", "de") }
     lint { abortOnError = false; checkReleaseBuilds = false }
 }
