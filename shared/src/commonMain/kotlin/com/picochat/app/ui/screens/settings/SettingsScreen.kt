@@ -48,7 +48,7 @@ private enum class SettingsPage(val titleKey: String, val subKey: String, val ic
 
 /** Settings list; each entry opens a sub page with a slide transition. */
 @Composable
-fun SettingsScreen(showMenu: Boolean, onMenu: () -> Unit) {
+fun SettingsScreen() {
     var page by remember { mutableStateOf<SettingsPage?>(null) }
     PlatformBackHandler(enabled = page != null) { page = null }
 
@@ -64,8 +64,6 @@ fun SettingsScreen(showMenu: Boolean, onMenu: () -> Unit) {
         PicoPage(
             title = tr(current?.titleKey ?: "nav_settings"),
             onBack = if (current != null) ({ page = null }) else null,
-            showMenu = showMenu && current == null,
-            onMenu = onMenu,
         ) { padding ->
             Column(
                 Modifier.padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),

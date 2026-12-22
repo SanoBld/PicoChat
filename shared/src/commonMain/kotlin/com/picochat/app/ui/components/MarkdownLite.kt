@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -146,10 +145,9 @@ fun MarkdownLite(text: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun CodeBlock(code: String, background: Color) {
-    val clipboard = LocalClipboardManager.current
     Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(background)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            IconButton(onClick = { clipboard.setText(AnnotatedString(code)) }, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = { copyToClipboard(code) }, modifier = Modifier.size(36.dp)) {
                 Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
             }
         }

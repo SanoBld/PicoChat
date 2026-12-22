@@ -64,10 +64,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
 @Composable
-fun ModelsScreen(showMenu: Boolean, onMenu: () -> Unit) {
+fun ModelsScreen() {
     var tab by remember { mutableStateOf(0) }
     val tasks by ModelManager.tasks.collectAsState()
-    PicoPage(title = tr("nav_models"), showMenu = showMenu, onMenu = onMenu) { padding ->
+    PicoPage(title = tr("nav_models")) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
                 listOf(tr("tab_discover"), tr("tab_installed"), tr("tab_downloads")).forEachIndexed { i, label ->

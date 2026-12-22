@@ -749,5 +749,17 @@
  "priv_token": "Your Hugging Face token, if you add one, is stored in the settings file of this device and sent only to Hugging Face.",
  "search": "Search",
  "set_about_sub": "Version, engine and links",
- "set_language_sub": "App language"
+ "set_language_sub": "App language",
+ "nav_chats": "Chats",
+ "chats_empty": "No chats yet.\nTap the button to start one.",
+ "ap_palette": "Colour style",
+ "pal_tonal_spot": "Tonal",
+ "pal_vibrant": "Vibrant",
+ "pal_expressive": "Expressive",
+ "pal_neutral": "Neutral",
+ "pal_rainbow": "Rainbow",
+ "pal_fruit_salad": "Fruit salad",
+ "pal_monochrome": "Monochrome",
+ "ap_pure_black": "Pure black (AMOLED)",
+ "ap_pure_black_sub": "Saves battery on OLED screens in dark mode."
 }
