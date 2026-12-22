@@ -6,6 +6,10 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 
 - Everything the chat could do in the Flutter version is back: cloud AI with your own key (Claude, Gemini, ChatGPT, Mistral, DeepSeek, Grok, or a compatible server such as Ollama), web search with sources, calculator, weather, score and map cards, attached files and images, files written by the AI (Word, Excel, PDF...), generated pictures, reasoning and Ultra mode.
 - Sync between your devices on the local network, encrypted, without a server. It also works with the Flutter version.
+- Voice: answers read aloud by natural offline voices (Piper) or the system voice, dictation with offline Whisper or the recognizer of the phone.
+- iPhone: the local AI engine (llama.cpp) now runs on the device, with images. iOS 16.4 or later.
+- Android assistant: opens over any app and on the lock screen, can look at the screen. Launcher shortcuts, "Share" and text selection menus.
+- Optional access to contacts, messages, calendar and notifications (Android), position, downloads and answers that go on in the background, icon near the clock on computers.
 - Backup and restore by category, import of a .gguf file from the device, vision projector download, paused downloads kept after a restart.
 - Full Material 3 Expressive / Material You redesign: `MaterialExpressiveTheme` with expressive motion, wallpaper colours on Android 12+, MaterialKolor palettes elsewhere (7 colour styles), pure black option, 5 fonts (Google Sans Flex by default), navigation bar / rail / list + detail layout, Reply-style chat list.
 - The whole look of LastStats: its themes, colour styles, fonts, shapes, text size, navigation bars, page transitions, press and morph effects, vibrations, battery saver, and every setting that goes with them.
