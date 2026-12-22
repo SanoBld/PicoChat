@@ -6,13 +6,16 @@
 /build/
 /dist/
 /app/build/
+/androidApp/build/
+/desktopApp/build/
+/desktopApp/installer_output/
 /llama/build/
+/shared/build/
 .cxx/
 *.log
 captures/
 .externalNativeBuild/
 *.hprof
-/dist/
 /native/build/
 /native/ios/out/
 /native/ios/work/
@@ -21,3 +24,11 @@ captures/
 /iosApp/iosApp.xcodeproj/
 /iosApp/build/
 xcuserdata/
+.kotlin/
+*.ipa
+
+# Never commit signing keys (debug.keystore is shared on purpose)
+key.properties
+*.jks
+*.keystore
+!debug.keystore
