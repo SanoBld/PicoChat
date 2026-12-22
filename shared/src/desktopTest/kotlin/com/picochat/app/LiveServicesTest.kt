@@ -1,6 +1,7 @@
 package com.picochat.app
 
 import com.picochat.app.data.hf.HfService
+import com.picochat.app.data.model.AppJson
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.CardService
 import com.picochat.app.domain.ImageLookup
@@ -8,6 +9,12 @@ import com.picochat.app.domain.MapService
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.domain.WebSearch
 import com.picochat.app.util.Disk
+import com.picochat.app.util.Http
+import com.picochat.app.util.at
+import com.picochat.app.util.list
+import com.picochat.app.util.text
+import io.ktor.client.request.get
+import io.ktor.client.statement.bodyAsText
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -17,6 +24,7 @@ import kotlin.test.assertTrue
 
 /**
  * Asks the real services (search engines, weather, maps, Hugging Face) whether the app still understands them.
+ * DuckDuckGo and Mojeek refuse data centres: these two can only be checked from a home connection.
  * Off by default: run it with PICO_LIVE=1. The report is in shared/build/reports/live-services.txt.
  */
 class LiveServicesTest {
@@ -42,7 +50,15 @@ class LiveServicesTest {
             }
             Prefs.resetAll()
             check("weather") { CardService.build("météo à Lyon")?.summary }
-            check("scores") { CardService.build("score PSG")?.summary }
+            check("scores") {
+                // A team that plays (or played) around today, whatever the season
+                val board = AppJson.parseToJsonElement(
+                    Http.api.get("https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard").bodyAsText(),
+                )
+                val game = board.at("events").list().firstOrNull() ?: return@check "no match today"
+                val team = game.at("competitions").list().first().at("competitors").list().first().at("team").at("displayName").text()
+                CardService.build("score $team")?.summary
+            }
             check("geocode") { MapService.geocode("Tour Eiffel, Paris") }
             check("route") { MapService.routeBetween("Lyon", "Paris", "car")?.summary }
             check("picture") { ImageLookup.find("Lyon, France") }
@@ -57,23 +73,6 @@ class LiveServicesTest {
                 end[task]?.error?.let { error(it) }
                 ModelManager.byId(task)?.takeIf { Disk.size(it.path) == file.sizeBytes }
             }
-        }
-        // DIAG
-        val agent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-        for ((u, a) in listOf(
-            "https://html.duckduckgo.com/html/?q=tea" to agent,
-            "https://www.google.com/search?q=tea&hl=en&num=10" to "Lynx/2.8.9rel.1 libwww-FM/2.14",
-            "https://www.mojeek.com/search?q=tea" to agent,
-            "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=Lyon&gsrlimit=4&prop=pageimages&piprop=thumbnail&pithumbsize=900&format=json&origin=*" to "PicoChat",
-            "https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard" to "PicoChat",
-        )) runBlocking {
-            val r = runCatching {
-                val c = (java.net.URI(u).toURL().openConnection() as java.net.HttpURLConnection)
-                c.setRequestProperty("User-Agent", a)
-                val body = (if (c.responseCode < 400) c.inputStream else c.errorStream).readBytes().decodeToString()
-                "${c.responseCode} len=${body.length} " + body.replace(Regex("(?s)<(script|style).*?</\\1>"), "").replace(Regex("\\s+"), " ").let { if ("mojeek" in u) it.takeLast(3500).take(1500) else it.take(1500) }
-            }
-            report.append("DIAG $u\n  $r\n\n")
         }
         File("build/reports").mkdirs()
         File("build/reports/live-services.txt").writeText(report.toString())

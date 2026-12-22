@@ -178,7 +178,7 @@ fun M3SearchField(
         },
         modifier = modifier.fillMaxWidth().padding(padding).then(Modifier.leaveOnOutsideTouch()),
         singleLine = true,
-        placeholder = { Text(hint) },
+        placeholder = { Text(hint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
         trailingIcon = {
             if (text.isNotEmpty()) {

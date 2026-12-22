@@ -39,9 +39,15 @@ object WebSearch {
     /** [max] 0 = every result of the page. */
     suspend fun run(query: String, max: Int = 8, client: HttpClient = Http.web): List<WebResult> {
         val chosen = Prefs.searchEngine.value
-        val found = one(chosen, query, client)
-        val out = if (found.isEmpty() && chosen != "duckduckgo") one("duckduckgo", query, client) else found
+        val out = (listOf(chosen) + fallbacks(chosen)).firstNotNullOfOrNull { e -> one(e, query, client).ifEmpty { null } }.orEmpty()
         return if (max > 0) out.take(max) else out
+    }
+
+    /** Google often refuses simple page requests: Bing takes over. A person who chose DuckDuckGo is never sent elsewhere. */
+    private fun fallbacks(chosen: String): List<String> = when (chosen) {
+        "duckduckgo" -> emptyList()
+        "google" -> listOf("bing", "duckduckgo")
+        else -> listOf("duckduckgo")
     }
 
     private suspend fun one(engine: String, query: String, client: HttpClient): List<WebResult> = try {

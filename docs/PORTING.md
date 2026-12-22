@@ -1,6 +1,6 @@
 # Porting map: Flutter -> Kotlin
 
-One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not started. Extra files not in the Flutter app: `ui/components/Clipboard.kt`, `domain/MemoryTags.kt`, `ui/components/BackHandler.kt`, `ui/theme/DynamicColor.kt`, `util/AppInfo.kt`, `util/Disk.kt`, `util/Http.kt`, `util/Time.kt`, `data/model/RecommendedModels.kt`, `engine/PlaceholderEngine.kt`, `domain/AnswerPipeline.kt`, `domain/Pictures.kt`, `domain/ChatHooks.kt`, `domain/PdfText.kt`, `domain/PdfWriter.kt`, `domain/AppServices.kt`, `data/sync/SyncCrypto.kt`, `util/FilePick.kt`, `util/Zip.kt`, `util/LocalNet.kt`, `util/Bzip2.kt`, `util/Tar.kt`, `util/Downsampler.kt`, `util/ImageIo.kt`, `core/QrEncoder.kt`, `ui/components/QrCode.kt`, `ui/screens/models/DiscoverTab.kt`, `ui/screens/models/ModelSheets.kt`, `ui/screens/settings/NotificationsSettingsPage.kt`.
+One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not started. Extra files not in the Flutter app: `ui/components/Clipboard.kt`, `domain/MemoryTags.kt`, `ui/components/BackHandler.kt`, `util/AppInfo.kt`, `util/Disk.kt`, `util/Http.kt`, `util/Time.kt`, `data/model/RecommendedModels.kt`, `engine/PlaceholderEngine.kt`, `domain/AnswerPipeline.kt`, `domain/Pictures.kt`, `domain/ChatHooks.kt`, `domain/PdfText.kt`, `domain/PdfWriter.kt`, `domain/AppServices.kt`, `data/sync/SyncCrypto.kt`, `util/FilePick.kt`, `util/Zip.kt`, `util/LocalNet.kt`, `util/ImageIo.kt`, `core/QrEncoder.kt`, `ui/components/QrCode.kt`, `ui/screens/models/DiscoverTab.kt`, `ui/screens/models/ModelSheets.kt`, `ui/screens/settings/NotificationsSettingsPage.kt`, `ui/screens/chat/{ChatComposer,EmptyChat,ChatSheets}.kt`, `util/DroppedFiles.kt`, `util/Bzip2.kt`, `util/Tar.kt`, `util/Downsampler.kt`.
 
 | Done | Kotlin file | Flutter source |
 |---|---|---|
@@ -54,23 +54,23 @@ One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not sta
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/ImageViewer.kt` | `lib/widgets/image_viewer.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/ChatToolsSheet.kt` | `lib/widgets/chat_tools_sheet.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/ImportMemorySheet.kt` | `lib/widgets/import_memory_sheet.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/BrandIcon.kt` | `lib/widgets/brand_icon.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/BrandIcon.kt` | `lib/widgets/brand_icon.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/NetConsent.kt` | `lib/widgets/net_consent.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/OpeningSplash.kt` | `lib/widgets/opening_splash.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/AssistFx.kt` | `lib/widgets/assist_fx.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/intro/IntroScreen.kt` | `lib/screens/intro_screen.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/home/HomeScreen.kt` | `lib/screens/home_screen.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/home/ChatListScreen.kt` | `lib/screens/_sidebar.dart` |
-| [~] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/chat/ChatScreen.kt` | `lib/screens/_chat_view.dart` | *(chat view without attachments, cards, sources, steps)*
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/chat/ChatViewModel.kt` | `lib/screens/_chat_view.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/chat/ChatScreen.kt` | `lib/screens/_chat_view.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/chat/MessageView.kt` | `lib/screens/_chat_view.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/models/ModelsScreen.kt` | `lib/screens/_models_page.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/models/CloudStoreTab.kt` | `lib/screens/cloud_store_tab.dart` |
-| [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/about/AboutScreen.kt` | `lib/screens/_about_page.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/about/AboutPage.kt` | `lib/screens/_about_page.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/voice/VoiceModeScreen.kt` | `lib/screens/voice_mode_screen.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/assist/AssistOverlay.kt` | `lib/screens/assist_overlay.dart` |
-| [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/settings/SettingsScreen.kt` | `lib/screens/_settings_page.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/settings/SettingsPage.kt` | `lib/screens/_settings_page.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/settings/SettingsRows.kt` | `lib/screens/settings/settings_rows.dart, settings_helpers.dart` |
-| [~] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/settings/AppearancePage.kt` | `lib/screens/settings/appearance_page.dart` | *(no font or layout options)*
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/settings/AppearancePage.kt` | `lib/screens/settings/appearance_page.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/settings/ChatSettingsPage.kt` | `lib/screens/settings/chat_settings_page.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/settings/CloudPage.kt` | `lib/screens/settings/cloud_page.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/settings/ContextPage.kt` | `lib/screens/settings/context_page.dart` |

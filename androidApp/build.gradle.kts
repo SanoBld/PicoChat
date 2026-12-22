@@ -21,7 +21,6 @@ android {
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
-    ndkVersion = "29.0.14206865" // same as :llama, removes the debug symbols of the native libraries
 
     defaultConfig {
         applicationId = "com.picochat.app"

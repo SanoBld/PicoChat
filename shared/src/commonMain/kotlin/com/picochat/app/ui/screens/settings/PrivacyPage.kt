@@ -24,7 +24,7 @@ fun PrivacyPage(nav: NavController) {
     SettingsPageFrame(nav, tr("set_privacy")) {
         SettingsStatusCard(
             on = true,
-            title = tr("home_hint_local"),
+            title = tr(if (Prefs.cloudEnabled.value) "home_hint_local_cloud" else "home_hint_local"),
             subtitle = tr("priv_local"),
             iconOn = Icons.Rounded.Lock,
             iconOff = Icons.Rounded.Lock,
