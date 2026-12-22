@@ -2,7 +2,8 @@ name: iosApp
 options:
   bundleIdPrefix: com.picochat
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "16.4" # lowest version of the llama.cpp release
+  preGenCommand: ../native/ios/fetch-frameworks.sh
 settings:
   base:
     MARKETING_VERSION: "0.1.0"
@@ -13,13 +14,30 @@ targets:
   iosApp:
     type: application
     platform: iOS
-    sources: [iosApp]
+    sources:
+      - iosApp
+      # AI engine and offline voice, called from Kotlin (see native/ios/README.md)
+      - path: ../native
+        name: native
+        includes: [pico_llama.h, pico_llama.cpp, ios/pico_sherpa.h, ios/pico_sherpa.c]
+    dependencies:
+      - framework: ../native/ios/frameworks/llama.xcframework
+        embed: true
+      - framework: ../native/ios/frameworks/sherpa-onnx.xcframework
+        embed: false
+      - framework: ../native/ios/frameworks/onnxruntime.xcframework
+        embed: false
+      - sdk: CoreML.framework
+      - sdk: Accelerate.framework
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.picochat.app
         PRODUCT_NAME: PicoChat
         INFOPLIST_FILE: iosApp/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        GCC_PREPROCESSOR_DEFINITIONS: "$(inherited) PICO_LLAMA_FRAMEWORK=1"
+        HEADER_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../native $(SRCROOT)/../native/ios $(SRCROOT)/../native/ios/frameworks/sherpa-onnx.xcframework/ios-arm64/Headers"
         FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         OTHER_LDFLAGS: "$(inherited) -framework Shared"
     preBuildScripts:

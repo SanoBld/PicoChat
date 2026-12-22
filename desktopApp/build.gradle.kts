@@ -34,6 +34,9 @@ kotlin {
 dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
+    // Title bar drawn with the app theme (Linux)
+    implementation(libs.compose.material3)
+    implementation(compose.materialIconsExtended)
     // Windows: colours the native title bar with the app theme (DWM)
     implementation(libs.jna)
 }
@@ -80,6 +83,10 @@ compose.desktop {
                 packageBuildVersion = macVersionName
                 dmgPackageVersion = macVersionName
                 minimumSystemVersion = "12.0"
+                // macOS closes an app that opens the microphone without saying why
+                infoPlist {
+                    extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>Voice input for your messages.</string>"
+                }
             }
             linux {
                 iconFile.set(project.file("icons/icon.png"))

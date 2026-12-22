@@ -49,6 +49,8 @@ data class HfModelSummary(
     val downloads: Long,
     val likes: Long,
     val pipelineTag: String,
+    /** The author asks to accept terms first: a token is needed. */
+    val gated: Boolean = false,
 ) {
     val author: String get() = id.substringBefore('/', "")
     val name: String get() = id.substringAfter('/')

@@ -1,160 +1,105 @@
 package com.picochat.app.ui.screens.home
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.key
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Storage
-import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
-import com.picochat.app.l10n.tr
-import com.picochat.app.ui.components.PlatformBackHandler
+import com.picochat.app.data.store.Prefs
+import androidx.compose.runtime.collectAsState
+import com.picochat.app.platform.LaunchAction
+import com.picochat.app.platform.LaunchActions
+import com.picochat.app.ui.navigation.AppTab
+import com.picochat.app.ui.navigation.NavController
+import com.picochat.app.ui.navigation.currentNav
 import com.picochat.app.ui.screens.chat.ChatScreen
-import com.picochat.app.ui.screens.models.ModelsScreen
-import com.picochat.app.ui.screens.settings.SettingsScreen
-import com.picochat.app.ui.theme.PicoMotion
+import com.picochat.app.ui.screens.chat.ChatStart
 
-enum class Dest(val labelKey: String, val icon: ImageVector) {
-    CHATS("nav_chats", Icons.Default.Forum),
-    MODELS("nav_models", Icons.Default.Storage),
-    SETTINGS("nav_settings", Icons.Default.Settings),
-}
+private val TWO_PANE_WIDTH = 840.dp
+private val LIST_WIDTH = 380.dp
 
-/**
- * Adaptive Material navigation:
- *  - phones: navigation bar at the bottom, a chat opens full screen (back gesture returns to the list);
- *  - tablets / small windows: navigation rail on the side;
- *  - wide windows (>= 840 dp): rail + list of chats + open chat side by side.
- */
+/** The Chats tab: the list alone on phones, the list and the open chat side by side on wide windows. */
 @Composable
 fun HomeScreen() {
-    var dest by remember { mutableStateOf(Dest.CHATS) }
-    var chatId by remember { mutableStateOf<String?>(null) }
-    var inChat by remember { mutableStateOf(false) }
-
+    val nav = currentNav()
+    var selected by rememberSaveable { mutableStateOf<String?>(null) }
+    var start by remember { mutableStateOf<ChatStart?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val railLayout = maxWidth >= 600.dp
-        val twoPane = maxWidth >= 840.dp
-        // on one-pane layouts a chat replaces the list
-        val chatFullScreen = dest == Dest.CHATS && inChat && !twoPane
+        val wide = maxWidth >= TWO_PANE_WIDTH
 
-        PlatformBackHandler(enabled = chatFullScreen) { inChat = false }
-
-        val openChat: (String) -> Unit = { chatId = it; inChat = true }
-        val newChat: () -> Unit = { chatId = null; inChat = true; dest = Dest.CHATS }
-
-        val content: @Composable () -> Unit = {
-            val screen = when {
-                dest != Dest.CHATS -> dest.name
-                twoPane -> "TWO_PANE"
-                inChat -> "CHAT"
-                else -> "LIST"
-            }
-            AnimatedContent(
-                targetState = screen,
-                transitionSpec = {
-                    when {
-                        targetState == "CHAT" ->
-                            (fadeIn(PicoMotion.effects()) + slideInHorizontally(animationSpec = PicoMotion.spatial()) { it / 5 }) togetherWith
-                                fadeOut(PicoMotion.effects())
-                        initialState == "CHAT" ->
-                            fadeIn(PicoMotion.effects()) togetherWith
-                                (fadeOut(PicoMotion.effects()) + slideOutHorizontally(animationSpec = PicoMotion.spatial()) { it / 5 })
-                        else ->
-                            (fadeIn(PicoMotion.effects()) + scaleIn(animationSpec = PicoMotion.spatial(), initialScale = 0.96f)) togetherWith
-                                fadeOut(PicoMotion.effects())
-                    }
-                },
-                label = "screen",
-            ) { s ->
-                when (s) {
-                    "TWO_PANE" -> Row(Modifier.fillMaxSize()) {
-                        ChatListScreen(chatId, openChat, newChat, Modifier.width(380.dp).fillMaxHeight())
-                        Surface(Modifier.weight(1f).fillMaxHeight(), color = MaterialTheme.colorScheme.surface) {
-                            ChatScreen(chatId, onBack = null, onOpenModels = { dest = Dest.MODELS }, onChatCreated = { chatId = it })
-                        }
-                    }
-                    "CHAT" -> ChatScreen(
-                        chatId,
-                        onBack = { inChat = false },
-                        onOpenModels = { dest = Dest.MODELS },
-                        onChatCreated = { chatId = it },
-                    )
-                    "LIST" -> ChatListScreen(chatId, openChat, newChat)
-                    Dest.MODELS.name -> ModelsScreen()
-                    else -> SettingsScreen()
-                }
+        fun open(id: String?, with: ChatStart? = null) {
+            if (wide) {
+                selected = id
+                start = with
+            } else {
+                nav.openChat(id, with)
             }
         }
 
-        if (railLayout) {
+        // Launcher shortcut, "Share" menu, assistant card, Ctrl+N. AppNavigation has brought this tab to the front.
+        val action by LaunchActions.pending.collectAsState()
+        LaunchedEffect(action) {
+            val a = action ?: return@LaunchedEffect
+            LaunchActions.consume()
+            when (a) {
+                LaunchAction.NewChat -> open(null)
+                LaunchAction.Voice -> open(null, ChatStart(dictate = true))
+                LaunchAction.Web -> {
+                    Prefs.webSearch.set(true)
+                    open(null)
+                }
+                is LaunchAction.Draft -> open(null, ChatStart(draft = a.text))
+                is LaunchAction.OpenChat -> open(a.chatId)
+            }
+        }
+
+        if (wide) {
             Row(Modifier.fillMaxSize()) {
-                NavigationRail(
-                    header = {
-                        FloatingActionButton(
-                            onClick = newChat,
-                            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-                            shape = MaterialTheme.shapes.large,
-                        ) { Icon(Icons.Default.Edit, contentDescription = tr("new_chat")) }
-                    },
-                ) {
-                    Dest.entries.forEach { d ->
-                        NavigationRailItem(
-                            selected = dest == d,
-                            onClick = { dest = d; if (d == Dest.CHATS) inChat = false },
-                            icon = { Icon(d.icon, contentDescription = null) },
-                            label = { Text(tr(d.labelKey)) },
+                ChatListScreen(
+                    selectedId = selected,
+                    onOpen = { open(it) },
+                    onNew = { open(null) },
+                    modifier = Modifier.width(LIST_WIDTH).fillMaxHeight(),
+                )
+                Box(Modifier.weight(1f).fillMaxHeight()) {
+                    key(start) {
+                        ChatScreen(
+                            chatId = selected,
+                            onBack = null,
+                            onOpenModels = { nav.selectTab(AppTab.Models) },
+                            onChatCreated = { selected = it },
+                            onOpenChat = { open(it) },
+                            start = start,
                         )
                     }
                 }
-                Box(Modifier.weight(1f).fillMaxHeight()) { content() }
             }
         } else {
-            Column(Modifier.fillMaxSize()) {
-                Box(Modifier.weight(1f)) { content() }
-                if (!chatFullScreen) {
-                    NavigationBar {
-                        Dest.entries.forEach { d ->
-                            NavigationBarItem(
-                                selected = dest == d,
-                                onClick = { dest = d; if (d == Dest.CHATS) inChat = false },
-                                icon = { Icon(d.icon, contentDescription = null) },
-                                label = { Text(tr(d.labelKey)) },
-                            )
-                        }
-                    }
-                }
-            }
+            ChatListScreen(selectedId = null, onOpen = { open(it) }, onNew = { open(null) })
         }
     }
+}
+
+/** Opens a chat as a page above the tabs. A null [id] starts a new one. */
+fun NavController.openChat(id: String?, start: ChatStart? = null) = push("chat") { nav ->
+    var current by rememberSaveable { mutableStateOf(id) }
+    ChatScreen(
+        chatId = current,
+        onBack = { nav.pop() },
+        onOpenModels = { nav.selectTab(AppTab.Models) },
+        onChatCreated = { current = it },
+        onOpenChat = { current = it },
+        start = start,
+    )
 }

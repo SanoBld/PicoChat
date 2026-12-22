@@ -1,255 +1,330 @@
+// Models: the store, what is installed, the downloads and the cloud.
+// Ported from Flutter: lib/screens/_models_page.dart
 package com.picochat.app.ui.screens.models
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Pause
-import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Pause
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.picochat.app.data.cloud.CloudModel
+import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.hf.HfException
-import com.picochat.app.data.hf.HfService
-import com.picochat.app.data.model.HfFileInfo
-import com.picochat.app.data.model.HfModelSummary
 import com.picochat.app.data.model.InstalledModel
-import com.picochat.app.data.model.RecommendedModel
 import com.picochat.app.data.model.formatBytes
-import com.picochat.app.data.model.recommendedModels
+import com.picochat.app.data.model.quantOf
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.DownloadState
 import com.picochat.app.domain.DownloadTask
+import com.picochat.app.domain.ImportResult
 import com.picochat.app.domain.ModelManager
-import com.picochat.app.l10n.Strings
 import com.picochat.app.l10n.tr
-import com.picochat.app.ui.components.PicoPage
-import com.picochat.app.ui.theme.PicoMotion
+import com.picochat.app.ui.components.M3BarAction
+import com.picochat.app.ui.components.M3ButtonKind
+import com.picochat.app.ui.components.M3CookieBadge
+import com.picochat.app.ui.components.M3DialogButtons
+import com.picochat.app.ui.components.M3EmptyState
+import com.picochat.app.ui.components.M3FilterGroup
+import com.picochat.app.ui.components.M3LabelButton
+import com.picochat.app.ui.components.M3LinearProgress
+import com.picochat.app.ui.components.M3Overlay
+import com.picochat.app.ui.components.M3PressCard
+import com.picochat.app.ui.components.M3SegmentTile
+import com.picochat.app.ui.components.M3TabSwitch
+import com.picochat.app.ui.navigation.LocalBottomBarSpace
+import com.picochat.app.ui.navigation.currentNav
+import com.picochat.app.ui.screens.settings.CloudPage
+import com.picochat.app.ui.screens.settings.CloudProviderLogo
+import com.picochat.app.ui.theme.M3Switcher
+import com.picochat.app.ui.theme.m3Clickable
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
+internal val ListPadding: PaddingValues
+    @Composable get() = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = LocalBottomBarSpace.current + 24.dp)
+
+private const val DISCOVER = 0
+private const val INSTALLED = 1
+private const val DOWNLOADS = 2
+private const val CLOUD = 3
+
+/** Models: what to download, what is installed, what is coming in, and the cloud ones. */
 @Composable
 fun ModelsScreen() {
-    var tab by remember { mutableStateOf(0) }
+    var tab by rememberSaveable { mutableStateOf(DISCOVER) }
     val tasks by ModelManager.tasks.collectAsState()
-    PicoPage(title = tr("nav_models")) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding)) {
-            TabRow(selectedTabIndex = tab, containerColor = MaterialTheme.colorScheme.surface) {
-                listOf(tr("tab_discover"), tr("tab_installed"), tr("tab_downloads")).forEachIndexed { i, label ->
-                    Tab(selected = tab == i, onClick = { tab = i }, text = { Text(if (i == 2 && tasks.isNotEmpty()) "$label (${tasks.size})" else label) })
-                }
-            }
-            AnimatedContent(
-                targetState = tab,
-                transitionSpec = { fadeIn(PicoMotion.effects()) togetherWith fadeOut(PicoMotion.effects()) },
-                label = "modelsTab",
-            ) { t ->
-                when (t) {
-                    0 -> DiscoverTab()
-                    1 -> InstalledTab()
-                    else -> DownloadsTab()
-                }
-            }
-        }
-    }
-}
-
-private fun errorText(e: Exception): String = if (e is HfException) tr("err_${e.kind}") else (e.message ?: tr("err_t_other"))
-
-@Composable
-private fun DiscoverTab() {
     val scope = rememberCoroutineScope()
-    val installed by ModelManager.installed.collectAsState()
-    val tasks by ModelManager.tasks.collectAsState()
-    var query by remember { mutableStateOf("") }
-    var results by remember { mutableStateOf<List<HfModelSummary>>(emptyList()) }
-    var loading by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf("") }
-    var files by remember { mutableStateOf<Map<String, List<HfFileInfo>>>(emptyMap()) }
-
-    fun search() = scope.launch {
-        loading = true
-        error = ""
-        try {
-            results = HfService.search(query)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            error = errorText(e)
-        }
-        loading = false
-    }
-
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { Text(tr("rec_title"), style = MaterialTheme.typography.titleLarge) }
-        items(recommendedModels, key = { it.repo }) { rec ->
-            RecommendedCard(
-                rec,
-                installed = installed.any { it.repo == rec.repo },
-                task = tasks.values.firstOrNull { it.repo == rec.repo },
-                onDownload = {
-                    scope.launch {
-                        try {
-                            ModelManager.downloadDefault(rec.repo)
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            error = errorText(e)
-                        }
-                    }
-                },
-            )
-        }
-        item {
-            Text(tr("hf_popular"), style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(top = 8.dp))
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text(tr("hf_search_hint")) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(20.dp),
-                    modifier = Modifier.weight(1f),
+    val running = tasks.values.count { it.state == DownloadState.RUNNING }
+    Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 16.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    tr("nav_models"),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.semantics { heading() },
                 )
-                OutlinedButton(onClick = { search() }, enabled = !loading) { Text(tr("search")) }
+                Text(tr("models_sub"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(top = 8.dp))
+            M3BarAction(Icons.Rounded.FolderOpen, tr("import_gguf"), onClick = { scope.launch { importModel { tab = INSTALLED } } }, index = 0, groupSize = 1)
         }
-        items(results, key = { it.id }) { r ->
-            Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(r.name, style = MaterialTheme.typography.titleMedium)
-                    Text("${r.author} · ↓ ${r.downloads}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val list = files[r.id]
-                    if (list == null) {
-                        TextButton(onClick = {
-                            scope.launch {
-                                try {
-                                    files = files + (r.id to HfService.listFiles(r.id))
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    error = errorText(e)
-                                }
-                            }
-                        }) { Text(tr("files_hint")) }
-                    } else {
-                        list.forEach { f ->
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(f.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                                    Text(formatBytes(f.sizeBytes), style = MaterialTheme.typography.bodySmall)
-                                }
-                                if (!f.isProjector && !ModelManager.isInstalled(r.id, f.name)) {
-                                    IconButton(onClick = { ModelManager.download(r.id, f) }) { Icon(Icons.Default.Download, contentDescription = tr("download")) }
-                                }
-                            }
-                        }
-                    }
-                }
+        M3TabSwitch(
+            labels = listOf(
+                tr("tab_discover"),
+                tr("tab_installed"),
+                if (running == 0) tr("tab_downloads") else "${tr("tab_downloads")} ($running)",
+                tr("cst_tab"),
+            ),
+            icons = listOf(Icons.Rounded.Explore, Icons.Rounded.Memory, Icons.Rounded.Download, Icons.Rounded.Cloud),
+            selectedIndex = tab,
+            onSelect = { tab = it },
+        )
+        M3Switcher(tab, Modifier.weight(1f)) { t ->
+            when (t) {
+                DISCOVER -> DiscoverTab()
+                INSTALLED -> InstalledTab(onDiscover = { tab = DISCOVER })
+                DOWNLOADS -> DownloadsTab()
+                else -> CloudStoreTab(currentNav())
             }
         }
     }
 }
 
-@Composable
-private fun RecommendedCard(rec: RecommendedModel, installed: Boolean, task: DownloadTask?, onDownload: () -> Unit) {
-    val about = rec.about[Strings.lang] ?: rec.about["en"] ?: ""
-    Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(rec.title, style = MaterialTheme.typography.titleMedium)
-                    Text("${rec.maker} · ${rec.params} · ~${formatBytes(rec.approxMb * 1024L * 1024L)} · ${rec.minRamGb} GB RAM",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+private suspend fun importModel(onDone: () -> Unit) {
+    try {
+        when (ModelManager.importFile()) {
+            ImportResult.DONE -> {
+                M3Overlay.toast(tr("import_ok"))
+                onDone()
             }
-            Text(tr(rec.blurbKey), style = MaterialTheme.typography.bodyMedium)
-            if (about.isNotEmpty()) Text(about, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                rec.tags.forEach { AssistChip(onClick = {}, label = { Text(tr(it)) }) }
-            }
-            when {
-                installed -> Text(tr("tab_installed"), color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
-                task != null -> {
-                    LinearProgressIndicator(progress = { task.progress }, modifier = Modifier.fillMaxWidth())
-                    Text("${formatBytes(task.doneBytes)} / ${formatBytes(task.totalBytes)}", style = MaterialTheme.typography.bodySmall)
-                }
-                else -> OutlinedButton(onClick = onDownload) {
-                    Icon(Icons.Default.Download, contentDescription = null)
-                    Text(tr("download"), Modifier.padding(start = 8.dp))
-                }
-            }
+            ImportResult.NOT_A_MODEL -> M3Overlay.toast(tr("import_bad"))
+            ImportResult.CANCELLED -> Unit
         }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        M3Overlay.toast(errorText(e))
     }
 }
 
+/** What went wrong with Hugging Face or a download, in the language of the app. */
+internal fun errorText(kind: String): String = tr("err_$kind").let { if (it == "err_$kind") tr("err_server") else it }
+
+internal fun errorText(e: Exception): String = if (e is HfException) errorText(e.kind) else tr("err_b_other")
+
+// ── Installed ────────────────────────────────────────────────────────────────
+
+private fun CloudModel.passes(filter: String) = when (filter) {
+    "chat" -> !info.imageOnly
+    "images" -> info.image
+    else -> true
+}
+
 @Composable
-private fun InstalledTab() {
-    val installed by ModelManager.installed.collectAsState()
+private fun InstalledTab(onDiscover: () -> Unit) {
+    val nav = currentNav()
+    val local by ModelManager.installed.collectAsState()
+    val accounts by CloudStore.accounts.collectAsState()
+    val cloudOn = Prefs.cloudEnabled.value
+    val cloud = remember(accounts, cloudOn) { if (cloudOn) CloudStore.models() else emptyList() }
+    val activeCloud = CloudStore.active()?.id
+    var filter by rememberSaveable { mutableStateOf("all") }
     var toDelete by remember { mutableStateOf<InstalledModel?>(null) }
-    if (installed.isEmpty()) {
-        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(tr("no_installed"), style = MaterialTheme.typography.bodyLarge)
+
+    @Composable
+    fun manageCloud() = M3LabelButton(
+        tr("cloud_manage"), { nav.push("settings_cloud") { n -> CloudPage(n) } },
+        kind = M3ButtonKind.Tonal, icon = Icons.Rounded.Cloud, height = 48.dp,
+    )
+
+    if (local.isEmpty() && cloud.isEmpty()) {
+        Column(
+            Modifier.fillMaxSize().padding(bottom = LocalBottomBarSpace.current),
+            Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+        ) {
+            M3EmptyState(Icons.Rounded.Memory, tr("no_installed"))
+            M3LabelButton(tr("tab_discover"), onDiscover, icon = Icons.Rounded.Explore)
+            if (cloudOn) manageCloud()
         }
         return
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(installed, key = { it.id }) { m ->
-            Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioButton(selected = Prefs.activeModelId.value == m.id, onClick = { ModelManager.setActive(m.id) })
-                    Column(Modifier.weight(1f)) {
-                        Text(m.displayName, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                        Text("${m.quant} · ${formatBytes(m.sizeBytes)}", style = MaterialTheme.typography.bodySmall)
-                    }
-                    IconButton(onClick = { toDelete = m }) { Icon(Icons.Default.Delete, contentDescription = tr("delete")) }
+    val files = if (filter == "images") emptyList() else local // the local models only write text
+    val online = cloud.filter { it.passes(filter) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = ListPadding) {
+        item(key = "filter") {
+            M3FilterGroup(
+                listOf("all", "chat", "images"), filter, { filter = it }, { tr("cst_$it") },
+                Modifier.padding(bottom = 12.dp), contentPadding = PaddingValues(),
+            )
+        }
+        itemsIndexed(files, key = { _, m -> m.id }) { i, m ->
+            ModelTile(
+                i, files.size, Modifier.animateItem(),
+                active = activeCloud == null && Prefs.activeModelId.value == m.id,
+                title = m.displayName,
+                details = listOf(m.quant, formatBytes(m.sizeBytes)),
+                onClick = { ModelManager.setActive(m.id) },
+                badge = { Icon(Icons.Rounded.Smartphone, null, tint = it) },
+            ) {
+                IconButton(onClick = { toDelete = m }) {
+                    Icon(Icons.Rounded.DeleteOutline, tr("delete"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+        }
+        if (cloudOn && cloud.isNotEmpty()) {
+            if (online.isNotEmpty()) item(key = "cloud") { SectionTitle(tr("cloud_section"), Modifier.padding(bottom = 8.dp)) }
+            itemsIndexed(online, key = { _, m -> m.id }) { i, m ->
+                ModelTile(
+                    i, online.size, Modifier.animateItem(),
+                    active = m.id == activeCloud,
+                    title = m.displayName,
+                    details = listOf(m.subtitle, if (m.info.image) tr("cloud_imagegen") else ""),
+                    // A model that only makes pictures cannot hold a chat: it is picked by itself when one is asked for.
+                    onClick = { if (m.info.imageOnly) M3Overlay.toast(tr("cloud_image_only")) else CloudStore.select(m.id) },
+                    badge = { if (m.info.imageOnly) Icon(Icons.Rounded.Palette, null, tint = it) else CloudProviderLogo(m.provider, color = it) },
+                ) {
+                    Icon(Icons.Rounded.Cloud, null, Modifier.padding(horizontal = 12.dp).size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (online.isEmpty() && files.isEmpty()) item(key = "none") { M3EmptyState(Icons.Rounded.Palette, tr("no_results")) }
+            item(key = "manage") { Box(Modifier.padding(top = 12.dp)) { manageCloud() } }
+        } else if (files.isEmpty()) {
+            item(key = "none") { M3EmptyState(Icons.Rounded.Palette, tr("no_results")) }
         }
     }
     toDelete?.let { m ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
             title = { Text(tr("delete_model_q")) },
-            text = { Text(tr("delete_model_body")) },
-            confirmButton = { TextButton(onClick = { ModelManager.delete(m); toDelete = null }) { Text(tr("delete")) } },
-            dismissButton = { TextButton(onClick = { toDelete = null }) { Text(tr("cancel")) } },
+            text = { Text(tr("delete_model_body", mapOf("name" to m.displayName, "size" to formatBytes(m.sizeBytes)))) },
+            confirmButton = {
+                M3DialogButtons(
+                    dismissLabel = tr("cancel"),
+                    onDismiss = { toDelete = null },
+                    confirmLabel = tr("delete"),
+                    destructive = true,
+                    onConfirm = {
+                        ModelManager.delete(m)
+                        toDelete = null
+                    },
+                )
+            },
+        )
+    }
+}
+
+/** One model of the list. A tap makes it the one that answers. */
+@Composable
+private fun ModelTile(
+    index: Int,
+    count: Int,
+    modifier: Modifier,
+    active: Boolean,
+    title: String,
+    details: List<String>,
+    onClick: () -> Unit,
+    badge: @Composable (tint: androidx.compose.ui.graphics.Color) -> Unit,
+    trailing: @Composable () -> Unit,
+) {
+    val s = MaterialTheme.colorScheme
+    M3SegmentTile(index, count, modifier, selected = active) {
+        Row(
+            Modifier.fillMaxWidth().m3Clickable(onClick = onClick, role = Role.RadioButton)
+                .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            M3CookieBadge(color = if (active) s.primary else s.secondaryContainer, size = 44.dp) {
+                if (active) Icon(Icons.Rounded.Check, null, tint = s.onPrimary) else badge(s.onSecondaryContainer)
+            }
+            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    (details + if (active) tr("in_use") else "").filter { it.isNotEmpty() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant,
+                )
+            }
+            trailing()
+        }
+    }
+}
+
+@Composable
+internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = modifier.padding(start = 6.dp, top = 12.dp, bottom = 2.dp).semantics { heading() },
+    )
+}
+
+// ── Downloads ────────────────────────────────────────────────────────────────
+
+/** Bar and numbers of a download. */
+@Composable
+internal fun TaskProgress(t: DownloadTask) {
+    val s = MaterialTheme.colorScheme
+    val failed = t.state == DownloadState.FAILED
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        M3LinearProgress(value = if (t.totalBytes > 0 || t.state != DownloadState.RUNNING) t.progress else null, modifier = Modifier.fillMaxWidth())
+        val info = listOf(
+            quantOf(t.fileName),
+            formatBytes(t.doneBytes) + if (t.totalBytes > 0) " / ${formatBytes(t.totalBytes)}" else "",
+            when {
+                t.state == DownloadState.PAUSED -> tr("paused")
+                t.bytesPerSec > 0 -> "${formatBytes(t.bytesPerSec)}/s"
+                else -> ""
+            },
+        )
+        Text(
+            if (failed) errorText(t.error) else info.filter { it.isNotEmpty() }.joinToString(" · "),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (failed) s.error else s.onSurfaceVariant,
         )
     }
 }
@@ -258,31 +333,34 @@ private fun InstalledTab() {
 private fun DownloadsTab() {
     val tasks by ModelManager.tasks.collectAsState()
     if (tasks.isEmpty()) {
-        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(tr("no_downloads"), style = MaterialTheme.typography.bodyLarge)
+        Box(Modifier.fillMaxSize().padding(bottom = LocalBottomBarSpace.current), contentAlignment = Alignment.Center) {
+            M3EmptyState(Icons.Rounded.CloudDownload, tr("no_downloads"))
         }
         return
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = ListPadding, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         items(tasks.values.toList(), key = { it.key }) { t ->
-            Card(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(t.fileName, style = MaterialTheme.typography.titleSmall, maxLines = 2)
-                    LinearProgressIndicator(progress = { t.progress }, modifier = Modifier.fillMaxWidth())
-                    val status = when (t.state) {
-                        DownloadState.RUNNING -> "${formatBytes(t.doneBytes)} / ${formatBytes(t.totalBytes)} · ${formatBytes(t.bytesPerSec)}/s"
-                        DownloadState.PAUSED -> tr("paused")
-                        DownloadState.FAILED -> tr("err_${t.error}").let { if (it == "err_${t.error}") t.error else it }
-                    }
-                    Text(status, style = MaterialTheme.typography.bodySmall)
-                    Row {
-                        if (t.state == DownloadState.RUNNING) {
-                            IconButton(onClick = { ModelManager.pause(t.key) }) { Icon(Icons.Default.Pause, contentDescription = tr("pause")) }
+            M3PressCard(Modifier.animateItem()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            t.fileName.substringAfterLast('/').removeSuffix(".gguf"),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        )
+                        val buttons = if (t.isImport) 1 else 2
+                        if (t.isImport) Unit // a copy cannot be paused
+                        else if (t.state == DownloadState.RUNNING) {
+                            M3BarAction(Icons.Rounded.Pause, tr("pause"), onClick = { ModelManager.pause(t.key) }, index = 0, groupSize = buttons)
                         } else {
-                            IconButton(onClick = { ModelManager.resume(t.key) }) { Icon(Icons.Default.PlayArrow, contentDescription = tr("resume")) }
+                            M3BarAction(Icons.Rounded.PlayArrow, tr("resume"), onClick = { ModelManager.resume(t.key) }, index = 0, groupSize = buttons)
                         }
-                        IconButton(onClick = { ModelManager.cancel(t.key) }) { Icon(Icons.Default.Close, contentDescription = tr("cancel")) }
+                        M3BarAction(Icons.Rounded.Close, tr("cancel"), onClick = { ModelManager.cancel(t.key) }, index = buttons - 1, groupSize = buttons)
                     }
+                    TaskProgress(t)
                 }
             }
         }

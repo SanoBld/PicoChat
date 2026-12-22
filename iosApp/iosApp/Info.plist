@@ -14,8 +14,11 @@
     <key>UILaunchScreen</key><dict/>
     <key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
     <key>NSMicrophoneUsageDescription</key><string>Voice input for your messages.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Turns your voice into text when the offline model is not downloaded.</string>
     <key>NSLocationWhenInUseUsageDescription</key><string>Optional: lets the AI use your location.</string>
     <key>NSContactsUsageDescription</key><string>Optional: lets the AI read your contacts.</string>
     <key>NSCalendarsUsageDescription</key><string>Optional: lets the AI read your calendar.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>Optional: syncs with your other devices and reaches AI servers on your network.</string>
+    <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
 </dict>
 </plist>

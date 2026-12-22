@@ -68,9 +68,12 @@ object HfService {
                 downloads = o["downloads"]?.jsonPrimitive?.longOrNull ?: 0L,
                 likes = o["likes"]?.jsonPrimitive?.longOrNull ?: 0L,
                 pipelineTag = o["pipeline_tag"]?.jsonPrimitive?.contentOrNull ?: "",
+                gated = o["gated"]?.jsonPrimitive?.contentOrNull.let { it != null && it != "false" }, // false, "auto" or "manual"
             )
         }
     }
+
+    private val splitFile = Regex("-\\d{5}-of-\\d{5}\\.gguf$", RegexOption.IGNORE_CASE)
 
     /** All .gguf files of a repo, smallest first. */
     suspend fun listFiles(repo: String): List<HfFileInfo> {
@@ -79,7 +82,8 @@ object HfService {
             val o = e as? JsonObject ?: return@mapNotNull null
             if (o["type"]?.jsonPrimitive?.contentOrNull != "file") return@mapNotNull null
             val path = o["path"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-            if (!path.endsWith(".gguf", ignoreCase = true)) return@mapNotNull null
+            // Models cut in several files are left out: one piece alone does not load.
+            if (!path.endsWith(".gguf", ignoreCase = true) || splitFile.containsMatchIn(path)) return@mapNotNull null
             val size = (o["lfs"] as? JsonObject)?.get("size")?.jsonPrimitive?.longOrNull ?: o["size"]?.jsonPrimitive?.longOrNull ?: 0L
             HfFileInfo(path, size)
         }
@@ -87,6 +91,12 @@ object HfService {
     }
 
     private val preferredQuants = listOf("Q4_K_M", "Q4_K_S", "Q4_0", "Q5_K_M", "Q5_K_S", "Q4_1", "Q6_K", "Q3_K_M", "Q8_0")
+
+    /** Best vision projector: F16, then BF16, else the smallest. */
+    fun pickProjector(files: List<HfFileInfo>): HfFileInfo? {
+        val all = files.filter { it.isProjector }
+        return all.firstOrNull { it.quant == "F16" } ?: all.firstOrNull { it.quant == "BF16" } ?: all.minByOrNull { it.sizeBytes }
+    }
 
     /** The file to download by default: a Q4 quantisation, never the vision projector. */
     fun pickDefault(files: List<HfFileInfo>): HfFileInfo? {

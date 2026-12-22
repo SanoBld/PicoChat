@@ -21,6 +21,14 @@ object Strings {
         }
     }
 
+    /** English name of the current language, for the instructions given to the AI. */
+    fun englishName(): String = when (lang) {
+        "fr" -> "French"
+        "es" -> "Spanish"
+        "de" -> "German"
+        else -> "English"
+    }
+
     fun setLanguage(code: String) {
         lang = if (code in codes) code else "en"
     }

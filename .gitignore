@@ -5,7 +5,6 @@
 .DS_Store
 /build/
 /dist/
-/app/build/
 /androidApp/build/
 /desktopApp/build/
 /desktopApp/installer_output/
@@ -32,3 +31,6 @@ key.properties
 *.jks
 *.keystore
 !debug.keystore
+
+# Prebuilt iOS libraries (native/ios/fetch-frameworks.sh)
+native/ios/frameworks/

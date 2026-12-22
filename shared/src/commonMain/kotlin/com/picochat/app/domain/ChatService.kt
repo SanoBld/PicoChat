@@ -1,146 +1,217 @@
 package com.picochat.app.domain
 
+import com.picochat.app.data.cloud.CLOUD_PREFIX
+import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.model.Conversation
-import com.picochat.app.data.model.InstalledModel
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.engine.GenerationOptions
 import com.picochat.app.engine.InferenceEngine
-import com.picochat.app.engine.PlaceholderEngine
 import com.picochat.app.engine.createEngine
-import com.picochat.app.util.nowMillis
+import com.picochat.app.l10n.Strings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.takeWhile
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.buildJsonObject
-import kotlinx.serialization.json.put
+import kotlinx.serialization.json.JsonObject
 
 /** Sends a message and streams the answer into the conversation. One answer at a time. */
 object ChatService {
     private val localEngine: InferenceEngine by lazy { createEngine() }
-    private val demoEngine = PlaceholderEngine()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
-    private var currentEngine: InferenceEngine = demoEngine
-    private var userStopped = false
+    private var titleJob: Job? = null
 
     private val _generatingChatId = MutableStateFlow<String?>(null)
     /** Id of the conversation being answered, or null. */
     val generatingChatId: StateFlow<String?> = _generatingChatId
+    private val _loadingModel = MutableStateFlow(false)
+    /** The model file is being read into memory. */
+    val loadingModel: StateFlow<Boolean> = _loadingModel
+    private val _searching = MutableStateFlow(false)
+    /** Something is being looked up on the internet. */
+    val searching: StateFlow<Boolean> = _searching
+
+    // ---- Which model answers
+
+    /**
+     * [id]: a local or cloud model for one question, "" or an unknown id = the choice made in the app.
+     * Null when nothing can answer.
+     */
+    private fun modelFor(id: String): AnswerModel? {
+        if (id.isNotEmpty()) {
+            if (id.startsWith(CLOUD_PREFIX) && Prefs.cloudEnabled.value) CloudStore.byId(id)?.let { return AnswerModel.Cloud(it) }
+            if (!localEngine.isPlaceholder) ModelManager.byId(id)?.let { return AnswerModel.Local(it) }
+        }
+        CloudStore.active()?.let { return AnswerModel.Cloud(it) }
+        return if (localEngine.isPlaceholder) null else ModelManager.activeModel()?.let(AnswerModel::Local)
+    }
+
+    /** False when no model is installed and no cloud model is chosen. */
+    fun canChat(model: String = ""): Boolean = modelFor(model) != null
+
+    /** True when [model] reads images. */
+    fun canSee(model: String = ""): Boolean = when (val m = modelFor(model)) {
+        is AnswerModel.Cloud -> m.model.info.vision
+        is AnswerModel.Local -> ModelManager.projectorFor(m.model) != null
+        null -> false
+    }
 
     /** Name of the engine in use, for the About page. */
-    fun engineName(): String = if (isDemo()) "demo" else localEngine.name
+    fun engineName(): String = CloudStore.active()?.provider?.label ?: localEngine.name
 
-    /** True when answers are fake because no model is installed. */
-    fun isDemo(): Boolean = ModelManager.activeModel() == null || localEngine.isPlaceholder
+    /** True when nothing can answer yet. */
+    fun isDemo(): Boolean = !canChat()
 
-    fun send(chatId: String, text: String) {
+    // ---- Actions
+
+    /**
+     * Adds the message and starts the answer. Does nothing when another answer is being written or when no model
+     * can answer (see [canChat]). [model]: see [canChat]. [web]: search the internet first.
+     */
+    fun send(
+        chatId: String,
+        text: String,
+        files: List<Attachment> = emptyList(),
+        model: String = "",
+        web: Boolean = Prefs.webSearch.value || (Prefs.webAuto.value && WebIntent.needsWeb(text)),
+    ) {
         val clean = text.trim()
-        if (clean.isEmpty() || _generatingChatId.value != null) return
         val conv = ChatStore.get(chatId) ?: return
-        val active = ModelManager.activeModel()
+        val with = modelFor(model) ?: return
+        if (clean.isEmpty() || !_generatingChatId.compareAndSet(null, chatId)) return
+        ChatHooks.stopSpeaking()
 
-        val user = ChatMessage(role = ChatRole.USER, text = clean)
-        val answer = ChatMessage(role = ChatRole.ASSISTANT)
-        ChatStore.update(chatId) {
-            it.copy(
-                messages = it.messages + user + answer,
-                modelId = active?.id ?: it.modelId,
-                title = if (it.title.isBlank() && Prefs.autoTitle.value) clean.take(40).trim() else it.title,
+        val first = conv.messages.isEmpty()
+        val user = ChatMessage(
+            role = ChatRole.USER,
+            text = clean,
+            files = files.map { it.name },
+            images = files.mapNotNull { it.imagePath },
+        )
+        ChatStore.update(chatId) { c ->
+            c.copy(
+                messages = c.messages + user,
+                modelId = with.id,
+                title = if (c.title.isBlank() && Prefs.autoTitle.value) titleFrom(clean) else c.title,
             )
         }
-        val history = historyFor(conv.messages + user)
-
-        _generatingChatId.value = chatId
-        userStopped = false
-        job = scope.launch { generate(chatId, answer.id, history, active) }
+        val request = AnswerRequest(
+            query = clean,
+            files = files,
+            web = web,
+            command = AutoCommands.apply(clean),
+            memories = if (Prefs.memoryEnabled.value) memoryCommands(clean) else emptyList(),
+        )
+        start(chatId, with, request, title = first && Prefs.autoTitle.value)
     }
 
+    /** "Remember that..." and "forget that..." are done by the app: small models are unreliable. */
+    private fun memoryCommands(text: String): List<String> = buildList {
+        MemoryTags.rememberIntent(text)?.let { if (MemoryStore.add(it)) add("+ $it") }
+        MemoryTags.forgetIntent(text)?.let { q -> MemoryStore.forget(q).forEach { add("− $it") } }
+    }
+
+    /** Deletes the last answer and writes a new one. */
+    fun regenerate(chat: Conversation, model: String = "") {
+        val with = modelFor(model) ?: return
+        val messages = ChatStore.get(chat.id)?.messages ?: return
+        val lastUser = messages.indexOfLast { it.role == ChatRole.USER }
+        if (lastUser < 0 || !_generatingChatId.compareAndSet(null, chat.id)) return
+        ChatHooks.stopSpeaking()
+        ChatStore.update(chat.id) { it.copy(messages = it.messages.take(lastUser + 1), modelId = with.id) }
+        start(chat.id, with, AnswerRequest(), title = false)
+    }
+
+    /** Stops the answer, whatever it is doing. The text already written stays. */
     fun stop() {
-        userStopped = true
-        currentEngine.stop()
+        job?.cancel()
     }
 
-    private suspend fun generate(chatId: String, answerId: String, history: List<ChatMessage>, active: InstalledModel?) {
-        val started = nowMillis()
-        val text = StringBuilder()
-        var pieces = 0
-        try {
-            val engine = if (active == null || localEngine.isPlaceholder) demoEngine else localEngine
-            currentEngine = engine
-            if (engine !== demoEngine && active != null) engine.load(active, Prefs.contextSize.value)
-            val opts = GenerationOptions(Prefs.temperature.value.toFloat(), Prefs.maxTokens.value)
-            var lastUi = 0L
-            engine.generate(history, opts).collect { piece ->
-                text.append(piece)
-                pieces++
-                val now = nowMillis()
-                if (now - lastUi >= 70) {
-                    lastUi = now
-                    val snapshot = MemoryTags.hide(text.toString())
-                    ChatStore.updateMessage(chatId, answerId) { it.copy(text = snapshot) }
-                }
-            }
-            val (clean, facts) = MemoryTags.extract(text.toString())
-            val saved = if (Prefs.memoryEnabled.value) facts.filter { MemoryStore.add(it) } else emptyList()
-            finishAnswer(chatId, answerId, clean, started, pieces, failedKind = if (clean.isBlank() && !userStopped) "empty" else "", memories = saved)
-        } catch (e: CancellationException) {
-            finishAnswer(chatId, answerId, MemoryTags.hide(text.toString()), started, pieces, failedKind = "")
-            throw e
-        } catch (e: Exception) {
-            finishAnswer(chatId, answerId, MemoryTags.hide(text.toString()), started, pieces, failedKind = "local", error = e.message ?: "")
-        } finally {
+    /** Stops the answer and frees the memory used by the local model. */
+    suspend fun release() {
+        job?.cancelAndJoin()
+        titleJob?.cancelAndJoin()
+        localEngine.unload()
+    }
+
+    /** The button on a picture that failed: tries again. */
+    fun retryImage(chatId: String, messageId: String, card: JsonObject) {
+        scope.launch { Pictures.retry(chatId, messageId, card) }
+    }
+
+    // ---- Work
+
+    private fun start(chatId: String, model: AnswerModel, request: AnswerRequest, title: Boolean) {
+        val history = ChatStore.get(chatId)?.messages.orEmpty()
+        val answer = ChatMessage(role = ChatRole.ASSISTANT)
+        ChatStore.addMessages(chatId, answer)
+        val engine = engineFor(model, localEngine)
+        val previousTitle = titleJob
+        val work = scope.launch {
+            previousTitle?.cancelAndJoin()
+            AnswerPipeline(
+                chatId, answer.id, history, model, engine, request,
+                onSearching = { _searching.value = it },
+                onLoading = { _loadingModel.value = it },
+            ).run()
+        }
+        job = work
+        // Also runs when the answer was stopped before it started.
+        work.invokeOnCompletion { error ->
             _generatingChatId.value = null
+            if (error == null && title) titleJob = scope.launch { writeTitle(chatId, engine) }
         }
     }
 
-    private fun finishAnswer(chatId: String, answerId: String, text: String, startedMs: Long, pieces: Int, failedKind: String, error: String = "", memories: List<String> = emptyList()) {
-        val ms = nowMillis() - startedMs
-        ChatStore.updateMessage(chatId, answerId) {
-            it.copy(
-                text = text,
-                stopped = userStopped,
-                failed = failedKind.isNotEmpty(),
-                errorKind = failedKind,
-                error = error,
-                memories = memories,
-                stats = buildJsonObject {
-                    put("pieces", pieces)
-                    put("ms", ms)
-                },
-            )
-        }
-        ChatStore.flush()
+    // ---- Titles
+
+    /** First line of the message, cut to a readable length. */
+    private fun titleFrom(text: String): String {
+        val line = text.lineSequence().first().trim()
+        return if (line.length <= 44) line else line.take(44).trimEnd() + "…"
     }
 
-    /** System prompt + as much recent history as fits in the context window. */
-    private fun historyFor(messages: List<ChatMessage>): List<ChatMessage> {
-        val budgetChars = ((Prefs.contextSize.value - Prefs.maxTokens.value).coerceAtLeast(512)) * 3
-        val kept = ArrayDeque<ChatMessage>()
-        var used = 0
-        for (m in messages.reversed()) {
-            if (m.role == ChatRole.SYSTEM || (m.failed && m.text.isBlank())) continue
-            used += m.text.length + 12
-            if (used > budgetChars && kept.isNotEmpty()) break
-            kept.addFirst(m)
+    /** After the first answer, the model writes a short title. The first words of the question stay if this fails. */
+    private suspend fun writeTitle(chatId: String, engine: InferenceEngine) {
+        val chat = ChatStore.get(chatId)?.takeIf { it.autoTitle } ?: return
+        val question = chat.messages.firstOrNull { it.role == ChatRole.USER }?.text.orEmpty()
+        val answer = chat.messages.lastOrNull { it.role == ChatRole.ASSISTANT && !it.failed }?.text.orEmpty()
+        if (question.isBlank() || answer.isBlank() || engine.loadedModelId == null) return
+        val ask = listOf(
+            ChatMessage(role = ChatRole.SYSTEM, text = "You only write short conversation titles."),
+            ChatMessage(
+                role = ChatRole.USER,
+                text = "Write a very short title (2 to 5 words, in ${Strings.englishName()}, no quotes, no emoji, no final punctuation) " +
+                    "for this conversation. Answer with the title only.\nUser: ${question.take(300)}\nAssistant: ${answer.take(300)}",
+            ),
+        )
+        try {
+            val out = StringBuilder()
+            engine.generate(ask, GenerationOptions(temperature = 0.3f, maxTokens = 60)).takeWhile { out.length <= 160 }.collect { out.append(it) }
+            cleanTitle(out.toString())?.let { ChatStore.setAutoTitle(chatId, it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // the first words of the question stay
         }
-        return listOf(ChatMessage(role = ChatRole.SYSTEM, text = CorePrompt.build())) + kept
     }
 
-    fun regenerate(chat: Conversation) {
-        val lastUser = chat.messages.lastOrNull { it.role == ChatRole.USER } ?: return
-        ChatStore.update(chat.id) { c ->
-            val idx = c.messages.indexOfLast { it.id == lastUser.id }
-            c.copy(messages = c.messages.take(idx))
-        }
-        send(chat.id, lastUser.text)
-    }
+    private val titlePrefix = Regex("^(title|titre|título|titel)\\s*:\\s*", RegexOption.IGNORE_CASE)
+
+    internal fun cleanTitle(raw: String): String? = withoutThoughts(raw).lineSequence().map { it.trim() }.firstOrNull { it.isNotEmpty() }
+        ?.replace(titlePrefix, "")
+        ?.filterNot { it in "\"“”«»*#`" }
+        ?.trim { it.isWhitespace() || it in ".!?…:;," }
+        ?.takeIf { it.length in 3..60 }
 }
