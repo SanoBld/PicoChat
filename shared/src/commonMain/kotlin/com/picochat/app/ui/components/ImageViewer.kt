@@ -68,7 +68,8 @@ import com.picochat.app.ui.theme.AppTooltip
 import com.picochat.app.ui.theme.M3Motion
 import com.picochat.app.ui.theme.m3Clickable
 import com.picochat.app.util.Http
-import com.picochat.app.util.saveFile
+import com.picochat.app.util.FilePick
+import com.picochat.app.util.copyImageToClipboard
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.http.isSuccess
@@ -127,7 +128,7 @@ object ImageTools {
     suspend fun save(url: String) {
         val b = bytes(url)
         if (b == null) M3Overlay.toast(tr("img_failed"))
-        else if (saveFile("pico-image.${extension(b)}", b)) M3Overlay.toast(tr("img_saved"))
+        else if (FilePick.save("pico-image.${extension(b)}", b)) M3Overlay.toast(tr("img_saved"))
     }
 }
 

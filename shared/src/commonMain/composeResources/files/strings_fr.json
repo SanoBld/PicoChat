@@ -763,5 +763,6 @@
  "ap_pure_black": "Noir pur (AMOLED)",
  "ap_pure_black_sub": "Économise la batterie des écrans OLED en mode sombre.",
   "img_painting": "Pico imagine…",
-  "cloud_image_only": "Modèle d’images : utilisé automatiquement quand vous demandez une image"
+  "cloud_image_only": "Modèle d’images : utilisé automatiquement quand vous demandez une image",
+  "st_cleaned": "Téléchargements inachevés supprimés"
 }

@@ -763,5 +763,6 @@
  "ap_pure_black": "Pure black (AMOLED)",
  "ap_pure_black_sub": "Saves battery on OLED screens in dark mode.",
   "img_painting": "Pico is imagining…",
-  "cloud_image_only": "Image model: used automatically when you ask for a picture"
+  "cloud_image_only": "Image model: used automatically when you ask for a picture",
+  "st_cleaned": "Unfinished downloads deleted"
 }

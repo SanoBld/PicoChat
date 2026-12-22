@@ -63,7 +63,7 @@ import com.picochat.app.ui.components.M3MorphSurface
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.PicoFace
 import com.picochat.app.ui.components.PicoMood
-import com.picochat.app.ui.components.PlatformBackHandler
+import com.picochat.app.ui.navigation.PlatformBackHandler
 import com.picochat.app.ui.theme.AppTooltip
 import com.picochat.app.ui.theme.M3Motion
 import com.picochat.app.ui.theme.M3Switcher

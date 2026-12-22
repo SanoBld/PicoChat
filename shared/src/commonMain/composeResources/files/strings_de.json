@@ -763,5 +763,6 @@
  "ap_pure_black": "Reines Schwarz (AMOLED)",
  "ap_pure_black_sub": "Spart Akku bei OLED-Displays im dunklen Modus.",
   "img_painting": "Pico malt…",
-  "cloud_image_only": "Bildmodell: wird automatisch genutzt, wenn du ein Bild möchtest"
+  "cloud_image_only": "Bildmodell: wird automatisch genutzt, wenn du ein Bild möchtest",
+  "st_cleaned": "Unvollständige Downloads gelöscht"
 }
