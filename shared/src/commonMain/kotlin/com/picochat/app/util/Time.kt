@@ -1,5 +1,11 @@
 package com.picochat.app.util
 
+import kotlinx.datetime.LocalDateTime
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.offsetAt
+import kotlinx.datetime.toInstant
+import kotlin.time.Instant
+
 /** Milliseconds since 1970-01-01 UTC. */
 expect fun nowMillis(): Long
 
@@ -25,3 +31,19 @@ fun isoFromMillis(ms: Long): String {
 }
 
 fun nowIso(): String = isoFromMillis(nowMillis())
+
+/**
+ * Milliseconds of an ISO-8601 date. Dates without a zone (the Flutter app wrote those) are local time.
+ * 0 when the text is not a date.
+ */
+fun isoToMillis(iso: String): Long =
+    runCatching { Instant.parse(iso).toEpochMilliseconds() }.getOrNull()
+        ?: runCatching { LocalDateTime.parse(iso).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds() }.getOrDefault(0L)
+
+/** Offset of the device's clock, as "+02:00". */
+fun utcOffset(): String {
+    val s = TimeZone.currentSystemDefault().offsetAt(Instant.fromEpochMilliseconds(nowMillis())).totalSeconds
+    val minutes = kotlin.math.abs(s) / 60
+    fun p(n: Int) = n.toString().padStart(2, '0')
+    return (if (s < 0) "-" else "+") + p(minutes / 60) + ":" + p(minutes % 60)
+}

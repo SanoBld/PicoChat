@@ -84,7 +84,7 @@ kotlin {
             implementation(libs.androidx.core.ktx)
             implementation(libs.androidx.work)
             implementation(libs.coroutines.android)
-            implementation(libs.ktor.okhttp)
+            implementation(libs.pdfbox.android)
         }
 
         commonMain { kotlin.srcDir(files(buildInfoDir).builtBy(generateBuildInfo)) }
@@ -99,9 +99,20 @@ kotlin {
             implementation(libs.serialization.json)
             implementation(libs.okio)
             implementation(libs.materialkolor)
+            implementation(libs.datetime)
             // Material 3 Expressive shapes (RoundedPolygon, Morph)
             implementation(libs.androidx.graphics.shapes)
             implementation(libs.ktor.core)
+            // Device sync: a small WebSocket server + client and a UDP beacon, all encrypted
+            implementation(libs.ktor.cio)
+            implementation(libs.ktor.websockets)
+            implementation(libs.ktor.server.cio)
+            implementation(libs.ktor.server.websockets)
+            implementation(libs.ktor.network)
+            implementation(libs.cryptography.core)
+            implementation(libs.cryptography.provider)
+            // "Open" and "save as" dialogs
+            implementation(libs.filekit)
             implementation(libs.coil.compose)
             implementation(libs.coil.svg)
             implementation(libs.coil.network)
@@ -110,9 +121,11 @@ kotlin {
             dependencies {
                 implementation(compose.desktop.currentOs)
                 implementation(libs.coroutines.swing)
-                implementation(libs.ktor.okhttp)
+                implementation(libs.pdfbox)
             }
         }
+        // Android + desktop: the engine is named in code (see Http.kt), the CIO one is for device sync only
+        named("jvmCommonMain") { dependencies { implementation(libs.ktor.okhttp) } }
         iosMain.dependencies { implementation(libs.ktor.darwin) }
         commonTest.dependencies {
             implementation(kotlin("test"))

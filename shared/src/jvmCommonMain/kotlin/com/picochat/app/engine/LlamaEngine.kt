@@ -1,5 +1,6 @@
 package com.picochat.app.engine
 
+import com.picochat.app.data.cloud.textWithContext
 import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.model.InstalledModel
@@ -24,7 +25,7 @@ class LlamaEngine : InferenceEngine {
     @Volatile
     private var stopRequested = false
 
-    override suspend fun load(model: InstalledModel, contextSize: Int) = withContext(Dispatchers.IO) {
+    override suspend fun load(model: InstalledModel, contextSize: Int, projectorPath: String?) = withContext(Dispatchers.IO) {
         if (handle != 0L && loadedModelId == model.id && loadedContext == contextSize) return@withContext
         freeNow()
         check(LlamaBridge.isAvailable) { "Native engine not available: ${LlamaBridge.loadError}" }
@@ -37,9 +38,10 @@ class LlamaEngine : InferenceEngine {
         val h = handle
         check(h != 0L) { "No model loaded" }
         stopRequested = false
+        val lastUser = history.lastOrNull { it.role == ChatRole.USER }?.id
         val roles = history.map { if (it.role == ChatRole.SYSTEM) "system" else if (it.role == ChatRole.USER) "user" else "assistant" }
             .toTypedArray()
-        val contents = history.map { it.text.encodeToByteArray() }.toTypedArray()
+        val contents = history.map { (if (it.id == lastUser) it.textWithContext() else it.text).encodeToByteArray() }.toTypedArray()
         val job = launch(Dispatchers.IO) {
             LlamaBridge.nativeGenerate(h, roles, contents, options.temperature, options.maxTokens, TokenCallback { bytes ->
                 // trySend fails once the collector is gone: that also stops the native loop
