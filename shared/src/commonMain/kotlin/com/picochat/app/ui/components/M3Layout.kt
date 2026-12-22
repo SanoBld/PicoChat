@@ -123,7 +123,7 @@ fun M3PageHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         // Back and the page's own buttons side by side on the left (same place on every page)
-        M3BackButton(onBack, groupSize = actionCount + 1)
+        if (onBack != null) M3BackButton(onBack, groupSize = actionCount + 1)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.padding(start = 3.dp)) { actions() }
         Spacer(Modifier.width(12.dp))
         if (leading != null) {
