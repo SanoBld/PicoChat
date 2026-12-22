@@ -764,5 +764,8 @@
  "ap_pure_black_sub": "Spart Akku bei OLED-Displays im dunklen Modus.",
   "img_painting": "Pico malt…",
   "cloud_image_only": "Bildmodell: wird automatisch genutzt, wenn du ein Bild möchtest",
-  "st_cleaned": "Unvollständige Downloads gelöscht"
+  "st_cleaned": "Unvollständige Downloads gelöscht",
+ "demo_model": "Demomodus",
+ "more": "Mehr Optionen",
+ "md_show_image": "Bild anzeigen"
 }

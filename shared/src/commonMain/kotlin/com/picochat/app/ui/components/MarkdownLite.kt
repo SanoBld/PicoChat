@@ -1,161 +1,290 @@
 package com.picochat.app.ui.components
 
+import androidx.compose.foundation.Image
+import com.picochat.app.ui.theme.m3Clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.isSpecified
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import com.picochat.app.data.store.Prefs
+import com.picochat.app.l10n.tr
 
-private sealed interface Block {
-    data class Para(val text: String) : Block
-    data class Heading(val level: Int, val text: String) : Block
-    data class Item(val marker: String, val text: String) : Block
-    data class Code(val text: String) : Block
-}
+private const val LINK_TAG = "URL"
 
-private val bulletRegex = Regex("^\\s*([-*+]|\\d+[.)])\\s+(.*)$")
-
-private fun parseBlocks(src: String): List<Block> {
-    val out = mutableListOf<Block>()
-    val para = StringBuilder()
-    fun flushPara() {
-        if (para.isNotBlank()) out += Block.Para(para.toString().trim())
-        para.clear()
-    }
-    var inCode = false
-    val code = StringBuilder()
-    for (line in src.split("\n")) {
-        if (line.trimStart().startsWith("```")) {
-            if (inCode) {
-                out += Block.Code(code.toString().trimEnd('\n'))
-                code.clear()
-            } else {
-                flushPara()
-            }
-            inCode = !inCode
-            continue
-        }
-        if (inCode) {
-            code.append(line).append('\n')
-            continue
-        }
-        val heading = Regex("^(#{1,3})\\s+(.*)$").find(line)
-        val bullet = bulletRegex.find(line)
-        when {
-            line.isBlank() -> flushPara()
-            heading != null -> {
-                flushPara()
-                out += Block.Heading(heading.groupValues[1].length, heading.groupValues[2])
-            }
-            bullet != null -> {
-                flushPara()
-                val m = bullet.groupValues[1]
-                out += Block.Item(if (m[0].isDigit()) m else "•", bullet.groupValues[2])
-            }
-            else -> {
-                if (para.isNotEmpty()) para.append(' ')
-                para.append(line.trim())
-            }
-        }
-    }
-    if (inCode) out += Block.Code(code.toString().trimEnd('\n')) // unclosed fence while streaming
-    flushPara()
-    return out
-}
-
-/** **bold**, *italic*, _italic_ and `code` inside one line of text. */
-private fun inline(text: String, codeBg: Color): AnnotatedString = buildAnnotatedString {
-    var i = 0
-    while (i < text.length) {
-        when {
-            text.startsWith("**", i) && text.indexOf("**", i + 2) > 0 -> {
-                val end = text.indexOf("**", i + 2)
-                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(text.substring(i + 2, end)) }
-                i = end + 2
-            }
-            text[i] == '`' && text.indexOf('`', i + 1) > 0 -> {
-                val end = text.indexOf('`', i + 1)
-                withStyle(SpanStyle(fontFamily = FontFamily.Monospace, background = codeBg)) { append(text.substring(i + 1, end)) }
-                i = end + 1
-            }
-            (text[i] == '*' || text[i] == '_') && i + 1 < text.length && text[i + 1] != ' ' && text.indexOf(text[i], i + 1) > i + 1 -> {
-                val end = text.indexOf(text[i], i + 1)
-                withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(text.substring(i + 1, end)) }
-                i = end + 1
-            }
-            else -> {
-                append(text[i])
-                i++
-            }
-        }
-    }
-}
-
-/** Small Markdown renderer for chat answers: headings, lists, code blocks and inline styles. */
+/** Small markdown text for the answers. See [MarkdownParser] for what it understands. */
 @Composable
-fun MarkdownLite(text: String, modifier: Modifier = Modifier) {
-    val blocks = remember(text) { parseBlocks(text) }
-    val codeBg = MaterialTheme.colorScheme.surfaceVariant
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        blocks.forEach { b ->
-            when (b) {
-                is Block.Para -> Text(inline(b.text, codeBg), style = MaterialTheme.typography.bodyLarge)
-                is Block.Heading -> Text(
-                    inline(b.text, codeBg),
-                    style = when (b.level) {
-                        1 -> MaterialTheme.typography.headlineSmall
-                        2 -> MaterialTheme.typography.titleLarge
-                        else -> MaterialTheme.typography.titleMedium
-                    },
-                    fontWeight = FontWeight.SemiBold,
-                )
-                is Block.Item -> Row {
-                    Text(b.marker, modifier = Modifier.padding(end = 8.dp, start = 4.dp), style = MaterialTheme.typography.bodyLarge)
-                    Text(inline(b.text, codeBg), style = MaterialTheme.typography.bodyLarge)
+fun MarkdownLite(
+    text: String,
+    modifier: Modifier = Modifier,
+    style: TextStyle = MaterialTheme.typography.bodyLarge,
+    linkColor: Color = MaterialTheme.colorScheme.primary,
+) {
+    val blocks = remember(text) { MarkdownParser.parse(text) }
+    val scheme = MaterialTheme.colorScheme
+    val baseSize: TextUnit = if (style.fontSize.isSpecified) style.fontSize else 14.sp
+    Column(modifier.fillMaxWidth()) {
+        for (block in blocks) {
+            when (block) {
+                is MdBlock.Blank -> Spacer(Modifier.height(6.dp))
+                is MdBlock.Code -> CodeBlock(block)
+                is MdBlock.Image -> MarkdownImage(block.url)
+                is MdBlock.Header -> {
+                    val extra = when (block.level) { 1 -> 4; 2 -> 2; else -> 1 }
+                    MdText(
+                        inlineText(block.text, style, linkColor),
+                        style.copy(fontWeight = FontWeight.ExtraBold, fontSize = (baseSize.value + extra).sp),
+                        Modifier.padding(top = 6.dp, bottom = 2.dp),
+                    )
                 }
-                is Block.Code -> CodeBlock(b.text, codeBg)
+                is MdBlock.Quote -> Box(
+                    Modifier
+                        .padding(bottom = 4.dp)
+                        .padding(start = 0.dp),
+                ) {
+                    Row(Modifier.height(IntrinsicSize.Min)) {
+                        Box(Modifier.width(3.dp).fillMaxSize().background(linkColor))
+                        MdText(inlineText(block.text, style, linkColor), style, Modifier.padding(start = 10.dp))
+                    }
+                }
+                is MdBlock.Numbered -> Row(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
+                    Text("${block.number}.  ", style = style)
+                    MdText(inlineText(block.text, style, linkColor), style, Modifier.weight(1f))
+                }
+                is MdBlock.Bullet -> Row(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
+                    Text("•  ", style = style)
+                    MdText(inlineText(block.text, style, linkColor), style, Modifier.weight(1f))
+                }
+                is MdBlock.Paragraph -> MdText(
+                    inlineText(block.text, style, linkColor), style, Modifier.padding(bottom = 2.dp),
+                )
+                is MdBlock.Table -> MarkdownTable(block, style, linkColor, baseSize, scheme.outlineVariant.copy(alpha = 0.5f), scheme.surfaceContainerHighest)
             }
         }
     }
 }
 
-@Composable
-private fun CodeBlock(code: String, background: Color) {
-    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(background)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            IconButton(onClick = { copyToClipboard(code) }, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+/** Builds the styled text of one line: bold, italic, code, links… */
+private fun inlineText(line: String, style: TextStyle, linkColor: Color): AnnotatedString =
+    buildAnnotatedString {
+        for (seg in MarkdownParser.inline(line)) {
+            when (seg.type) {
+                MdInlineType.Plain -> append(seg.text)
+                MdInlineType.Url -> {
+                    pushStringAnnotation(LINK_TAG, seg.url ?: seg.text)
+                    withStyle(
+                        SpanStyle(color = linkColor, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
+                    ) { append(seg.text) }
+                    pop()
+                }
+                MdInlineType.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(seg.text) }
+                MdInlineType.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(seg.text) }
+                MdInlineType.Underline -> withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(seg.text) }
+                MdInlineType.Strike -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(seg.text) }
+                MdInlineType.Mark -> withStyle(SpanStyle(background = linkColor.copy(alpha = 0.28f))) { append(seg.text) }
+                MdInlineType.Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(seg.text) }
             }
         }
-        Text(
-            code,
-            fontFamily = FontFamily.Monospace,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.horizontalScroll(rememberScrollState()).padding(start = 14.dp, end = 14.dp, bottom = 14.dp),
+    }
+
+/** Text where a tap on a link opens the address. */
+@Composable
+private fun MdText(text: AnnotatedString, style: TextStyle, modifier: Modifier = Modifier) {
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    Text(
+        text = text,
+        style = style,
+        modifier = modifier.pointerInput(text) {
+            detectTapGestures { pos ->
+                val result = layout ?: return@detectTapGestures
+                val offset = result.getOffsetForPosition(pos)
+                val hit = text.getStringAnnotations(LINK_TAG, offset, offset).firstOrNull()
+                if (hit != null) M3Overlay.openUrl(MarkdownParser.cleanUrl(hit.item))
+            }
+        },
+        onTextLayout = { layout = it },
+    )
+}
+
+@Composable
+private fun MarkdownTable(
+    table: MdBlock.Table,
+    style: TextStyle,
+    linkColor: Color,
+    baseSize: TextUnit,
+    border: Color,
+    headerBg: Color,
+) {
+    val cellStyle = style.copy(fontSize = (baseSize.value - 1f).sp)
+    val shape = RoundedCornerShape(16.dp)
+    val columns = table.header.size
+    Box(Modifier.padding(top = 2.dp, bottom = 8.dp).horizontalScroll(rememberScrollState())) {
+        Row(Modifier.clip(shape).border(1.dp, border, shape).height(IntrinsicSize.Min)) {
+            for (c in 0 until columns) {
+                Column(Modifier.width(IntrinsicSize.Max)) {
+                    Box(Modifier.fillMaxWidth().background(headerBg).border(0.5.dp, border).padding(horizontal = 8.dp, vertical = 6.dp)) {
+                        MdText(inlineText(table.header[c], cellStyle, linkColor), cellStyle.copy(fontWeight = FontWeight.Bold))
+                    }
+                    for (r in table.rows) {
+                        Box(Modifier.fillMaxWidth().border(0.5.dp, border).padding(horizontal = 8.dp, vertical = 6.dp)) {
+                            val cell = if (c < r.size) r[c] else ""
+                            MdText(inlineText(cell, cellStyle, linkColor), cellStyle.copy(fontWeight = FontWeight.Normal))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Code in its own box, with the language and a copy button. It scrolls sideways. */
+@Composable
+private fun CodeBlock(block: MdBlock.Code) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(scheme.surfaceContainerHighest)) {
+        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(block.lang, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+            M3PressRow(fill = false) {
+                IconButton(onClick = { M3Overlay.copy(block.text, tr("copied")) }, modifier = Modifier.ownWidth().size(36.dp)) {
+                    Icon(Icons.Rounded.ContentCopy, tr("copy"), Modifier.size(16.dp), tint = scheme.onSurfaceVariant)
+                }
+            }
+        }
+        SelectionContainer {
+            Text(
+                block.text,
+                Modifier.horizontalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                fontFamily = FontFamily.Monospace,
+                color = scheme.onSurface,
+            )
+        }
+    }
+}
+
+/** A real picture inside the text. Tap it to see it full screen, pinch to zoom. */
+@Composable
+private fun MarkdownImage(url: String) {
+    var open by remember { mutableStateOf(false) }
+    // A picture is a request to a web server: with "ask before any internet use", it waits for a tap
+    var allowed by remember(url) { mutableStateOf(!Prefs.webAsk.value) }
+    if (!allowed) {
+        M3LabelButton(
+            label = tr("md_show_image"),
+            onClick = { allowed = true },
+            modifier = Modifier.padding(vertical = 6.dp),
+            kind = M3ButtonKind.Tonal,
+            icon = Icons.Rounded.Image,
         )
+        return
+    }
+    when (val state = rememberNetImage(url, 1200)) {
+        is NetImageState.Ready -> {
+            val bmp = state.bitmap
+            val ratio = if (bmp.height > 0) bmp.width.toFloat() / bmp.height else 1.5f
+            Image(
+                bitmap = bmp,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .padding(vertical = 6.dp)
+                    .fillMaxWidth()
+                    .aspectRatio(ratio)
+                    .clip(RoundedCornerShape(16.dp))
+                    .m3Clickable(onClick = { open = true }),
+            )
+            if (open) FullscreenImage(bmp) { open = false }
+        }
+        NetImageState.Loading -> M3ImagePlaceholder(
+            Modifier.padding(vertical = 6.dp).fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)),
+        )
+        NetImageState.Failed -> Unit
+    }
+}
+
+@Composable
+private fun FullscreenImage(bitmap: androidx.compose.ui.graphics.ImageBitmap, onClose: () -> Unit) {
+    var scale by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.87f))
+                .pointerInput(Unit) { detectTapGestures { onClose() } }
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        scale = (scale * zoom).coerceIn(1f, 5f)
+                        offset = if (scale <= 1f) Offset.Zero else offset + pan
+                    }
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                bitmap = bitmap,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        translationX = offset.x
+                        translationY = offset.y
+                    },
+            )
+        }
     }
 }

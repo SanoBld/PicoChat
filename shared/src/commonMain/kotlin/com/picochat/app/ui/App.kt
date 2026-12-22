@@ -1,47 +1,42 @@
 package com.picochat.app.ui
 
-import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.picochat.app.data.store.Prefs
+import com.picochat.app.AppBootstrap
+import com.picochat.app.core.LocaleManager
+import com.picochat.app.data.store.collectAsState
 import com.picochat.app.domain.AppServices
-import com.picochat.app.ui.screens.home.HomeScreen
-import com.picochat.app.ui.screens.intro.IntroScreen
-import com.picochat.app.ui.theme.PicoMotion
-import com.picochat.app.ui.theme.PicoTheme
+import com.picochat.app.ui.components.M3OverlayHost
+import com.picochat.app.ui.navigation.AppNavigation
+import com.picochat.app.ui.theme.PicoChatTheme
+import com.picochat.app.ui.theme.dismissFocusOnOutsideTouch
 
-private enum class Stage { LOADING, INTRO, HOME }
-
-/** Root composable shared by Android, desktop and iOS. */
+/**
+ * Root of the app on every platform. The whole tree is rebuilt when the language changes.
+ *
+ * [frame] lets a platform put something around the app inside the theme (the desktop title bar).
+ */
 @Composable
-fun App() {
-    var ready by remember { mutableStateOf(false) }
+fun App(frame: @Composable (content: @Composable () -> Unit) -> Unit = { it() }) {
+    remember { AppBootstrap.start() }
     LaunchedEffect(Unit) {
         AppServices.load()
-        ready = true
     }
-    val stage = when {
-        !ready -> Stage.LOADING
-        !Prefs.introDone.value -> Stage.INTRO
-        else -> Stage.HOME
-    }
-    PicoTheme {
-        Surface(Modifier.fillMaxSize()) {
-            Crossfade(stage, animationSpec = PicoMotion.effects(), label = "stage") { s ->
-                when (s) {
-                    Stage.LOADING -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-                    Stage.INTRO -> IntroScreen(onDone = { Prefs.introDone.set(true) })
-                    Stage.HOME -> HomeScreen()
+    val language by LocaleManager.code.collectAsState()
+    key(language) {
+        PicoChatTheme {
+            frame {
+                // A touch outside the field being typed in leaves it (the keyboard doesn't come back by itself)
+                Box(Modifier.fillMaxSize().dismissFocusOnOutsideTouch()) {
+                    AppNavigation()
+                    // Bubble menu, snackbar and dialogs float above every page
+                    M3OverlayHost()
                 }
             }
         }

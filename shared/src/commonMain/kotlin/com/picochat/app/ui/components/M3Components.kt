@@ -1,168 +1,140 @@
 package com.picochat.app.ui.components
 
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.InteractionSource
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.composed
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.picochat.app.ui.theme.PicoMotion
+import androidx.compose.ui.unit.sp
+import com.picochat.app.core.M3Haptic
+import com.picochat.app.ui.theme.CookieShape
 
-/** Slight shrink while pressed, released with a spring. */
-fun Modifier.pressScale(source: InteractionSource, pressedScale: Float = 0.95f): Modifier = composed {
-    val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, PicoMotion.spatialFast(), label = "press")
-    graphicsLayer {
-        scaleX = scale
-        scaleY = scale
-    }
-}
+enum class M3ButtonKind { Filled, Tonal, Outlined, Text }
 
 /**
- * Expressive button: a pill at rest that morphs to a squarer shape while pressed.
- * [tonal] uses the softer filled-tonal colours.
+ * One button for the whole app: the Material 3 Expressive button, whose corners morph when pressed.
+ * Filled = main action, Tonal = second action, Outlined and Text = quiet actions.
+ * While [loading] the icon becomes a loading indicator and the button ignores taps.
  */
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun PicoButton(
+fun M3LabelButton(
+    label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-    tonal: Boolean = false,
+    kind: M3ButtonKind = M3ButtonKind.Filled,
     icon: ImageVector? = null,
-    content: @Composable RowScope.() -> Unit,
+    expand: Boolean = false,
+    loading: Boolean = false,
+    enabled: Boolean = true,
+    height: Dp = 56.dp,
 ) {
-    val source = remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val corner by animateDpAsState(if (pressed) 12.dp else 26.dp, PicoMotion.spatialFast(), label = "corner")
-    val shape = RoundedCornerShape(corner)
+    val buzz = com.picochat.app.core.rememberHaptics()
+    val active = enabled && !loading
+    val m = modifier
+        .then(if (expand) Modifier.fillMaxWidth() else Modifier)
+        .heightIn(min = height)
+    val shapes = ButtonDefaults.shapesFor(height)
+    val padding = ButtonDefaults.contentPaddingFor(height)
+    val click = { buzz(M3Haptic.Light); onClick() }
     val inner: @Composable RowScope.() -> Unit = {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp).padding(end = 0.dp))
-            Box(Modifier.size(8.dp))
+        val iconSize = ButtonDefaults.iconSizeFor(height)
+        if (loading) {
+            androidx.compose.material3.LoadingIndicator(Modifier.size(iconSize + 4.dp), color = LocalContentColor.current)
+            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
+        } else if (icon != null) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize))
+            Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
         }
-        content()
+        Text(
+            text = label,
+            style = ButtonDefaults.textStyleFor(height),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
-    if (tonal) {
-        FilledTonalButton(onClick, modifier.pressScale(source), enabled, shape, interactionSource = source, content = inner)
-    } else {
-        Button(onClick, modifier.pressScale(source), enabled, shape, interactionSource = source, content = inner)
+    when (kind) {
+        M3ButtonKind.Filled -> Button(onClick = click, shapes = shapes, modifier = m, enabled = active, contentPadding = padding, content = inner)
+        M3ButtonKind.Tonal -> FilledTonalButton(onClick = click, shapes = shapes, modifier = m, enabled = active, contentPadding = padding, content = inner)
+        M3ButtonKind.Outlined -> OutlinedButton(onClick = click, shapes = shapes, modifier = m, enabled = active, contentPadding = padding, content = inner)
+        M3ButtonKind.Text -> TextButton(onClick = click, shapes = shapes, modifier = m, enabled = active, contentPadding = padding, content = inner)
     }
 }
 
-/** A page with a large title that collapses on scroll. [onBack] shows a back arrow, else [showMenu] shows the menu button. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** A card that turns squarer and shrinks a little when pressed. [onClick] null makes it a plain card. */
 @Composable
-fun PicoPage(
-    title: String,
+fun M3PressCard(
     modifier: Modifier = Modifier,
-    onBack: (() -> Unit)? = null,
-    showMenu: Boolean = false,
-    onMenu: () -> Unit = {},
-    content: @Composable (PaddingValues) -> Unit,
+    color: Color = MaterialTheme.colorScheme.surfaceContainer,
+    radius: Dp = 28.dp,
+    padding: Dp = 16.dp,
+    onLongClick: (() -> Unit)? = null,
+    onClick: (() -> Unit)? = null,
+    content: @Composable () -> Unit,
 ) {
-    val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    Scaffold(
-        modifier = modifier.nestedScroll(scroll.nestedScrollConnection),
-        topBar = {
-            LargeTopAppBar(
-                title = { Text(title, maxLines = 1) },
-                navigationIcon = {
-                    when {
-                        onBack != null -> IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
-                        showMenu -> IconButton(onClick = onMenu) { Icon(Icons.Default.Menu, contentDescription = null) }
-                    }
-                },
-                scrollBehavior = scroll,
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                ),
-            )
-        },
-        content = content,
-    )
-}
-
-/** A rounded group of related settings. */
-@Composable
-fun SectionCard(title: String? = null, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        modifier.fillMaxWidth().clip(MaterialTheme.shapes.extraLarge).background(MaterialTheme.colorScheme.surfaceContainer).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+    M3MorphSurface(
+        rest = M3Corners.all(radius),
+        pressed = M3Corners.all(16.dp),
+        color = color,
+        pressedScale = 0.97f,
+        padding = PaddingValues(padding),
+        haptic = M3Haptic.Light,
+        contentAlignment = Alignment.TopStart,
+        modifier = modifier.fillMaxWidth(),
+        onLongClick = onLongClick,
+        onClick = onClick,
     ) {
-        if (title != null) Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
         content()
     }
 }
 
-/** An entry of the settings list: icon in a rounded tile, title, subtitle, chevron. */
+/** A round-lobed "cookie" badge that holds an icon. */
 @Composable
-fun SettingsNavRow(icon: ImageVector, title: String, subtitle: String?, onClick: () -> Unit) {
-    val source = remember { MutableInteractionSource() }
-    Row(
-        Modifier.fillMaxWidth().pressScale(source, 0.97f).clip(MaterialTheme.shapes.extraLarge)
-            .background(MaterialTheme.colorScheme.surfaceContainer)
-            .clickable(interactionSource = source, indication = null, onClick = onClick)
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
+fun M3CookieBadge(
+    color: Color,
+    modifier: Modifier = Modifier,
+    size: Dp = 44.dp,
+    lobes: Int = 8,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier
+            .size(size)
+            .background(color, CookieShape(lobes = lobes, amplitude = 0.07f)),
+        contentAlignment = Alignment.Center,
     ) {
-        Box(
-            Modifier.size(48.dp).clip(MaterialTheme.shapes.medium).background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center,
-        ) { Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer) }
-        Column(Modifier.weight(1f).padding(horizontal = 16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-fun SwitchRow(title: String, subtitle: String?, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().clickable { onChange(!checked) }, verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            if (subtitle != null) Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = checked, onCheckedChange = onChange)
+        content()
     }
 }

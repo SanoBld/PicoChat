@@ -1,10 +1,9 @@
 package com.picochat.app.domain
 
+import com.picochat.app.AppBootstrap
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
-import com.picochat.app.l10n.Strings
-import com.picochat.app.util.systemLanguage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -22,14 +21,12 @@ object AppServices {
     /** Loads the settings, chats, memory, models and texts, then starts the services. Later calls do nothing. */
     suspend fun load() = lock.withLock {
         if (loaded) return@withLock
+        AppBootstrap.start()
         withContext(Dispatchers.Default) {
-            Prefs.load()
             ChatStore.load()
             MemoryStore.load()
             ModelManager.init()
         }
-        Strings.load()
-        Strings.setLanguage(Prefs.locale.value.ifEmpty { systemLanguage() })
         start()
         loaded = true
     }

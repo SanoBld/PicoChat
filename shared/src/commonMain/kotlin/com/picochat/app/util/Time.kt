@@ -47,3 +47,6 @@ fun utcOffset(): String {
     fun p(n: Int) = n.toString().padStart(2, '0')
     return (if (s < 0) "-" else "+") + p(minutes / 60) + ":" + p(minutes % 60)
 }
+
+/** Local hour of the day, 0 to 23. */
+fun currentHour(): Int = localDateTimeString().substring(11, 13).toInt()

@@ -84,6 +84,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.picochat.app.AppBootstrap
 import com.picochat.app.data.cloud.CLOUD_PREFIX
 import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.model.ChatMessage
@@ -113,7 +114,7 @@ import com.picochat.app.ui.navigation.PlatformBackHandler
 import com.picochat.app.ui.screens.settings.CloudProviderLogo
 import com.picochat.app.ui.theme.AppTooltip
 import com.picochat.app.ui.theme.M3Motion
-import com.picochat.app.ui.theme.PicoTheme
+import com.picochat.app.ui.theme.PicoChatTheme
 import com.picochat.app.ui.theme.m3Clickable
 import com.picochat.app.ui.theme.rememberLoop
 import com.picochat.app.util.Disk
@@ -338,12 +339,13 @@ private class AssistState(private val scope: CoroutineScope) {
 /** Root of the assistant window: loads the app data, then shows the card over the current app. */
 @Composable
 fun AssistApp(host: AssistHost) {
+    remember { AppBootstrap.start() } // the theme reads the settings
     var ready by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         AppServices.load()
         ready = true
     }
-    if (ready) PicoTheme { AssistOverlay(host) }
+    if (ready) PicoChatTheme { AssistOverlay(host) }
 }
 
 @Composable
@@ -547,7 +549,7 @@ private fun Answer(text: String) {
     LaunchedEffect(scroll.maxValue) { if (follow) scroll.scrollTo(scroll.maxValue) }
     SelectionContainer {
         Box(Modifier.heightIn(max = tall).verticalScroll(scroll)) {
-            MarkdownLite(text, MaterialTheme.typography.bodyLarge, MaterialTheme.colorScheme.primary)
+            MarkdownLite(text, style = MaterialTheme.typography.bodyLarge, linkColor = MaterialTheme.colorScheme.primary)
         }
     }
 }

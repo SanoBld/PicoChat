@@ -48,7 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.picochat.app.data.backup.Backup
+import com.picochat.app.data.backup.BackupManager
 import com.picochat.app.data.store.DEFAULT_SYSTEM_PROMPT
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
@@ -118,10 +118,10 @@ fun MemoryPage(nav: NavController) {
             row {
                 SettingActionRow(
                     Icons.Rounded.FileUpload, tr("import"),
-                    onClick = { scope.launch { M3Overlay.toast(tr(if (Backup.import() == null) "import_failed" else "imported")) } },
+                    onClick = { scope.launch { importFile() } },
                 )
             }
-            row { SettingActionRow(Icons.Rounded.FileDownload, tr("export"), onClick = { scope.launch { Backup.exportMemory() } }, enabled = items.isNotEmpty()) }
+            row { SettingActionRow(Icons.Rounded.FileDownload, tr("export"), onClick = { scope.launch { BackupManager.exportMemory() } }, enabled = items.isNotEmpty()) }
             if (items.isNotEmpty()) {
                 row { SettingActionRow(Icons.Rounded.DeleteSweep, tr("memory_clear"), danger = true, onClick = { ask = MemoryAsk.Clear }) }
             }
@@ -230,5 +230,14 @@ private fun InstructionsSheet(current: String, onDismiss: () -> Unit) {
                 },
             )
         }
+    }
+}
+
+/** Reads a chat or a memory file and says how it went. Nothing is said when the person cancels. */
+private suspend fun importFile() {
+    try {
+        if (BackupManager.importFile() != null) M3Overlay.toast(tr("imported"))
+    } catch (_: BackupManager.InvalidFile) {
+        M3Overlay.toast(tr("import_failed"))
     }
 }
