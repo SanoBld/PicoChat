@@ -30,5 +30,5 @@ interface InferenceEngine {
     suspend fun unload()
 }
 
-/** Platform engine: llama.cpp on Android and desktop, the demo engine elsewhere. */
+/** Platform engine: llama.cpp everywhere. */
 expect fun createEngine(): InferenceEngine

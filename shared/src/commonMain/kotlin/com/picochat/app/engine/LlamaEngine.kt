@@ -4,8 +4,6 @@ import com.picochat.app.data.cloud.textWithContext
 import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.model.InstalledModel
-import com.picochat.llama.LlamaBridge
-import com.picochat.llama.TokenCallback
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.channels.Channel
@@ -16,9 +14,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlin.concurrent.Volatile
 
-/** Local engine: llama.cpp through the JNI bridge. One model at a time. */
-class LlamaEngine : InferenceEngine {
+/** llama.cpp as each platform reaches it (native/pico_llama.h): JNI on Android and desktop, cinterop on iOS. */
+interface LlamaNative {
+    /** Returns a handle, never 0. Throws when the library or the model cannot be loaded. */
+    fun load(path: String, projector: String?, contextSize: Int): Long
+    fun hasVision(handle: Long): Boolean
+
+    /** Blocks until the answer is written. [onText] returns false to stop. */
+    fun generate(handle: Long, prompt: LlamaPrompt, options: GenerationOptions, onText: (String) -> Boolean)
+    fun stop(handle: Long)
+    fun free(handle: Long)
+}
+
+/** [images]: file paths, they belong to the last user message. */
+class LlamaPrompt(val roles: List<String>, val contents: List<String>, val images: List<String>)
+
+/** Local engine: llama.cpp. One model at a time. */
+class LlamaEngine(private val native: LlamaNative) : InferenceEngine {
     override val name = "llama.cpp"
     override val isPlaceholder = false
 
@@ -39,15 +53,14 @@ class LlamaEngine : InferenceEngine {
     @Volatile
     private var stopRequested = false
 
-    override suspend fun load(model: InstalledModel, contextSize: Int, projectorPath: String?) = withContext(Dispatchers.IO) {
+    override suspend fun load(model: InstalledModel, contextSize: Int, projectorPath: String?) = withContext(Dispatchers.Default) {
         val wanted = contextSize to projectorPath
         if (handle != 0L && loadedModelId == model.id && loadedWith == wanted) return@withContext
         stop()
         lock.withLock {
             freeNow()
-            check(LlamaBridge.isAvailable) { "Native engine not available: ${LlamaBridge.loadError}" }
-            handle = LlamaBridge.nativeLoad(model.path.encodeToByteArray(), projectorPath?.encodeToByteArray(), contextSize, 0)
-            supportsVision = LlamaBridge.nativeHasVision(handle)
+            handle = native.load(model.path, projectorPath, contextSize)
+            supportsVision = native.hasVision(handle)
             loadedModelId = model.id
             loadedWith = wanted
         }
@@ -59,20 +72,19 @@ class LlamaEngine : InferenceEngine {
             check(h != 0L) { "No model loaded" }
             stopRequested = false
             val lastUser = history.lastOrNull { it.role == ChatRole.USER }
-            val roles = history.map { it.role.name.lowercase().encodeToByteArray() }.toTypedArray()
-            val contents = history.map { (if (it.id == lastUser?.id) it.textWithContext() else it.text).encodeToByteArray() }.toTypedArray()
-            val images = if (supportsVision) lastUser?.images.orEmpty() else emptyList()
-            val pictures = images.map { it.encodeToByteArray() }.toTypedArray()
-            val job = launch(Dispatchers.IO) {
-                LlamaBridge.nativeGenerate(h, roles, contents, pictures, options.temperature, options.maxTokens, TokenCallback { bytes ->
-                    // trySend fails once the collector is gone: that also stops the native loop
-                    trySend(bytes.decodeToString()).isSuccess && !stopRequested
-                })
+            val prompt = LlamaPrompt(
+                roles = history.map { it.role.name.lowercase() },
+                contents = history.map { if (it.id == lastUser?.id) it.textWithContext() else it.text },
+                images = if (supportsVision) lastUser?.images.orEmpty() else emptyList(),
+            )
+            val job = launch(Dispatchers.Default) {
+                // trySend fails once the collector is gone: that also stops the native loop
+                native.generate(h, prompt, options) { trySend(it).isSuccess && !stopRequested }
             }
             try {
                 job.join()
             } finally {
-                if (!job.isCompleted) LlamaBridge.nativeStop(h)
+                if (!job.isCompleted) native.stop(h)
                 withContext(NonCancellable) { job.join() }
             }
         }
@@ -81,10 +93,10 @@ class LlamaEngine : InferenceEngine {
     override fun stop() {
         stopRequested = true
         val h = handle
-        if (h != 0L) LlamaBridge.nativeStop(h)
+        if (h != 0L) native.stop(h)
     }
 
-    override suspend fun unload() = withContext(Dispatchers.IO) {
+    override suspend fun unload() = withContext(Dispatchers.Default) {
         stop()
         lock.withLock { freeNow() }
     }
@@ -95,6 +107,6 @@ class LlamaEngine : InferenceEngine {
         loadedModelId = null
         loadedWith = null
         supportsVision = false
-        if (h != 0L) LlamaBridge.nativeFree(h)
+        if (h != 0L) native.free(h)
     }
 }
