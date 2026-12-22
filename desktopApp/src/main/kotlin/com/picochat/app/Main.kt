@@ -36,11 +36,11 @@ fun main() {
             state = windowState,
             undecorated = isFramelessOs,
         ) {
-            window.minimumSize = Dimension(420, 640)
             DisposableEffect(window) {
                 presence.window = window
                 onDispose { presence.window = null }
             }
+            window.minimumSize = Dimension(420, 640)
             // A minimized window, or one closed to the tray, counts as hidden: looping animations pause.
             LaunchedEffect(windowState.isMinimized, presence.visible) { AppVisibility.set(presence.visible && !windowState.isMinimized) }
             App(
