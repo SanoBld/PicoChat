@@ -67,8 +67,6 @@ android {
         // sherpa-onnx: the app only uses its JNI library, and has no 32-bit x86 build
         jniLibs.useLegacyPackaging = true // compressed: the engine and the voice are big, the APK is downloaded by hand
         jniLibs.excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so", "lib/x86/**")
-        // Compressed native libraries: smaller APKs (replaces extractNativeLibs in the manifest)
-        jniLibs.useLegacyPackaging = true
     }
     androidResources { localeFilters += listOf("en", "fr", "es", "de") }
     lint { abortOnError = false; checkReleaseBuilds = false }
