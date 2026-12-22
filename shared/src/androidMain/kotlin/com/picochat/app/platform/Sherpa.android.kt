@@ -1,0 +1,102 @@
+package com.picochat.app.platform
+
+import com.k2fsa.sherpa.onnx.OfflineModelConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizer
+import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
+import com.k2fsa.sherpa.onnx.SileroVadModelConfig
+import com.k2fsa.sherpa.onnx.Vad
+import com.k2fsa.sherpa.onnx.VadModelConfig
+
+actual object SherpaRuntime {
+    actual val available: Boolean by lazy { runCatching { System.loadLibrary("sherpa-onnx-jni") }.isSuccess }
+}
+
+actual class SherpaRecognizer actual constructor(files: SttFiles, lang: String) {
+    private val vad = Vad(
+        config = VadModelConfig(
+            sileroVadModelConfig = SileroVadModelConfig(
+                model = files.vad,
+                threshold = VadSettings.THRESHOLD,
+                minSilenceDuration = VadSettings.MIN_SILENCE,
+                minSpeechDuration = VadSettings.MIN_SPEECH,
+                windowSize = VadSettings.WINDOW,
+                maxSpeechDuration = VadSettings.MAX_SPEECH,
+            ),
+            sampleRate = MIC_SAMPLE_RATE,
+            numThreads = 1,
+        ),
+    )
+    private val recognizer = OfflineRecognizer(
+        config = OfflineRecognizerConfig(
+            modelConfig = OfflineModelConfig(
+                whisper = OfflineWhisperModelConfig(
+                    encoder = files.encoder,
+                    decoder = files.decoder,
+                    language = lang,
+                    task = "transcribe",
+                    tailPaddings = VadSettings.TAIL_PADDINGS,
+                ),
+                tokens = files.tokens,
+                modelType = "whisper",
+                numThreads = 2,
+            ),
+        ),
+    )
+
+    actual fun accept(samples: FloatArray): List<String> {
+        vad.acceptWaveform(samples)
+        return drain()
+    }
+
+    actual fun flush(): List<String> {
+        vad.flush()
+        return drain()
+    }
+
+    private fun drain(): List<String> {
+        val out = mutableListOf<String>()
+        while (!vad.empty()) {
+            val speech = vad.front().samples
+            vad.pop()
+            val stream = recognizer.createStream()
+            stream.acceptWaveform(speech, MIC_SAMPLE_RATE)
+            recognizer.decode(stream)
+            out += recognizer.getResult(stream).text.trim()
+            stream.release()
+        }
+        return out.filter { it.isNotEmpty() }
+    }
+
+    actual fun reset() {
+        vad.reset()
+        vad.clear()
+    }
+
+    actual fun close() {
+        vad.release()
+        recognizer.release()
+    }
+}
+
+actual class SherpaSynth actual constructor(model: String, tokens: String, dataDir: String) {
+    private val tts = OfflineTts(
+        config = OfflineTtsConfig(
+            model = OfflineTtsModelConfig(
+                vits = OfflineTtsVitsModelConfig(model = model, tokens = tokens, dataDir = dataDir, lengthScale = 1f),
+                numThreads = 2,
+            ),
+        ),
+    )
+
+    actual fun generate(text: String): SynthAudio? {
+        val a = tts.generate(text = text, sid = 0, speed = 1f)
+        return if (a.samples.isEmpty()) null else SynthAudio(a.samples, a.sampleRate)
+    }
+
+    actual fun close() = tts.release()
+}

@@ -10,6 +10,19 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
+        // sherpa-onnx (offline voice) is only published on its GitHub releases page.
+        exclusiveContent {
+            forRepository {
+                ivy("https://github.com/k2-fsa/sherpa-onnx/releases/download") {
+                    patternLayout {
+                        artifact("v[revision]/[artifact]-v[revision].[ext]") // desktop jars
+                        artifact("v[revision]/[artifact]-[revision].[ext]") // Android aar
+                    }
+                    metadataSources { artifact() }
+                }
+            }
+            filter { includeGroup("com.k2fsa.sherpa") }
+        }
     }
 }
 rootProject.name = "PicoChat"
