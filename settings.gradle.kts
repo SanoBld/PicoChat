@@ -14,7 +14,7 @@ dependencyResolutionManagement {
 }
 rootProject.name = "PicoChat"
 
-// Android modules need the Android SDK + NDK. They are only part of the build when
+// The Android app and its native library need the Android SDK + NDK. They are only part of the build when
 //   - -Ppico.android=true is passed (the Android workflow does), or
 //   - local.properties has sdk.dir (a developer machine with Android Studio).
 // Desktop / iOS / CI jobs without the SDK build fine without them.
@@ -24,7 +24,6 @@ val localProps = java.util.Properties().apply {
 }
 val androidEnabled = providers.gradleProperty("pico.android").map { it.toBoolean() }
     .getOrElse(localProps.getProperty("sdk.dir") != null)
-gradle.extra["picoAndroid"] = androidEnabled
 
 include(":shared", ":desktopApp")
 if (androidEnabled) include(":androidApp", ":llama")

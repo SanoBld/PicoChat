@@ -85,6 +85,12 @@ object Prefs {
     val hfToken = reg(StringPref("hfToken", ""))
     /** Material You: colours taken from the wallpaper (Android 12+). */
     val dynamicColor = reg(BoolPref("dynamicColor", true))
+    /** Colour algorithm for the accent colour: tonalSpot, vibrant, expressive, neutral, rainbow, fruitSalad, monochrome. */
+    val paletteStyle = reg(StringPref("paletteStyle", "tonalSpot"))
+    /** Pure black background in dark mode (OLED). */
+    val pureBlack = reg(BoolPref("pureBlack", false))
+    /** GoogleSansFlex, Inter, Roboto, OpenSans or SpaceGrotesk. */
+    val appFont = reg(StringPref("appFont", "GoogleSansFlex"))
     /** Answers shown in a rounded card, code in boxes. */
     val boxedAnswers = reg(BoolPref("boxedAnswers", true))
     val introDone = reg(BoolPref("introDone", false))
@@ -105,6 +111,9 @@ object Prefs {
 
     fun resetAppearance() {
         listOf(themeMode, accent, dynamicColor, boxedAnswers).forEach { it.resetToDefault() }
+        paletteStyle.resetToDefault()
+        pureBlack.resetToDefault()
+        appFont.resetToDefault()
     }
 
     fun resetChatSettings() {

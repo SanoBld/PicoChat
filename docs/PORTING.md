@@ -1,6 +1,6 @@
 # Porting map: Flutter -> Kotlin
 
-One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not started. Extra files not in the Flutter app: `domain/MemoryTags.kt`, `ui/components/BackHandler.kt`, `ui/theme/DynamicColor.kt`, `util/AppInfo.kt`, `util/Disk.kt`, `util/Http.kt`, `util/Time.kt`, `data/model/RecommendedModels.kt`, `engine/PlaceholderEngine.kt`.
+One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not started. Extra files not in the Flutter app: `ui/components/Clipboard.kt`, `domain/MemoryTags.kt`, `ui/components/BackHandler.kt`, `ui/theme/DynamicColor.kt`, `util/AppInfo.kt`, `util/Disk.kt`, `util/Http.kt`, `util/Time.kt`, `data/model/RecommendedModels.kt`, `engine/PlaceholderEngine.kt`.
 
 | Done | Kotlin file | Flutter source |
 |---|---|---|
@@ -58,7 +58,7 @@ One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not sta
 | [ ] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/AssistFx.kt` | `lib/widgets/assist_fx.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/intro/IntroScreen.kt` | `lib/screens/intro_screen.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/home/HomeScreen.kt` | `lib/screens/home_screen.dart` |
-| [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/home/Sidebar.kt` | `lib/screens/_sidebar.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/home/ChatListScreen.kt` | `lib/screens/_sidebar.dart` |
 | [~] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/chat/ChatScreen.kt` | `lib/screens/_chat_view.dart` | *(chat view without attachments, cards, sources, steps)*
 | [ ] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/chat/ChatViewModel.kt` | `lib/screens/_chat_view.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/models/ModelsScreen.kt` | `lib/screens/_models_page.dart` |
