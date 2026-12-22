@@ -1,0 +1,251 @@
+package com.picochat.app
+
+import com.picochat.app.data.backup.BackupManager
+import com.picochat.app.data.model.ChatMessage
+import com.picochat.app.data.model.ChatRole
+import com.picochat.app.data.model.Conversation
+import com.picochat.app.data.store.ChatStore
+import com.picochat.app.data.store.MemoryStore
+import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.sync.SyncCategory
+import com.picochat.app.data.sync.SyncCrypto
+import com.picochat.app.data.sync.SyncData
+import com.picochat.app.data.sync.SyncService
+import com.picochat.app.util.at
+import com.picochat.app.util.obj
+import com.picochat.app.util.text
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.cio.CIO
+import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
+import io.ktor.client.plugins.websocket.WebSockets
+import io.ktor.client.plugins.websocket.webSocketSession
+import io.ktor.websocket.Frame
+import io.ktor.websocket.close
+import io.ktor.websocket.readBytes
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonArray
+import kotlinx.serialization.json.putJsonObject
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class SyncTest {
+    private val client = HttpClient(CIO) { install(WebSockets) }
+
+    @BeforeTest
+    fun clean() {
+        Prefs.resetAll()
+        ChatStore.clearAll()
+        MemoryStore.clear()
+        SyncService.init()
+    }
+
+    @AfterTest
+    fun leave() = runBlocking {
+        SyncService.reset()
+        client.close()
+    }
+
+    private fun chat(title: String, text: String) =
+        Conversation(title = title, messages = listOf(ChatMessage(role = ChatRole.USER, text = text)))
+
+    /** Made with Python's cryptography package, with the settings of the Flutter app. */
+    @Test
+    fun readsAFrameMadeByAnotherLibrary() = runBlocking {
+        val frame = "000102030405060708090a0b1ab50e973ebab0b300851a0f3259edad1590e7c5d6e4bca8f5e1268abeae687afbffd4ea2d2e".chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        assertEquals("hello", SyncCrypto.of("ABCDEFGHJKLMNPQR").open(frame)?.get("t").text())
+        assertNull(SyncCrypto.of("ZZZZZZZZZZZZZZZZ").open(frame))
+        frame[20] = (frame[20] + 1).toByte()
+        assertNull(SyncCrypto.of("ABCDEFGHJKLMNPQR").open(frame))
+    }
+
+    @Test
+    fun codes() {
+        assertEquals("ABCDEFGHJKLMNPQR", SyncCrypto.cleanCode(" abcd-efgh-jklm-npqr "))
+        assertNull(SyncCrypto.cleanCode("ABCD"))
+        assertEquals(16, SyncCrypto.newCode().length)
+    }
+
+    /** Another device of the group, speaking the protocol by hand. */
+    private inner class Device(val crypto: SyncCrypto, val session: DefaultClientWebSocketSession) {
+        suspend fun send(build: JsonObjectBuilder.() -> Unit) = session.send(Frame.Binary(true, crypto.seal(buildJsonObject(build))))
+
+        /** Next message of type [type]; the others are skipped. */
+        suspend fun next(type: String): JsonObject = withTimeout(8_000) {
+            while (true) {
+                val m = assertNotNull(crypto.open((session.incoming.receive() as Frame.Binary).readBytes()))
+                if (m["t"].text() == type) return@withTimeout m
+            }
+            @Suppress("UNREACHABLE_CODE")
+            error("no $type")
+        }
+    }
+
+    private suspend fun connect(code: String, id: String = "other"): Device {
+        val port = withTimeout(8_000) { SyncService.port.first { it != null } }!!
+        val d = Device(SyncCrypto.of(code), client.webSocketSession(host = "127.0.0.1", port = port, path = "/picochat-sync"))
+        d.send {
+            put("t", "hello")
+            put("id", id)
+            put("name", "Other")
+        }
+        return d
+    }
+
+    private suspend fun until(what: String, condition: () -> Boolean) {
+        repeat(160) {
+            if (condition()) return
+            delay(50)
+        }
+        error("timeout: $what")
+    }
+
+    @Test
+    fun twoDevicesExchangeEverything() = runBlocking {
+        val mine = ChatStore.create()
+        ChatStore.addMessages(mine.id, ChatMessage(role = ChatRole.USER, text = "from here"))
+        MemoryStore.add("Likes tea")
+        val d = connect(SyncService.createGroup().replace("-", ""))
+
+        assertEquals(SyncService.config.value.deviceId, d.next("hello")["id"].text())
+        val index = d.next("index")
+        assertNotNull(index.at("chats").at(mine.id))
+        assertTrue("Likes tea" in index.at("mem").at("facts").toString())
+        until("device listed") { SyncService.connectedCount == 1 }
+
+        // It asks for the chat it does not have
+        d.send {
+            put("t", "want")
+            putJsonArray("ids") { add(mine.id) }
+        }
+        assertEquals("from here", SyncData.decodeChat(d.next("chat")["c"]!!)?.messages?.single()?.text)
+
+        // It has a chat, a newer memory and a newer setting
+        val theirs = chat("Theirs", "from there")
+        val later = System.currentTimeMillis() + 5_000
+        d.send {
+            put("t", "index")
+            putJsonObject("chats") { put(theirs.id, later) }
+            putJsonObject("mem") {
+                putJsonArray("facts") { add("Lives in Lyon") }
+                put("ts", later)
+            }
+            putJsonObject("prefs") {
+                putJsonObject("pc_temperature") {
+                    put("v", 0.3)
+                    put("ts", later)
+                }
+                putJsonObject("pc_accent") {
+                    put("v", "#112233")
+                    put("ts", later)
+                }
+            }
+        }
+        assertEquals(theirs.id, d.next("want")["ids"].toString().trim('[', ']', '"'))
+        d.send {
+            put("t", "chat")
+            put("c", SyncData.encodeChat(theirs))
+        }
+        until("chat received") { ChatStore.get(theirs.id) != null }
+        until("memory") { MemoryStore.facts() == listOf("Lives in Lyon") }
+        until("settings") { Prefs.temperature.value == 0.3 && Prefs.accent.value == 0xFF112233.toInt() }
+
+        // Changes made here travel: a setting, a message, a deletion
+        Prefs.temperature.set(0.9)
+        val pref = d.next("pref")
+        assertEquals("pc_temperature" to JsonPrimitive(0.9), pref["k"].text() to pref["v"])
+        ChatStore.addMessages(mine.id, ChatMessage(role = ChatRole.ASSISTANT, text = "live text"))
+        assertEquals("live text", d.next("live").at("m").at("text").text())
+        assertEquals(2, SyncData.decodeChat(d.next("chat")["c"]!!)?.messages?.size)
+        ChatStore.delete(mine.id)
+        assertEquals(mine.id, d.next("del")["id"].text())
+
+        // A deletion made there is followed
+        d.send {
+            put("t", "del")
+            put("id", theirs.id)
+            put("ts", System.currentTimeMillis() + 10_000)
+        }
+        until("deleted") { ChatStore.get(theirs.id) == null }
+        d.session.close()
+        until("gone") { SyncService.connectedCount == 0 }
+    }
+
+    @Test
+    fun aWrongCodeGetsNothing() = runBlocking {
+        ChatStore.importChat(chat("Secret", "secret"))
+        SyncService.createGroup()
+        val d = connect("ZZZZZZZZZZZZZZZZ")
+        // Our hello cannot be read with that key, then the connection is closed.
+        val frames = mutableListOf<ByteArray>()
+        withTimeout(8_000) { for (f in d.session.incoming) if (f is Frame.Binary) frames += f.readBytes() }
+        assertTrue(frames.size <= 1)
+        frames.forEach { assertNull(d.crypto.open(it)) }
+        assertEquals(0, SyncService.connectedCount)
+    }
+
+    @Test
+    fun switchedOffCategoriesStay() = runBlocking {
+        ChatStore.importChat(chat("Private", "x"))
+        val code = SyncService.createGroup().replace("-", "")
+        SyncService.setCategory(SyncCategory.CHATS, false)
+        SyncService.setCategory(SyncCategory.MEMORY, false)
+        val index = connect(code).next("index")
+        assertNull(index["chats"])
+        assertNull(index["mem"])
+        assertNotNull(index["prefs"])
+        Unit
+    }
+
+    @Test
+    fun backupRoundTrip() {
+        val c = chat("Trip", "Lyon")
+        ChatStore.importChat(c)
+        MemoryStore.add("Likes tea")
+        Prefs.temperature.set(0.2)
+        Prefs.hfToken.set("hf_secret")
+        val file = BackupManager.backupFile(SyncCategory.all.toSet())
+        assertFalse("hf_secret" in file.toString())
+
+        ChatStore.clearAll()
+        MemoryStore.clear()
+        Prefs.resetAll()
+        MemoryStore.add("Has a cat")
+        val data = assertNotNull(BackupManager.readBackup(file))
+        assertEquals(1, SyncData.peek(data)[SyncCategory.CHATS])
+        BackupManager.restoreSelected(data, setOf(SyncCategory.CHATS, SyncCategory.MEMORY))
+        assertEquals("Lyon", ChatStore.get(c.id)?.messages?.single()?.text)
+        assertEquals(setOf("Likes tea", "Has a cat"), MemoryStore.facts().toSet())
+        assertEquals(0.7, Prefs.temperature.value) // category not chosen
+        BackupManager.restoreSelected(data, setOf(SyncCategory.BEHAVIOR))
+        assertEquals(0.2, Prefs.temperature.value)
+    }
+
+    @Test
+    fun importedChatIsACopy() {
+        val c = chat("Trip", "Lyon")
+        ChatStore.importChat(c)
+        val file = buildJsonObject {
+            put("type", "picochat-chat")
+            put("chat", SyncData.encodeChat(c))
+        }
+        BackupManager.importJson(file)
+        assertEquals(2, ChatStore.chats.value.size)
+        assertNull(BackupManager.importJson(buildJsonObject { put("type", "other") }))
+        assertNotNull(BackupManager.readBackup(file).obj()?.get("chats"))
+    }
+}

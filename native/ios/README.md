@@ -1,8 +1,11 @@
-# llama.cpp on iOS
+# AI engine and offline voice on iOS
 
-Status: not linked yet (the iOS app starts and shows "not linked yet").
+The Kotlin code (`shared/src/iosMain`) only knows two small C headers, through cinterop:
 
-Plan:
-1. `native/ios/build-xcframework.sh` builds `llama.xcframework` with the script shipped in llama.cpp.
-2. `shared/src/nativeInterop/cinterop/llama.def` exposes `llama.h` to Kotlin/Native.
-3. `shared/src/iosMain` gets an `IosLlamaEngine` implementing `InferenceEngine`.
+- `native/pico_llama.h`: llama.cpp, the same bridge as Android and desktop
+- `native/ios/pico_sherpa.h`: sherpa-onnx (Whisper and Piper voices)
+
+Their sources are compiled by the Xcode project, which links the prebuilt libraries. `xcodegen generate` first runs
+`fetch-frameworks.sh`, which downloads them into `native/ios/frameworks` (not committed).
+
+The llama.cpp release has no iOS simulator library: the app builds for real devices only.

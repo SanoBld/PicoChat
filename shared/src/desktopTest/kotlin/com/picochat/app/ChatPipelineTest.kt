@@ -1,0 +1,232 @@
+package com.picochat.app
+
+import com.picochat.app.data.cloud.CloudAccount
+import com.picochat.app.data.cloud.CloudModelInfo
+import com.picochat.app.data.cloud.CloudProvider
+import com.picochat.app.data.cloud.CloudStore
+import com.picochat.app.data.model.AppJson
+import com.picochat.app.data.model.ChatMessage
+import com.picochat.app.data.store.ChatStore
+import com.picochat.app.data.store.MemoryStore
+import com.picochat.app.data.store.Prefs
+import com.picochat.app.domain.Attachment
+import com.picochat.app.domain.ChatService
+import com.picochat.app.domain.NetGate
+import com.picochat.app.domain.Pictures
+import com.picochat.app.domain.cardType
+import com.picochat.app.util.at
+import com.picochat.app.util.list
+import com.picochat.app.util.text
+import io.ktor.http.ContentType
+import io.ktor.http.HttpStatusCode
+import io.ktor.server.cio.CIO
+import io.ktor.server.engine.embeddedServer
+import io.ktor.server.request.receiveText
+import io.ktor.server.response.respondText
+import io.ktor.server.response.respondTextWriter
+import io.ktor.server.routing.post
+import io.ktor.server.routing.routing
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
+
+/** The whole chat, from the message to the saved answer, with a small AI server on this computer (OpenAI format). */
+class ChatPipelineTest {
+    private val requests = CopyOnWriteArrayList<JsonElement>()
+    /** Answer of the server: pieces for a request. */
+    private var reply: (JsonElement) -> List<String> = { listOf("Hello", " there") }
+    private var pause = 0L
+    private var status = HttpStatusCode.OK
+
+    private val server = embeddedServer(CIO, port = 0, host = "127.0.0.1") {
+        routing {
+            post("/v1/chat/completions") {
+                val body = AppJson.parseToJsonElement(call.receiveText())
+                requests += body
+                if (status != HttpStatusCode.OK) {
+                    call.respondText("""{"error":{"message":"bad key"}}""", ContentType.Application.Json, status)
+                    return@post
+                }
+                call.respondTextWriter(ContentType.Text.EventStream) {
+                    for (p in reply(body)) {
+                        write("data: {\"choices\":[{\"delta\":{\"content\":${JsonPrimitive(p)}}}]}\n\n")
+                        flush()
+                        delay(pause)
+                    }
+                    write("data: [DONE]\n\n")
+                }
+            }
+            post("/v1/images/generations") {
+                call.respondText("""{"data":[{"b64_json":"iVBORw0KGgo="}]}""", ContentType.Application.Json)
+            }
+        }
+    }.start(wait = false)
+
+    @BeforeTest
+    fun connect() = runBlocking {
+        Prefs.resetAll()
+        ChatStore.clearAll()
+        MemoryStore.clear()
+        val port = server.engine.resolvedConnectors().first().port
+        val account = CloudAccount(
+            provider = CloudProvider.CUSTOM,
+            baseUrl = "http://127.0.0.1:$port/v1",
+            models = listOf(CloudModelInfo("test-model"), CloudModelInfo("test-image", imageKind = 2)),
+        )
+        CloudStore.clear()
+        CloudStore.save(account)
+        Prefs.cloudEnabled.set(true)
+        CloudStore.select("cloud:${account.id}/test-model")
+        Prefs.autoTitle.set(false)
+        Prefs.webAuto.set(false)
+    }
+
+    @AfterTest
+    fun close() = runBlocking {
+        ChatService.release()
+        CloudStore.clear()
+        server.stop(0, 0)
+    }
+
+    private val chat = ChatStore.create()
+
+    private suspend fun answered(): ChatMessage = withTimeout(15_000) {
+        ChatService.generatingChatId.first { it == null }
+        ChatStore.get(chat.id)!!.messages.last()
+    }
+
+    private suspend fun say(text: String, files: List<Attachment> = emptyList(), web: Boolean = false): ChatMessage {
+        if (ChatStore.get(chat.id) == null) ChatStore.importChat(chat)
+        ChatService.send(chat.id, text, files, web = web)
+        return answered()
+    }
+
+    private fun sent(i: Int = requests.lastIndex) = requests[i].at("messages").list().map { it.at("role").text() to it.at("content").text().orEmpty() }
+
+    @Test
+    fun answerIsStreamedAndSaved() = runBlocking {
+        val a = say("Bonjour")
+        assertEquals("Hello there", a.text)
+        assertFalse(a.failed || a.stopped)
+        assertTrue(a.steps.isNotEmpty() && a.steps.all { it["state"].text() == "done" })
+        assertEquals("system", sent().first().first)
+        assertTrue("test-model" in sent().first().second)
+        assertEquals("user" to "Bonjour", sent().last())
+    }
+
+    @Test
+    fun filesAreSentAndKeptWhenWrittenAgain() = runBlocking {
+        say("Summarize", listOf(Attachment("notes.txt", "The code word is ORCHID")))
+        assertTrue("ORCHID" in sent().last().second)
+        ChatService.regenerate(ChatStore.get(chat.id)!!)
+        answered()
+        assertTrue("ORCHID" in sent().last().second)
+        assertEquals(2, ChatStore.get(chat.id)!!.messages.size)
+    }
+
+    @Test
+    fun filesCanStayPrivate() = runBlocking {
+        Prefs.cloudCtxFiles.set(false)
+        say("Summarize", listOf(Attachment("notes.txt", "The code word is ORCHID")))
+        assertFalse("ORCHID" in requests.last().toString())
+    }
+
+    @Test
+    fun calculationNeedsNoModel() = runBlocking {
+        val a = say("456+45")
+        assertEquals("501", a.cards.single()["result"].text())
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun tagsBecomeCardsAndMemories() = runBlocking {
+        reply = { listOf("Sure [[calc: 2", "+3]] ok ", "[[memory: Lives in Lyon]]") }
+        val a = say("I live in Lyon, and what is two plus three?")
+        assertEquals("Sure  ok", a.text)
+        assertEquals("5", a.cards.single()["result"].text())
+        assertEquals(listOf("+ Lives in Lyon"), a.memories)
+        assertEquals(listOf("Lives in Lyon"), MemoryStore.facts())
+    }
+
+    @Test
+    fun picture() = runBlocking {
+        reply = { listOf("[[imagine: a red cat]]", " Here it is") }
+        val a = say("draw a cat")
+        assertEquals("Here it is", a.text.trim())
+        assertEquals("genimg" to "done", a.cards.single().let { it.cardType to it["state"].text() })
+        assertNotNull(Pictures.pathOf(a.cards.single()))
+        Unit
+    }
+
+    @Test
+    fun refusedSearchIsToldToTheModel() = runBlocking {
+        val person = launch {
+            NetGate.request.first { it != null }
+            NetGate.answer(false)
+        }
+        say("who won yesterday", web = true)
+        person.join()
+        assertTrue("refused" in sent().last().second)
+    }
+
+    @Test
+    fun modelMayAskToSearch() = runBlocking {
+        Prefs.webAuto.set(true)
+        reply = { r -> if ("refused web search" in r.toString()) listOf("From memory") else listOf("[[search: tea]]", " never shown") }
+        // Nobody listens to the question: it counts as a no.
+        val a = say("Tell me about tea")
+        assertEquals("From memory", a.text)
+        assertEquals(2, requests.size)
+    }
+
+    @Test
+    fun stopKeepsTheText() = runBlocking {
+        pause = 100
+        reply = { List(200) { "word " } }
+        ChatService.send(chat.id.also { ChatStore.importChat(chat) }, "write a lot")
+        withTimeout(8_000) { ChatStore.chats.first { l -> l.first().messages.last().text.length > 10 } }
+        ChatService.stop()
+        val a = answered()
+        assertTrue(a.stopped && !a.failed)
+        assertTrue(a.text.startsWith("word word"))
+    }
+
+    @Test
+    fun errorsAreExplained() = runBlocking {
+        status = HttpStatusCode.Unauthorized
+        val a = say("Bonjour")
+        assertTrue(a.failed)
+        assertEquals("auth", a.errorKind)
+        assertTrue("bad key" in a.error)
+    }
+
+    @Test
+    fun titleIsWrittenByTheModel() = runBlocking {
+        Prefs.autoTitle.set(true)
+        reply = { r -> if ("very short title" in r.toString()) listOf("Title: Tea ", "time.") else listOf("Yes") }
+        say("Tell me about tea and more")
+        withTimeout(8_000) { ChatStore.chats.first { l -> l.first().title == "Tea time" } }
+        Unit
+    }
+
+    @Test
+    fun noModelNoMessage() = runBlocking {
+        Prefs.cloudEnabled.set(false)
+        ChatStore.importChat(chat)
+        ChatService.send(chat.id, "Bonjour")
+        assertFalse(ChatService.canChat())
+        assertTrue(ChatStore.get(chat.id)!!.messages.isEmpty())
+    }
+}

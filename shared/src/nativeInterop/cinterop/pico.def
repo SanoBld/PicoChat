@@ -1,0 +1,3 @@
+package = com.picochat.cinterop
+headers = pico_llama.h pico_sherpa.h
+headerFilter = pico_*.h

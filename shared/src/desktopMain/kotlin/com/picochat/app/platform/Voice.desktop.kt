@@ -1,5 +1,6 @@
 package com.picochat.app.platform
 
+import com.picochat.app.util.Downsampler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
@@ -108,16 +109,18 @@ actual class MicRecorder {
     private var running = false
 
     actual suspend fun start(onAudio: (FloatArray) -> Unit): Boolean = withContext(Dispatchers.IO) {
-        // some sound cards only record at 48 kHz: 3 samples then make one
-        val (line, step) = openLine(MIC_SAMPLE_RATE)?.let { it to 1 } ?: openLine(MIC_SAMPLE_RATE * 3)?.let { it to 3 } ?: return@withContext false
+        // some sound cards only record at 48 or 44.1 kHz
+        val line = listOf(MIC_SAMPLE_RATE, 48_000, 44_100).firstNotNullOfOrNull(::openLine) ?: return@withContext false
+        val rate = line.format.sampleRate.toDouble()
+        val downsampler = Downsampler(rate, MIC_SAMPLE_RATE.toDouble())
         running = true
         thread(name = "pico-mic", isDaemon = true) {
-            val buf = ByteArray(MIC_SAMPLE_RATE / 16 * step * 2)
+            val buf = ByteArray(rate.toInt() / 16 * 2)
             line.start()
             while (running) {
                 val n = line.read(buf, 0, buf.size)
                 if (n <= 0) break
-                onAudio(toFloats(buf, n, step))
+                onAudio(downsampler.process(toFloats(buf, n)))
             }
             line.stop()
             line.close()
@@ -137,15 +140,9 @@ actual class MicRecorder {
     }
 }
 
-/** 16-bit little endian samples to -1..1, averaging [step] samples into one. */
-internal fun toFloats(bytes: ByteArray, length: Int, step: Int): FloatArray {
-    fun sample(i: Int) = ((bytes[i * 2 + 1].toInt() shl 8) or (bytes[i * 2].toInt() and 0xFF)) / 32768f
-    return FloatArray(length / 2 / step) { i ->
-        var sum = 0f
-        for (k in 0 until step) sum += sample(i * step + k)
-        sum / step
-    }
-}
+/** 16-bit little endian samples to -1..1. */
+internal fun toFloats(bytes: ByteArray, length: Int): FloatArray =
+    FloatArray(length / 2) { ((bytes[it * 2 + 1].toInt() shl 8) or (bytes[it * 2].toInt() and 0xFF)) / 32768f }
 
 actual object AudioOut {
     @Volatile

@@ -1,5 +1,10 @@
 package com.picochat.app.util
 
-actual fun nativeInfo(): String = "llama.cpp for iOS: not linked yet (see native/ios)"
+import com.picochat.cinterop.pico_llama_system_info
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.toKString
+
+@OptIn(ExperimentalForeignApi::class)
+actual fun nativeInfo(): String = pico_llama_system_info()?.toKString().orEmpty()
 
 actual val platformName: String = "ios"
