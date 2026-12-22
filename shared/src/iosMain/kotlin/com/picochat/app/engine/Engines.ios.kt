@@ -2,7 +2,7 @@
 
 package com.picochat.app.engine
 
-import com.picochat.cinterop.pico_llama
+import cnames.structs.pico_llama
 import com.picochat.cinterop.pico_llama_free
 import com.picochat.cinterop.pico_llama_generate
 import com.picochat.cinterop.pico_llama_has_vision
