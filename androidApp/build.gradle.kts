@@ -66,6 +66,8 @@ android {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
         // sherpa-onnx: the app only uses its JNI library, and has no 32-bit x86 build
         jniLibs.excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so", "lib/x86/**")
+        // Compressed native libraries: smaller APKs (replaces extractNativeLibs in the manifest)
+        jniLibs.useLegacyPackaging = true
     }
     androidResources { localeFilters += listOf("en", "fr", "es", "de") }
     lint { abortOnError = false; checkReleaseBuilds = false }
