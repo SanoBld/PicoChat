@@ -30,7 +30,7 @@ jobs:
       prerelease: ${{ steps.meta.outputs.prerelease }}
       notes:      ${{ steps.changelog.outputs.notes }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Resolve tag, version and prerelease flag
         id: meta
@@ -75,48 +75,42 @@ jobs:
           git tag "$TAG" || true
           git push origin "$TAG" || true
 
-      # Keeps appVersionName / appVersionCode in gradle.properties in sync, so local builds
-      # report the right version too (CI builds already override them with -P flags).
-      - name: Sync gradle.properties version and commit
+      # Keeps version.properties in sync with every release, so local/dev
+      # builds report the right version too, not just CI-built releases
+      # where -PversionName already overrides it at build time.
+      - name: Sync version.properties and commit to main
         env:
           VERSION: ${{ steps.meta.outputs.version }}
           RUN: ${{ github.run_number }}
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-          BRANCH=$(git remote show origin | sed -n 's/.*HEAD branch: //p')
-          git fetch origin "$BRANCH"
-          git checkout "$BRANCH"
-          sed -i "s/^appVersionName=.*/appVersionName=$VERSION/; s/^appVersionCode=.*/appVersionCode=$RUN/" gradle.properties
-          if git diff --quiet -- gradle.properties; then
-            echo "Already up to date."
+
+          # Work from main's actual tip, not the tag's commit, so this always
+          # pushes a clean fast-forward regardless of what the tag points to.
+          git fetch origin main
+          git checkout main
+
+          sed -i "s/^VERSION_NAME=.*/VERSION_NAME=$VERSION/; s/^VERSION_CODE=.*/VERSION_CODE=$RUN/" version.properties
+
+          if git diff --quiet -- version.properties; then
+            echo "version.properties already up to date, nothing to commit."
           else
-            git add gradle.properties
+            git add version.properties
             git commit -m "chore: bump version to $VERSION [skip ci]"
-            git push origin HEAD:"$BRANCH"
+            git push origin HEAD:main
           fi
 
-  windows:
-    needs: resolve
-    uses: ./.github/workflows/build-windows.yml
-    with:
-      version: ${{ needs.resolve.outputs.version }}
-
-  macos:
-    needs: resolve
-    uses: ./.github/workflows/build-macos.yml
-    with:
-      version: ${{ needs.resolve.outputs.version }}
-
-  linux:
-    needs: resolve
-    uses: ./.github/workflows/build-linux.yml
-    with:
-      version: ${{ needs.resolve.outputs.version }}
-
+  # The builds run in their own workflow files, receiving the resolved version.
   android:
     needs: resolve
     uses: ./.github/workflows/build-android.yml
+    with:
+      version: ${{ needs.resolve.outputs.version }}
+
+  desktop:
+    needs: resolve
+    uses: ./.github/workflows/build-desktop.yml
     with:
       version: ${{ needs.resolve.outputs.version }}
 
@@ -126,13 +120,22 @@ jobs:
     with:
       version: ${{ needs.resolve.outputs.version }}
 
+  # Feeds update.json / update_beta.json (gh-pages), read by an in-app updater.
+  update-metadata:
+    needs: [ resolve, publish-release ]
+    uses: ./.github/workflows/publish-update-metadata.yml
+    permissions:
+      contents: write
+    with:
+      tag: ${{ needs.resolve.outputs.tag }}
+
   publish-release:
-    needs: [ resolve, windows, macos, linux, android, ios ]
+    needs: [ resolve, android, desktop, ios ]
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Download build artifacts
         uses: actions/download-artifact@v4
@@ -143,6 +146,7 @@ jobs:
         run: |
           mkdir -p flat-assets
           find release-assets -type f -exec cp {} flat-assets/ \;
+          cp scripts/install-linux.sh flat-assets/
           ls -la flat-assets
 
       - name: Create GitHub Release
@@ -171,19 +175,18 @@ jobs:
             ### iOS
             | File | Use case |
             |------|----------|
-            | `PicoChat-ios.ipa` | Unsigned: install with AltStore / Sideloadly / TrollStore (or re-sign it yourself) |
+            | `PicoChat.ipa` | Unsigned: install with AltStore or Sideloadly |
 
             ### Desktop
             | File | Platform |
             |------|----------|
-            | `PicoChat-Setup-x64.exe` | **Windows (x64) installer** |
-            | `PicoChat-Setup-arm64.exe` | **Windows on ARM installer** |
-            | `picochat-windows.zip` / `picochat-windows-arm64.zip` | Windows, portable |
-            | `PicoChat-linux-x64.deb` / `PicoChat-linux-arm64.deb` | **Linux (Debian/Ubuntu/Mint)** |
-            | `PicoChat-linux-x64.rpm` / `PicoChat-linux-arm64.rpm` | **Linux (Fedora/openSUSE/RHEL)** |
-            | `PicoChat-linux-x64.AppImage` / `PicoChat-linux-arm64.AppImage` | Linux, any distro (portable) |
-            | `install-linux.sh` | Linux, any CPU: picks the right package for your distro |
+            | `PicoChat-Setup.exe` / `PicoChat-Setup-arm64.exe` | **Windows (x64 / ARM64) — recommended installer** |
+            | `picochat-windows.zip` / `picochat-windows-arm64.zip` | Windows, portable / no install |
+            | `picochat-linux.deb` / `picochat-linux-arm64.deb` | **Linux (Debian/Ubuntu/Mint) — recommended** |
+            | `picochat-linux.rpm` / `picochat-linux-arm64.rpm` | **Linux (Fedora/openSUSE/RHEL) — recommended** |
+            | `PicoChat.AppImage` / `PicoChat-arm64.AppImage` | Linux x64 / ARM64, any distro (portable) |
             | `picochat-linux.zip` / `picochat-linux-arm64.zip` | Linux, manual install |
-            | `PicoChat-macos-arm64.dmg` | **macOS Apple Silicon** (drag to Applications) |
-            | `PicoChat-macos-x64.dmg` | **macOS Intel** (drag to Applications) |
+            | `install-linux.sh` | Linux: picks the right package for your distro and CPU |
+            | `PicoChat-macos-arm64.dmg` | **macOS Apple Silicon (M1 and later) — recommended installer** |
+            | `PicoChat-macos-x64.dmg` | **macOS Intel — recommended installer** |
             | `picochat-macos-arm64.zip` / `picochat-macos-x64.zip` | macOS, manual install |
