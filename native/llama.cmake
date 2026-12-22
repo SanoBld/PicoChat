@@ -9,6 +9,11 @@ foreach(opt LLAMA_BUILD_COMMON LLAMA_BUILD_TESTS LLAMA_BUILD_EXAMPLES LLAMA_BUIL
         GGML_NATIVE) # the build machine must not decide which CPUs can run the app
     set(${opt} OFF CACHE BOOL "" FORCE)
 endforeach()
+# x64 then uses AVX2. ARM needs its dot product instructions named by hand: every Apple silicon Mac and
+# Windows ARM PC has them. Linux and Android stay generic, for boards like the Pi 4 and older phones.
+if((APPLE AND CMAKE_SYSTEM_PROCESSOR MATCHES "arm64") OR (WIN32 AND CMAKE_SYSTEM_PROCESSOR MATCHES "ARM64"))
+    set(GGML_CPU_ARM_ARCH "armv8.2-a+dotprod+fp16" CACHE STRING "" FORCE)
+endif()
 set(LLAMA_BUILD_MTMD ON CACHE BOOL "" FORCE) # images
 set(BUILD_SHARED_LIBS OFF)
 
