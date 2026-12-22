@@ -37,7 +37,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Foggy
+import androidx.compose.material.icons.rounded.BlurOn
 import androidx.compose.material.icons.rounded.Fullscreen
 import androidx.compose.material.icons.rounded.Grain
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -81,6 +81,7 @@ import com.picochat.app.l10n.Strings
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.theme.LocalReducedMotion
 import com.picochat.app.ui.theme.M3Motion
+import com.picochat.app.ui.theme.M3PopIn
 import com.picochat.app.ui.theme.m3Clickable
 import com.picochat.app.ui.theme.rememberLoop
 import com.picochat.app.util.localHourMinute
@@ -163,7 +164,7 @@ private fun CalcCard(d: JsonObject) {
 private fun weatherIcon(code: Int, day: Boolean): ImageVector = when (code) {
     0 -> if (day) Icons.Rounded.WbSunny else Icons.Rounded.NightlightRound
     1, 2 -> if (day) Icons.Rounded.WbCloudy else Icons.Rounded.NightsStay
-    45, 48 -> Icons.Rounded.Foggy
+    45, 48 -> Icons.Rounded.BlurOn
     in 51..57 -> Icons.Rounded.Grain
     in 61..67, in 80..82 -> Icons.Rounded.WaterDrop
     in 71..77, 85, 86 -> Icons.Rounded.AcUnit

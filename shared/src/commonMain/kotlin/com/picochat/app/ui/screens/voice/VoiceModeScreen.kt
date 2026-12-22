@@ -71,7 +71,9 @@ import com.picochat.app.ui.theme.m3Clickable
 import com.picochat.app.ui.theme.rememberLoop
 import com.picochat.app.util.nowMillis
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -104,6 +106,8 @@ private class VoiceCall(private val chatId: String, private val scope: Coroutine
     var reply by mutableStateOf("")
         private set
 
+    /** Outlives the screen: the microphone must close even when the page is already gone. */
+    private val release = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var loop: Job? = null
     private var interrupted = false
     private var sendNow = false
@@ -202,7 +206,7 @@ private class VoiceCall(private val chatId: String, private val scope: Coroutine
     fun hangUp() {
         loop?.cancel()
         if (state == VoiceState.Thinking || state == VoiceState.Speaking) interrupt()
-        VoiceInput.cancel()
+        release.launch { VoiceInput.cancel() }
     }
 }
 

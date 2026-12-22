@@ -1,9 +1,11 @@
 package com.picochat.app.domain
 
 import com.picochat.app.AppBootstrap
+import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.sync.SyncService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,7 +28,10 @@ object AppServices {
             ChatStore.load()
             MemoryStore.load()
             ModelManager.init()
+            CloudStore.load()
+            Attachments.clearCache()
         }
+        SyncService.init()
         start()
         loaded = true
     }

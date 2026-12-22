@@ -12,6 +12,7 @@ import io.github.vinceglb.filekit.size
 import io.github.vinceglb.filekit.source
 import io.github.vinceglb.filekit.write
 import kotlinx.io.buffered
+import kotlinx.io.readByteArray
 import okio.Path.Companion.toPath
 import okio.buffer
 
@@ -21,6 +22,9 @@ class PickedFile internal constructor(private val file: PlatformFile) {
     val size: Long get() = file.size()
 
     suspend fun bytes(): ByteArray = file.readBytes()
+
+    /** The first [n] bytes (fewer when the file is shorter). */
+    fun head(n: Int): ByteArray = file.source().buffered().use { if (it.request(n.toLong())) it.readByteArray(n) else it.readByteArray() }
 
     /** Copies the file to [path] piece by piece: works for files of several GB. */
     fun copyTo(path: String, onProgress: (Long) -> Unit = {}) {

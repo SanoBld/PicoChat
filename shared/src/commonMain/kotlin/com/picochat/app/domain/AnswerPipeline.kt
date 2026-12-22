@@ -1,0 +1,535 @@
+package com.picochat.app.domain
+
+import com.picochat.app.data.cloud.CloudEngine
+import com.picochat.app.data.cloud.CloudModel
+import com.picochat.app.data.cloud.CloudStore
+import com.picochat.app.data.cloud.cloudErrorDetail
+import com.picochat.app.data.cloud.cloudErrorKind
+import com.picochat.app.data.model.ChatMessage
+import com.picochat.app.data.model.ChatRole
+import com.picochat.app.data.model.InstalledModel
+import com.picochat.app.data.store.ChatStore
+import com.picochat.app.data.store.Prefs
+import com.picochat.app.engine.GenerationOptions
+import com.picochat.app.engine.InferenceEngine
+import com.picochat.app.l10n.tr
+import com.picochat.app.util.nowMillis
+import com.picochat.app.util.text
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+
+/** The model that writes an answer: one of the device, or a cloud one. */
+internal sealed interface AnswerModel {
+    val id: String
+
+    data class Local(val model: InstalledModel) : AnswerModel {
+        override val id get() = model.id
+    }
+
+    data class Cloud(val model: CloudModel) : AnswerModel {
+        override val id get() = model.id
+    }
+}
+
+/** What the person sent, and what the app already did about it. */
+internal class AnswerRequest(
+    /** "" when an answer is written again: files, web results and cards are not fetched twice. */
+    val query: String = "",
+    val files: List<Attachment> = emptyList(),
+    val web: Boolean = false,
+    /** Setting changed by the app because the message asked for it. */
+    val command: String? = null,
+    /** Memory changes made by the app for this message. */
+    val memories: List<String> = emptyList(),
+)
+
+private val thinkBlock = Regex("<think>.*?</think>", RegexOption.DOT_MATCHES_ALL)
+
+/** Removes the private thoughts of reasoning models, also while they are being written. */
+internal fun withoutThoughts(text: String): String = text.replace(thinkBlock, "").substringBefore("<think>")
+
+/**
+ * Writes one answer: files, exact data, device data, web, reasoning, then the text. Everything shown goes through
+ * [ChatStore.updateMessage]. A cloud answer uses the same steps: only the engine changes.
+ * Cancelling the coroutine stops it and keeps what is already written.
+ */
+internal class AnswerPipeline(
+    private val chatId: String,
+    private val answerId: String,
+    /** Ends with the message of the person. */
+    history: List<ChatMessage>,
+    private val model: AnswerModel,
+    private val engine: InferenceEngine,
+    private val request: AnswerRequest,
+    private val onSearching: (Boolean) -> Unit,
+    private val onLoading: (Boolean) -> Unit,
+) {
+    private val cloud = (model as? AnswerModel.Cloud)?.model
+    private val painter = cloud?.let(CloudStore::painterFor)
+    private var history = history.filterNot { it.role == ChatRole.SYSTEM || it.failed || (it.text.isBlank() && it.images.isEmpty()) }
+    private val userMessage = history.last { it.role == ChatRole.USER }
+    private val question = userMessage.text
+
+    private val ultra = Prefs.ultraMode.value
+    private val unlimited = Prefs.unlimited.value
+    private val contextTokens = cloud?.let { minOf(it.info.contextTokens, 128_000) } ?: Prefs.contextSize.value
+    private val answerTokens = Prefs.maxTokens.value.coerceAtMost((contextTokens / 2).coerceAtLeast(256))
+    private val compact = cloud == null && contextTokens - answerTokens < COMPACT_BELOW
+    private val wantsFile = FileOutput.requested(
+        question,
+        previousHadFile = history.lastOrNull { it.role == ChatRole.ASSISTANT }?.text.orEmpty().contains("```file:"),
+    )
+
+    private val context = StringBuilder()
+    private val raw = StringBuilder()
+    private val consents = mutableMapOf<String, Boolean>()
+    private var hasCard = false
+
+    private fun edit(change: (ChatMessage) -> ChatMessage) = ChatStore.updateMessage(chatId, answerId, change)
+    private fun answer(): ChatMessage? = ChatStore.get(chatId)?.messages?.firstOrNull { it.id == answerId }
+
+    // ---- Steps shown above the answer
+
+    private fun JsonObject.with(key: String, value: String) = JsonObject(this + (key to JsonPrimitive(value)))
+
+    private fun step(title: String, detail: String = "") = edit { m ->
+        val now = buildJsonObject {
+            put("title", title)
+            put("detail", detail)
+            put("state", "run")
+        }
+        m.copy(steps = m.steps.map { it.with("state", "done") } + now)
+    }
+
+    private fun stepDetail(detail: String) = edit { m -> m.copy(steps = m.steps.dropLast(1) + listOfNotNull(m.steps.lastOrNull()?.with("detail", detail))) }
+
+    private fun note(title: String, body: String) {
+        context.append("--- ").append(title).append(" ---\n").append(body).append("\n\n")
+    }
+
+    /** Asks the person before using the internet, once per kind of request. */
+    private suspend fun allowed(kind: String, what: String): Boolean =
+        !Prefs.webAsk.value || consents.getOrPut(kind) { NetGate.ask(what) }
+
+    private suspend fun <T> searching(block: suspend () -> T): T {
+        onSearching(true)
+        try {
+            return block()
+        } finally {
+            onSearching(false)
+        }
+    }
+
+    // ---- Room in the context window
+
+    private fun systemPrompt(canSearch: Boolean) = CorePrompt.build(
+        fileRequested = wantsFile,
+        canSearch = canSearch,
+        cloud = cloud,
+        canImage = painter != null,
+        compact = compact,
+        localRepo = (model as? AnswerModel.Local)?.model?.repo.orEmpty(),
+    )
+
+    private fun tokens(text: String) = text.length / 3 + 8
+
+    /** Characters available for files and web results. */
+    private fun dataBudget(): Int {
+        val free = contextTokens - answerTokens - systemPrompt(true).length / 4 - tokens(question) - 100
+        return (free * 3).coerceIn(1200, if (cloud != null) 240_000 else 60_000)
+    }
+
+    /** System message + the most recent messages that fit. The last one is always there, its data cut if needed. */
+    private fun prompt(system: String, messages: List<ChatMessage>, maxTokens: Int): List<ChatMessage> {
+        var room = contextTokens - maxTokens - system.length / 4 - 100
+        val last = messages.last().let { m ->
+            val space = (room - tokens(m.text)) * 3
+            if (m.context.length > space) m.copy(context = m.context.take(space.coerceAtLeast(0))) else m
+        }
+        room -= tokens(last.text) + last.context.length / 3
+        val kept = ArrayDeque(listOf(last))
+        for (m in messages.dropLast(1).asReversed()) {
+            val text = if (m.role == ChatRole.ASSISTANT) withoutThoughts(m.text) else m.text
+            room -= tokens(text)
+            if (room < 0) break
+            kept.addFirst(m.copy(text = text))
+        }
+        while (kept.size > 1 && kept.first().role == ChatRole.ASSISTANT) kept.removeFirst()
+        return listOf(ChatMessage(role = ChatRole.SYSTEM, text = system)) + kept
+    }
+
+    private fun setContext(text: String) {
+        history = history.map { if (it.id == userMessage.id) it.copy(context = text) else it }
+    }
+
+    /** Gives the data found to the model, and keeps it with the message for when the answer is written again. */
+    private fun publishContext() {
+        val text = context.toString()
+        if (text.isEmpty()) return
+        setContext(text)
+        ChatStore.updateMessage(chatId, userMessage.id) { it.copy(context = text) }
+    }
+
+    // ---- Run
+
+    suspend fun run() {
+        try {
+            coroutineScope { write(this) }
+        } catch (e: CancellationException) {
+            finish()
+            edit { it.copy(stopped = true) }
+            throw e
+        } catch (e: Exception) {
+            finish()
+            edit {
+                if (cloud != null) {
+                    // The card shows a translated title and sentence, the raw message on demand.
+                    it.copy(failed = true, errorKind = cloudErrorKind(e), error = cloudErrorDetail(e))
+                } else {
+                    it.copy(failed = true, errorKind = "local", error = (e.message ?: e.toString()).trim().take(400))
+                }
+            }
+        } finally {
+            onSearching(false)
+            onLoading(false)
+            edit { m ->
+                m.copy(
+                    steps = m.steps.map { it.with("state", "done") },
+                    cards = m.cards.map { if (it.cardType == Pictures.TYPE && it["state"].text() == "loading") it.with("state", "error") else it },
+                )
+            }
+            ChatStore.flush()
+        }
+    }
+
+    private suspend fun write(scope: CoroutineScope) {
+        step("step_analyze", if (question.length > 120) question.take(120) + "…" else question)
+        request.command?.let {
+            step("step_command", it)
+            note(
+                "App action",
+                "The app just did this because the user asked: $it. " +
+                    "Confirm it in one short sentence, then answer the rest of the request if there is one.",
+            )
+        }
+        addFiles()
+        if (addCard()) return // a single calculation is answered by the calculator only
+        addDeviceData()
+        loadModel()
+        if (userMessage.images.isNotEmpty() && !engine.supportsVision) {
+            note(
+                "Note",
+                "The user attached an image, but the current model cannot see images. " +
+                    "Say it in one short sentence and suggest installing a model with the Vision tag from the Models store.",
+            )
+        }
+        val webUsed = addWeb()
+        publishContext()
+        reason()
+        step("step_write")
+        stream(scope, webUsed)
+        finish()
+        if (MapService.hasTags(raw.toString()) && allowed("maptags", tr("net_what_map"))) {
+            val cards = MapService.applyTags(answer()?.cards.orEmpty().filter { it.cardType != Pictures.TYPE }, raw.toString())
+            edit { m -> m.copy(cards = cards + m.cards.filter { it.cardType == Pictures.TYPE }) }
+        }
+        answer()?.let { m ->
+            if (m.text.isBlank() && m.cards.isEmpty() && m.memories.isEmpty()) {
+                edit { it.copy(failed = true, errorKind = "empty") }
+            } else if (Prefs.autoSpeak.value && m.text.isNotBlank()) {
+                ChatHooks.speak(answerId, m.text)
+            }
+        }
+    }
+
+    // ---- What the model gets
+
+    private fun addFiles() {
+        if (request.files.isEmpty()) return
+        if (cloud != null && !Prefs.cloudCtxFiles.value) {
+            note(
+                "Note",
+                "The user attached files, but chose not to share them with this cloud AI. " +
+                    "Say it in one short sentence; do not guess their content.",
+            )
+            return
+        }
+        val share = dataBudget() / request.files.size
+        request.files.filterNot { it.isImage }.forEach { note("File: ${it.name}", it.text.take(share)) }
+        step("step_files", request.files.joinToString { it.name })
+    }
+
+    /** Calculator, weather, scores, map. True when the card is the whole answer. */
+    private suspend fun addCard(): Boolean {
+        val q = request.query.ifEmpty { return false }
+        val map = MapService.needsNetwork(q)
+        val data = CardService.needsNetwork(q)
+        if ((map || data) && !allowed("cards", if (map) tr("net_what_map") else "${tr("net_what_data")}\n“$q”")) {
+            note(
+                "Note",
+                "The user refused internet access for this request. Say it in one short sentence and " +
+                    "answer only with what you already know, stating that it may be outdated.",
+            )
+            return false
+        }
+        val found = searching { MapService.build(q) ?: CardService.build(q) }
+        if (MapService.mapIntent(q)) note("Map control", MapService.HINT)
+        if (found == null) return false
+        hasCard = true
+        step(found.step, found.detail)
+        edit { it.copy(cards = it.cards + found.card) }
+        note("Verified data", found.summary)
+        return found.only && found.card.cardType == "calc" && request.files.isEmpty()
+    }
+
+    /** Contacts, messages, calendar...: only if asked and allowed. */
+    private suspend fun addDeviceData() {
+        if (request.query.isEmpty() || (cloud != null && !Prefs.cloudCtxDevice.value)) return
+        val found = ChatHooks.deviceData(request.query) ?: return
+        step(found.step, found.detail)
+        note("Phone data (read from the user's device)", found.text)
+    }
+
+    private suspend fun loadModel() {
+        val local = (model as? AnswerModel.Local)?.model ?: return
+        if (engine.loadedModelId != local.id) step("step_load", local.displayName)
+        onLoading(true)
+        try {
+            // Does nothing when the same model is already loaded with the same settings.
+            engine.load(local, Prefs.contextSize.value, ModelManager.projectorFor(local))
+        } finally {
+            onLoading(false)
+        }
+    }
+
+    // ---- Web
+
+    private val webAllowed = cloud == null || Prefs.cloudCtxWeb.value
+
+    private fun webQuestion(queries: List<String>) = tr("net_what_web") + "\n" + queries.joinToString("\n") { "• $it" }
+
+    /** Search asked by the person, or found necessary before writing. True when it was tried. */
+    private suspend fun addWeb(): Boolean {
+        val q = request.query
+        if (q.isEmpty() || !webAllowed || !(ultra || (request.web && !hasCard))) return false
+        var queries = listOf(WebIntent.augment(q))
+        if (ultra) {
+            step("step_plan")
+            queries = (queries + planQueries(q)).distinct()
+            stepDetail(queries.joinToString("\n"))
+        }
+        if (allowed("web", webQuestion(queries))) search(queries) else noteWebRefused()
+        return true
+    }
+
+    private fun noteWebRefused() =
+        note("Note", "The user refused web search. Answer only with what you already know and say it may be outdated.")
+
+    /** Runs the searches, keeps the sources and adds the results to the context. */
+    private suspend fun search(queries: List<String>): Boolean {
+        step("step_search", queries.joinToString("\n"))
+        val per = if (ultra) 8 else if (unlimited) 0 else Prefs.webMaxSources.value
+        val found = searching {
+            coroutineScope { queries.map { async { WebSearch.run(it, per) } }.awaitAll() }.flatten().distinctBy { it.url }
+        }.take(if (ultra) 20 else if (per == 0) 40 else per)
+        if (found.isEmpty()) return false
+        val sources = found.map {
+            buildJsonObject {
+                put("title", it.title)
+                put("url", it.url)
+                put("domain", it.domain)
+            }
+        }
+        edit { it.copy(sources = sources) }
+        step("step_read", "${found.size} · ${found.map { it.domain }.distinct().take(6).joinToString()}")
+        note("Web results (use them and cite the URLs)", WebSearch.format(found, dataBudget() / 2))
+        return true
+    }
+
+    /** Three short queries written by the model (Ultra mode). */
+    private suspend fun planQueries(q: String): List<String> {
+        val text = ask(
+            "You only write web search queries.",
+            "Write 3 different short web search queries (max 8 words each) that together best answer this request. " +
+                "One per line, no numbering, no quotes, no comments.\nRequest: $q",
+            GenerationOptions(temperature = 0.2f, maxTokens = 90),
+        )
+        return text.lines().map { it.replace(listMark, "").replace("\"", "").trim() }.filter { it.length in 3..90 }.take(3)
+    }
+
+    private suspend fun ask(system: String, text: String, options: GenerationOptions): String {
+        val messages = listOf(ChatMessage(role = ChatRole.SYSTEM, text = system), ChatMessage(role = ChatRole.USER, text = text))
+        return collect(messages, options)
+    }
+
+    private suspend fun collect(messages: List<ChatMessage>, options: GenerationOptions): String {
+        val out = StringBuilder()
+        engine.generate(messages, options).collect { out.append(it) }
+        return withoutThoughts(out.toString()).trim()
+    }
+
+    // ---- Reasoning
+
+    /** A first private pass that analyses the request and the data. */
+    private suspend fun reason() {
+        val mode = Prefs.reasoningMode.value
+        if (!(unlimited || mode == "on" || (mode == "auto" && (ultra || Prefs.maxTokens.value >= 3072)))) return
+        step("step_reason")
+        val task = "$question\n\n[Task] Do NOT answer yet. Think step by step: 1) what exactly is asked and every constraint, " +
+            "2) the key facts you can rely on (only from the provided data), 3) contradictions or missing information, " +
+            "4) the structure of the best answer. Be concise (max 200 words)."
+        val max = if (unlimited) 1500 else minOf(answerTokens, if (ultra) 700 else 350)
+        val messages = history.map { if (it.id == userMessage.id) it.copy(text = task) else it }
+        val analysis = collect(prompt(systemPrompt(false), messages, max), GenerationOptions(temperature = 0.3f, maxTokens = max))
+        stepDetail(analysis)
+        if (analysis.isEmpty()) return
+        setContext(
+            history.first { it.id == userMessage.id }.context +
+                "\n--- Your private analysis (verify it, then write the final answer: complete, precise, well structured) ---\n$analysis\n",
+        )
+    }
+
+    // ---- The answer
+
+    private fun options(): GenerationOptions = GenerationOptions(
+        temperature = Prefs.temperature.value.toFloat(),
+        maxTokens = when {
+            unlimited -> maxOf(answerTokens, (contextTokens - 800).coerceIn(1024, 32_768).coerceAtMost(contextTokens / 2))
+            Prefs.answerLength.value == "short" -> minOf(answerTokens, 400)
+            Prefs.answerLength.value == "medium" -> minOf(answerTokens, 900)
+            else -> answerTokens
+        },
+    )
+
+    private fun shown(): String {
+        val text = MemoryTags.hide(withoutThoughts(raw.toString()))
+        return if (wantsFile) text else FileOutput.strip(text)
+    }
+
+    private suspend fun stream(scope: CoroutineScope, webUsed: Boolean) {
+        val started = nowMillis()
+        var firstMs = -1L
+        var pieces = 0
+        var sentText = ""
+        // The model may decide by itself to search the web ("[[search: ...]]"), once.
+        val canSearch = (Prefs.webAuto.value || Prefs.webSearch.value) && webAllowed && !webUsed && !hasCard && question.isNotBlank()
+        for (pass in 0..1) {
+            val searchNow = pass == 0 && canSearch
+            val options = options()
+            val messages = prompt(systemPrompt(searchNow), history, options.maxTokens)
+            if (Prefs.devMode.value) {
+                sentText = dump(messages)
+                edit { it.copy(prompt = sentText) }
+            }
+            var asked = false
+            var lastPush = 0L
+            engine.generate(messages, options).takeWhile { !asked }.collect { piece ->
+                pieces++
+                if (firstMs < 0) firstMs = nowMillis() - started
+                raw.append(piece)
+                // Not in the thoughts: a tag there is only an idea.
+                if (']' in piece) runTags(scope)
+                // The rest is not needed: the tag is the whole answer.
+                if (searchNow && ']' in piece && SelfSearch.hasTag(withoutThoughts(raw.toString()))) asked = true
+                val now = nowMillis()
+                if (!asked && Prefs.streamResponses.value && now - lastPush > 50) {
+                    lastPush = now
+                    val text = shown()
+                    edit { it.copy(text = text) }
+                }
+            }
+            if (!asked) break
+            val queries = SelfSearch.queries(withoutThoughts(raw.toString()))
+            raw.clear()
+            edit { it.copy(text = "") }
+            if (queries.isNotEmpty()) {
+                if (!allowed("web", webQuestion(queries))) {
+                    noteWebRefused()
+                } else if (!search(queries)) {
+                    note("Note", "The web search found nothing usable. Answer with what you know and say it may be outdated.")
+                }
+            }
+            publishContext()
+            step("step_write")
+        }
+        val stats = stats(pieces, firstMs, nowMillis() - started, sentText)
+        edit { it.copy(stats = stats) }
+        runTags(scope)
+    }
+
+    /** Cards asked by the model: calculator at once, pictures with an animation until they are ready. */
+    private fun runTags(scope: CoroutineScope) {
+        val text = withoutThoughts(raw.toString())
+        if ("[[calc" in text) {
+            val known = answer()?.cards.orEmpty().filter { it.cardType == "calc" }.map { it["expr"].text() }
+            val new = Calculator.tags(text).filter { it["expr"].text() !in known }.distinctBy { it["expr"].text() }
+            if (new.isNotEmpty()) edit { it.copy(cards = it.cards + new) }
+        }
+        if (painter != null && "[[imagine" in text) {
+            val known = answer()?.cards.orEmpty().filter { it.cardType == Pictures.TYPE }.map { it["prompt"].text() }
+            for (p in Pictures.prompts(text).filter { it !in known }.take(Pictures.MAX_PER_ANSWER - known.size)) {
+                edit { it.copy(cards = it.cards + Pictures.loadingCard(p)) }
+                scope.launch { Pictures.paint(chatId, answerId, p, painter) }
+            }
+        }
+    }
+
+    /** Final text and memories, also after a stop or an error. */
+    private fun finish() {
+        val text = shown()
+        val harvested = if (Prefs.memoryEnabled.value) {
+            MemoryTags.harvest(withoutThoughts(raw.toString()), question, request.files.isNotEmpty())
+        } else {
+            emptyList()
+        }
+        edit { it.copy(text = text, memories = request.memories + harvested) }
+    }
+
+    // ---- Developer mode
+
+    private fun stats(pieces: Int, firstMs: Long, totalMs: Long, sent: String): JsonObject = buildJsonObject {
+        put("pieces", pieces)
+        put("ms", totalMs)
+        if (!Prefs.devMode.value || pieces == 0) return@buildJsonObject
+        // One streamed piece is about one token.
+        val writing = (totalMs - firstMs).coerceAtLeast(1)
+        put("tps", if (pieces > 1) (pieces - 1) * 1000.0 / writing else 0.0)
+        put("tokens", pieces)
+        put("firstMs", firstMs)
+        put("totalMs", totalMs)
+        put("model", if (cloud != null) "${cloud.provider.shortName}: ${cloud.info.id}" else (model as AnswerModel.Local).model.fileName)
+        put("ctx", contextTokens)
+        put("promptTok", (sent.length / 3.5).toInt())
+    }
+
+    /** Everything sent to the model. */
+    private fun dump(messages: List<ChatMessage>): String = messages.joinToString("\n\n") { m ->
+        buildString {
+            append("### ").append(m.role.name).append('\n')
+            if (m.context.isNotEmpty()) append(m.context).append('\n')
+            append(m.text)
+            if (m.images.isNotEmpty()) append("\n[${m.images.size} image(s)]")
+        }
+    }
+
+    private companion object {
+        /** Tokens left for the prompt under which the short instructions are used. */
+        const val COMPACT_BELOW = 2560
+        val listMark = Regex("^[\\s\\-*\\d.)]+")
+    }
+}
+
+/** Engine for [model]: a cloud engine is made for each answer, the local one is shared. */
+internal fun engineFor(model: AnswerModel, local: InferenceEngine): InferenceEngine = when (model) {
+    is AnswerModel.Cloud -> CloudEngine(model.model)
+    is AnswerModel.Local -> local
+}
