@@ -21,6 +21,7 @@ android {
     compileSdk {
         version = release(37) { minorApiLevel = 2 }
     }
+    ndkVersion = "29.0.14206865" // same as :llama, removes the debug symbols of the native libraries
 
     defaultConfig {
         applicationId = "com.picochat.app"
@@ -64,8 +65,9 @@ android {
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Compressed native libraries: smaller APKs (replaces extractNativeLibs in the manifest)
+        jniLibs.useLegacyPackaging = true
         // sherpa-onnx: the app only uses its JNI library, and has no 32-bit x86 build
-        jniLibs.useLegacyPackaging = true // compressed: the engine and the voice are big, the APK is downloaded by hand
         jniLibs.excludes += listOf("**/libsherpa-onnx-c-api.so", "**/libsherpa-onnx-cxx-api.so", "lib/x86/**")
     }
     androidResources { localeFilters += listOf("en", "fr", "es", "de") }

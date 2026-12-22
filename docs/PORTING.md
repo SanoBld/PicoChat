@@ -1,6 +1,6 @@
 # Porting map: Flutter -> Kotlin
 
-One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not started. Extra files not in the Flutter app: `ui/components/Clipboard.kt`, `domain/MemoryTags.kt`, `ui/components/BackHandler.kt`, `ui/theme/DynamicColor.kt`, `util/AppInfo.kt`, `util/Disk.kt`, `util/Http.kt`, `util/Time.kt`, `data/model/RecommendedModels.kt`, `engine/PlaceholderEngine.kt`, `domain/AnswerPipeline.kt`, `domain/Pictures.kt`, `domain/ChatHooks.kt`, `domain/PdfText.kt`, `domain/PdfWriter.kt`, `domain/AppServices.kt`, `data/sync/SyncCrypto.kt`, `util/FilePick.kt`, `util/Zip.kt`, `util/LocalNet.kt`, `util/ImageIo.kt`, `core/QrEncoder.kt`, `ui/components/QrCode.kt`, `ui/screens/models/DiscoverTab.kt`, `ui/screens/models/ModelSheets.kt`, `ui/screens/settings/NotificationsSettingsPage.kt`.
+One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not started. Extra files not in the Flutter app: `ui/components/Clipboard.kt`, `domain/MemoryTags.kt`, `ui/components/BackHandler.kt`, `ui/theme/DynamicColor.kt`, `util/AppInfo.kt`, `util/Disk.kt`, `util/Http.kt`, `util/Time.kt`, `data/model/RecommendedModels.kt`, `engine/PlaceholderEngine.kt`, `domain/AnswerPipeline.kt`, `domain/Pictures.kt`, `domain/ChatHooks.kt`, `domain/PdfText.kt`, `domain/PdfWriter.kt`, `domain/AppServices.kt`, `data/sync/SyncCrypto.kt`, `util/FilePick.kt`, `util/Zip.kt`, `util/LocalNet.kt`, `util/Bzip2.kt`, `util/Tar.kt`, `util/Downsampler.kt`, `util/ImageIo.kt`, `core/QrEncoder.kt`, `ui/components/QrCode.kt`, `ui/screens/models/DiscoverTab.kt`, `ui/screens/models/ModelSheets.kt`, `ui/screens/settings/NotificationsSettingsPage.kt`.
 
 | Done | Kotlin file | Flutter source |
 |---|---|---|
@@ -38,8 +38,10 @@ One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not sta
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/Voice.kt` | `lib/services/voice.dart, services/sherpa_tts.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/VoiceInput.kt` | `lib/services/voice_input.dart, services/sherpa_stt.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/SherpaModels.kt` | `lib/services/sherpa_models.dart` |
-| [ ] | `shared/src/androidMain/kotlin/com/picochat/app/platform/DeviceBridge.kt` | `lib/android/.../DeviceBridge.kt` |
-| [ ] | `shared/src/androidMain/kotlin/com/picochat/app/platform/AssistBridge.kt` | `lib/android/.../AssistBridge.kt` |
+| [x] | `shared/src/androidMain/kotlin/com/picochat/app/platform/{PhoneData,KeepAlive,Device}.android.kt` | `android/.../DeviceBridge.kt, DownloadService.kt, PicoNotificationListener.kt` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/platform/AssistHost.kt`, `androidApp/.../{AssistActivity,PicoSession,MainActivity}.kt` | `android/.../AssistBridge.kt, AssistActivity.kt, PicoSession.kt, MainActivity.kt` |
+| [x] | `shared/src/{android,desktop,ios}Main/kotlin/com/picochat/app/platform/{Voice,Sherpa,Device}.*.kt` | plugins `flutter_tts`, `speech_to_text`, `sherpa_onnx`, `geolocator` |
+| [x] | `desktopApp/src/main/kotlin/com/picochat/app/DesktopTray.kt` | `lib/services/background_service.dart` (window and tray) |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/theme/Theme.kt` | `lib/main.dart, screens/settings/appearance_page.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/theme/Motion.kt` | `lib/theme/m3_motion.dart, theme/m3_interaction.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/theme/Shapes.kt` | `lib/theme/m3_shapes.dart` |
