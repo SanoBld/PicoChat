@@ -159,3 +159,10 @@ compose.resources {
     publicResClass = true
     packageOfResClass = "com.picochat.app.resources"
 }
+
+// Tests never touch the real data of the app on this computer
+tasks.withType<Test>().configureEach {
+    val data = layout.buildDirectory.dir("test-data").get().asFile.path
+    environment("XDG_DATA_HOME", data)
+    environment("APPDATA", data)
+}

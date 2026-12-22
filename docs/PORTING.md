@@ -1,6 +1,6 @@
 # Porting map: Flutter -> Kotlin
 
-One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not started. Extra files not in the Flutter app: `ui/components/Clipboard.kt`, `domain/MemoryTags.kt`, `ui/components/BackHandler.kt`, `ui/theme/DynamicColor.kt`, `util/AppInfo.kt`, `util/Disk.kt`, `util/Http.kt`, `util/Time.kt`, `data/model/RecommendedModels.kt`, `engine/PlaceholderEngine.kt`.
+One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not started. Extra files not in the Flutter app: `ui/components/Clipboard.kt`, `domain/MemoryTags.kt`, `ui/components/BackHandler.kt`, `ui/theme/DynamicColor.kt`, `util/AppInfo.kt`, `util/Disk.kt`, `util/Http.kt`, `util/Time.kt`, `data/model/RecommendedModels.kt`, `engine/PlaceholderEngine.kt`, `domain/AnswerPipeline.kt`, `domain/Pictures.kt`, `domain/ChatHooks.kt`, `domain/PdfText.kt`, `domain/PdfWriter.kt`, `domain/AppServices.kt`, `data/sync/SyncCrypto.kt`, `util/FilePick.kt`, `util/Zip.kt`, `util/LocalNet.kt`.
 
 | Done | Kotlin file | Flutter source |
 |---|---|---|
@@ -11,33 +11,33 @@ One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not sta
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/data/store/MemoryStore.kt` | `lib/services/memory_store.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/ResetManager.kt` | `lib/services/reset.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/data/hf/HfService.kt` | `lib/services/hf_service.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/data/cloud/CloudProtocol.kt` | `lib/services/cloud/cloud_protocol.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/data/cloud/CloudEngine.kt` | `lib/services/cloud/cloud_engine.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/data/cloud/CloudStore.kt` | `lib/services/cloud/cloud_store.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/data/backup/BackupManager.kt` | `lib/services/backup.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/data/sync/SyncData.kt` | `lib/services/sync/sync_data.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/data/sync/SyncPrefs.kt` | `lib/services/sync/sync_prefs.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/data/sync/SyncService.kt` | `lib/services/sync/sync_service.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/data/cloud/CloudProtocol.kt` | `lib/services/cloud/cloud_protocol.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/data/cloud/CloudEngine.kt` | `lib/services/cloud/cloud_engine.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/data/cloud/CloudStore.kt` | `lib/services/cloud/cloud_store.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/data/backup/BackupManager.kt` | `lib/services/backup.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/data/sync/SyncData.kt` | `lib/services/sync/sync_data.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/data/sync/SyncPrefs.kt` | `lib/services/sync/sync_prefs.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/data/sync/SyncService.kt` | `lib/services/sync/sync_service.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/engine/InferenceEngine.kt` | `lib/services/inference_engine.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/engine/LlamaEngine.kt` | `lib/services/llama_engine.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/ChatService.kt` | `lib/services/chat_service.dart` |
-| [~] | `shared/src/commonMain/kotlin/com/picochat/app/domain/CorePrompt.kt` | `lib/services/core_prompt.dart` | *(identity, language, format, length, date, name only)*
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/AutoCommands.kt` | `lib/services/auto_commands.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/Cards.kt` | `lib/services/cards.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/WebSearch.kt` | `lib/services/web_search.dart, services/web_intent.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/ImageLookup.kt` | `lib/services/image_lookup.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/Attachments.kt` | `lib/services/attachments.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/FileConvert.kt` | `lib/services/file_convert.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/FileOutput.kt` | `lib/services/file_output.dart` |
-| [~] | `shared/src/commonMain/kotlin/com/picochat/app/domain/ModelManager.kt` | `lib/services/model_manager.dart` | *(no import from storage, no vision projector, no Android foreground service)*
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/MapService.kt` | `lib/services/map_service.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/LocationService.kt` | `lib/services/location_service.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/DeviceData.kt` | `lib/services/device_data.dart, services/device_info.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/NotifService.kt` | `lib/services/notif_service.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/BackgroundService.kt` | `lib/services/background_service.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/Voice.kt` | `lib/services/voice.dart, services/sherpa_tts.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/VoiceInput.kt` | `lib/services/voice_input.dart, services/sherpa_stt.dart` |
-| [ ] | `shared/src/commonMain/kotlin/com/picochat/app/domain/SherpaModels.kt` | `lib/services/sherpa_models.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/CorePrompt.kt` | `lib/services/core_prompt.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/AutoCommands.kt` | `lib/services/auto_commands.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/Cards.kt` | `lib/services/cards.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/WebSearch.kt` | `lib/services/web_search.dart, services/web_intent.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/ImageLookup.kt` | `lib/services/image_lookup.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/Attachments.kt` | `lib/services/attachments.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/FileConvert.kt` | `lib/services/file_convert.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/FileOutput.kt` | `lib/services/file_output.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/ModelManager.kt` | `lib/services/model_manager.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/MapService.kt` | `lib/services/map_service.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/LocationService.kt` | `lib/services/location_service.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/DeviceData.kt` | `lib/services/device_data.dart, services/device_info.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/NotifService.kt` | `lib/services/notif_service.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/BackgroundService.kt` | `lib/services/background_service.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/Voice.kt` | `lib/services/voice.dart, services/sherpa_tts.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/VoiceInput.kt` | `lib/services/voice_input.dart, services/sherpa_stt.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/domain/SherpaModels.kt` | `lib/services/sherpa_models.dart` |
 | [ ] | `shared/src/androidMain/kotlin/com/picochat/app/platform/DeviceBridge.kt` | `lib/android/.../DeviceBridge.kt` |
 | [ ] | `shared/src/androidMain/kotlin/com/picochat/app/platform/AssistBridge.kt` | `lib/android/.../AssistBridge.kt` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/theme/Theme.kt` | `lib/main.dart, screens/settings/appearance_page.dart` |

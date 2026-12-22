@@ -74,9 +74,16 @@ object WebSearch {
     // ---- Result pages. The start tag of each result is found first, then the text up to the next one is read:
     // no long lazy regex over a whole page (they are slow and can overflow the stack on some engines).
 
+    private val numericEntity = Regex("&#([xX][0-9a-fA-F]+|[0-9]+);")
+
     private fun clean(s: String): String = s
         .replace(Regex("<[^>]*>"), "")
-        .replace("&quot;", "\"").replace("&#x27;", "'").replace("&#39;", "'")
+        .replace(numericEntity) { m ->
+            val code = m.groupValues[1].let { if (it[0] in "xX") it.drop(1).toIntOrNull(16) else it.toIntOrNull() }
+            // Above 0xFFFF: emoji, not worth a pair of surrogates here.
+            if (code != null && code in 1..0xFFFF) code.toChar().toString() else ""
+        }
+        .replace("&quot;", "\"").replace("&apos;", "'")
         .replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ")
         .replace("&amp;", "&")
         .trim()
