@@ -27,6 +27,13 @@ jobs:
         run: ./gradlew detekt --no-daemon
       - name: Unit tests
         run: ./gradlew :shared:desktopTest --no-daemon
+      - name: Live services (temporary check)
+        if: always()
+        continue-on-error: true
+        env: { PICO_LIVE: '1' }
+        run: |
+          ./gradlew :shared:desktopTest --tests '*LiveServicesTest' --no-daemon || true
+          cat shared/build/reports/live-services.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:

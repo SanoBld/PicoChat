@@ -4,6 +4,9 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 
 ## v0.1.0
 
+- Everything the chat could do in the Flutter version is back: cloud AI with your own key (Claude, Gemini, ChatGPT, Mistral, DeepSeek, Grok, or a compatible server such as Ollama), web search with sources, calculator, weather, score and map cards, attached files and images, files written by the AI (Word, Excel, PDF...), generated pictures, reasoning and Ultra mode.
+- Sync between your devices on the local network, encrypted, without a server. It also works with the Flutter version.
+- Backup and restore by category, import of a .gguf file from the device, vision projector download, paused downloads kept after a restart.
 - Full Material 3 Expressive / Material You redesign: `MaterialExpressiveTheme` with expressive motion, wallpaper colours on Android 12+, MaterialKolor palettes elsewhere (7 colour styles), pure black option, 5 fonts (Google Sans Flex by default), navigation bar / rail / list + detail layout, Reply-style chat list.
 - Stack: Kotlin 2.3.20, Compose Multiplatform 1.12.2, AGP 8.13.2.
 - Material 3 Expressive look: Material You colours (Android 12+), rounder shapes, spring motion, morphing buttons, collapsing large titles, animated screen changes.
