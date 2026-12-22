@@ -1,1 +1,0 @@
-shared/src/commonMain/kotlin/com/picochat/app/ui/screens/home/Sidebar.kt
