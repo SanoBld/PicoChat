@@ -1,40 +1,86 @@
 package com.picochat.app.ui.screens.settings
 
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.FilterChip
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Translate
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.picochat.app.AppContainer
+import com.picochat.app.core.L
+import com.picochat.app.core.LocaleManager
+import com.picochat.app.core.SupportedLocales
 import com.picochat.app.data.store.Prefs
-import com.picochat.app.l10n.Strings
-import com.picochat.app.l10n.supportedLocales
-import com.picochat.app.l10n.tr
-import com.picochat.app.ui.components.PicoButton
-import com.picochat.app.ui.components.SectionCard
-import com.picochat.app.util.systemLanguage
+import com.picochat.app.data.store.collectAsState
+import com.picochat.app.ui.navigation.NavController
+import com.picochat.app.ui.theme.m3Clickable
 
+/** Pick the language of the app. */
 @Composable
-fun LanguagePage() {
-    SectionCard(tr("set_language")) {
-        supportedLocales.forEach { (code, name) ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(
-                    selected = Prefs.locale.value == code,
-                    onClick = {
-                        Prefs.locale.set(code)
-                        Strings.setLanguage(code)
-                    },
-                    label = { Text(name) },
-                    modifier = Modifier.fillMaxWidth(),
-                )
+fun LanguagePage(nav: NavController) {
+    val scheme = MaterialTheme.colorScheme
+    val settings = AppContainer.instance.settings
+    val saved by settings.collectAsState(Prefs.locale)
+    val current = SupportedLocales.firstOrNull { it.code == saved }?.code ?: SupportedLocales.first().code
+    SettingsPageFrame(nav, L.settingsLanguage) {
+        SettingsSection(L.settingsLanguage) {
+            for (lang in SupportedLocales) {
+                row {
+                    val sel = current == lang.code
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .m3Clickable(
+                                onClick = {
+                                    settings.put(Prefs.locale, lang.code)
+                                    LocaleManager.apply(lang.code)
+                                },
+                                shape = RoundedCornerShape(28.dp),
+                            )
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(lang.flag, style = MaterialTheme.typography.headlineSmall)
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                lang.nativeName,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                            )
+                            Text(lang.englishName, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                        }
+                        if (sel) {
+                            Box(Modifier.size(24.dp).background(scheme.primary, CircleShape), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Rounded.Check, null, tint = scheme.onPrimary, modifier = Modifier.size(16.dp))
+                            }
+                        } else {
+                            Box(Modifier.size(24.dp).border(1.5.dp, scheme.outlineVariant, CircleShape))
+                        }
+                    }
+                }
             }
         }
-        PicoButton(onClick = {
-            Prefs.locale.set("")
-            Strings.setLanguage(systemLanguage())
-        }, tonal = true) { Text(tr("lang_follow_system")) }
+        SettingsNote(Icons.Rounded.Translate, L.languageChangeNote, tone = 0)
+        SettingsNote(Icons.Rounded.AutoAwesome, L.languageAiNote, tone = 1)
     }
 }

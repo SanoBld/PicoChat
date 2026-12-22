@@ -1,236 +1,208 @@
 package com.picochat.app.ui.theme
 
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.MaterialExpressiveTheme
-import androidx.compose.material3.MotionScheme
-import androidx.compose.material3.Typography
+import androidx.compose.material3.DatePickerColors
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import com.materialkolor.PaletteStyle
-import com.materialkolor.dynamicColorScheme
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import com.picochat.app.AppContainer
+import com.picochat.app.core.AppConstants
+import com.picochat.app.util.currentHour
+import com.picochat.app.data.store.CustomFontStore
 import com.picochat.app.data.store.Prefs
-import com.picochat.app.resources.Res
-import com.picochat.app.resources.google_sans_flex_24pt_bold
-import com.picochat.app.resources.google_sans_flex_24pt_light
-import com.picochat.app.resources.google_sans_flex_24pt_medium
-import com.picochat.app.resources.google_sans_flex_24pt_regular
-import com.picochat.app.resources.google_sans_flex_24pt_semi_bold
-import com.picochat.app.resources.inter_24pt_bold
-import com.picochat.app.resources.inter_24pt_semi_bold
-import com.picochat.app.resources.inter_light
-import com.picochat.app.resources.inter_medium
-import com.picochat.app.resources.inter_regular
-import com.picochat.app.resources.open_sans_bold
-import com.picochat.app.resources.open_sans_light
-import com.picochat.app.resources.open_sans_medium
-import com.picochat.app.resources.open_sans_regular
-import com.picochat.app.resources.open_sans_semi_bold
-import com.picochat.app.resources.roboto_bold
-import com.picochat.app.resources.roboto_light
-import com.picochat.app.resources.roboto_medium
-import com.picochat.app.resources.roboto_regular
-import com.picochat.app.resources.space_grotesk_regular
-import org.jetbrains.compose.resources.Font
+import com.picochat.app.data.store.collectAsState
+import androidx.compose.runtime.collectAsState as collectFlowAsState
+import androidx.compose.foundation.layout.fillMaxSize
 
-/** Accent choices (seed colours): translation key to colour. */
-val accentChoices: List<Pair<String, Int>> = listOf(
-    "accent_teal" to 0xFF0F766E.toInt(),
-    "accent_blue" to 0xFF1E5FD1.toInt(),
-    "accent_purple" to 0xFF6750A4.toInt(),
-    "accent_green" to 0xFF2E7D32.toInt(),
-    "accent_red" to 0xFFC62828.toInt(),
-    "accent_orange" to 0xFFEF6C00.toInt(),
-    "accent_pink" to 0xFFD81B60.toInt(),
-    "accent_neutral" to 0xFF5F6368.toInt(),
-)
-
-/** Colour algorithms: pref value to translation key. */
-val paletteChoices: List<Pair<String, String>> = listOf(
-    "tonalSpot" to "pal_tonal_spot",
-    "vibrant" to "pal_vibrant",
-    "expressive" to "pal_expressive",
-    "neutral" to "pal_neutral",
-    "rainbow" to "pal_rainbow",
-    "fruitSalad" to "pal_fruit_salad",
-    "monochrome" to "pal_monochrome",
-)
-
-/** Fonts of the original app: pref value to display name. Google Sans Flex is the default. */
-val fontChoices: List<Pair<String, String>> = listOf(
-    "GoogleSansFlex" to "Google Sans Flex",
-    "Inter" to "Inter",
-    "Roboto" to "Roboto",
-    "OpenSans" to "Open Sans",
-    "SpaceGrotesk" to "Space Grotesk",
-)
-
-private fun paletteStyleOf(key: String): PaletteStyle = when (key) {
-    "vibrant" -> PaletteStyle.Vibrant
-    "expressive" -> PaletteStyle.Expressive
-    "neutral" -> PaletteStyle.Neutral
-    "rainbow" -> PaletteStyle.Rainbow
-    "fruitSalad" -> PaletteStyle.FruitSalad
-    "monochrome" -> PaletteStyle.Monochrome
-    else -> PaletteStyle.TonalSpot
+/** Theme mode saved in settings: "system", "light" or "dark". */
+fun isDarkFor(mode: String, systemDark: Boolean): Boolean = when (mode) {
+    "light" -> false
+    "dark" -> true
+    else -> systemDark
 }
 
+/**
+ * The colour scheme the person asked for: accent (with day and night variants),
+ * system colours, harmony and OLED black.
+ */
 @Composable
-private fun fontFamilyOf(key: String): FontFamily = when (key) {
-    "Inter" -> FontFamily(
-        Font(Res.font.inter_light, FontWeight.Light),
-        Font(Res.font.inter_regular, FontWeight.Normal),
-        Font(Res.font.inter_medium, FontWeight.Medium),
-        Font(Res.font.inter_24pt_semi_bold, FontWeight.SemiBold),
-        Font(Res.font.inter_24pt_bold, FontWeight.Bold),
-    )
-    "Roboto" -> FontFamily(
-        Font(Res.font.roboto_light, FontWeight.Light),
-        Font(Res.font.roboto_regular, FontWeight.Normal),
-        Font(Res.font.roboto_medium, FontWeight.Medium),
-        Font(Res.font.roboto_bold, FontWeight.Bold),
-    )
-    "OpenSans" -> FontFamily(
-        Font(Res.font.open_sans_light, FontWeight.Light),
-        Font(Res.font.open_sans_regular, FontWeight.Normal),
-        Font(Res.font.open_sans_medium, FontWeight.Medium),
-        Font(Res.font.open_sans_semi_bold, FontWeight.SemiBold),
-        Font(Res.font.open_sans_bold, FontWeight.Bold),
-    )
-    "SpaceGrotesk" -> FontFamily(Font(Res.font.space_grotesk_regular, FontWeight.Normal))
-    else -> FontFamily(
-        Font(Res.font.google_sans_flex_24pt_light, FontWeight.Light),
-        Font(Res.font.google_sans_flex_24pt_regular, FontWeight.Normal),
-        Font(Res.font.google_sans_flex_24pt_medium, FontWeight.Medium),
-        Font(Res.font.google_sans_flex_24pt_semi_bold, FontWeight.SemiBold),
-        Font(Res.font.google_sans_flex_24pt_bold, FontWeight.Bold),
-    )
-}
+private fun resolveColorScheme(dark: Boolean): ColorScheme {
+    val container = AppContainer.instance
+    val settings = container.settings
+    val state = container.state
+    val accentKey by settings.collectAsState(Prefs.accent)
+    val accentDarkKey by settings.collectAsState(Prefs.accentDark)
+    val useDayNight by settings.collectAsState(Prefs.useDayNightAccent)
+    val useHours by settings.collectAsState(Prefs.dayNightUseHours)
+    val dayStart by settings.collectAsState(Prefs.dayStartHour)
+    val nightStart by settings.collectAsState(Prefs.nightStartHour)
+    val useDynamic by settings.collectAsState(Prefs.dynamicColor)
+    val oled by settings.collectAsState(Prefs.pureBlack)
+    val harmony by settings.collectAsState(Prefs.colorHarmony)
+    val tick by state.minuteTick.collectFlowAsState()
+    val system = if (useDynamic) systemColorScheme(dark) else null
 
-/** The Material 3 type scale set in the chosen font, with the emphasised weights of the expressive style. */
-@Composable
-private fun picoTypography(): Typography {
-    val family = fontFamilyOf(Prefs.appFont.value)
-    fun TextStyle.f() = copy(fontFamily = family)
-    val d = Typography()
-    return d.copy(
-        displayLarge = d.displayLarge.f().copy(fontWeight = FontWeight.Bold),
-        displayMedium = d.displayMedium.f().copy(fontWeight = FontWeight.Bold),
-        displaySmall = d.displaySmall.f().copy(fontWeight = FontWeight.SemiBold),
-        headlineLarge = d.headlineLarge.f().copy(fontWeight = FontWeight.Bold),
-        headlineMedium = d.headlineMedium.f().copy(fontWeight = FontWeight.Bold),
-        headlineSmall = d.headlineSmall.f().copy(fontWeight = FontWeight.SemiBold),
-        titleLarge = d.titleLarge.f().copy(fontWeight = FontWeight.SemiBold),
-        titleMedium = d.titleMedium.f().copy(fontWeight = FontWeight.SemiBold),
-        titleSmall = d.titleSmall.f().copy(fontWeight = FontWeight.Medium),
-        bodyLarge = d.bodyLarge.f(),
-        bodyMedium = d.bodyMedium.f(),
-        bodySmall = d.bodySmall.f(),
-        labelLarge = d.labelLarge.f().copy(fontWeight = FontWeight.SemiBold),
-        labelMedium = d.labelMedium.f().copy(fontWeight = FontWeight.Medium),
-        labelSmall = d.labelSmall.f().copy(fontWeight = FontWeight.Medium),
-    )
-}
-
-/** True when the device offers Material You colours from the wallpaper (Android 12+). */
-fun isDynamicColorSupported(): Boolean = systemColorScheme(false) != null
-
-/** Darkest surfaces for OLED screens; containers keep a hint of the tint so layers stay readable. */
-private fun ColorScheme.pureBlack(): ColorScheme = copy(
-    background = Color.Black,
-    surface = Color.Black,
-    surfaceDim = Color.Black,
-    surfaceContainerLowest = Color.Black,
-    surfaceContainerLow = lerp(Color.Black, surfaceContainerLow, 0.45f),
-    surfaceContainer = lerp(Color.Black, surfaceContainer, 0.55f),
-    surfaceContainerHigh = lerp(Color.Black, surfaceContainerHigh, 0.65f),
-    surfaceContainerHighest = lerp(Color.Black, surfaceContainerHighest, 0.75f),
-)
-
-/** Every role fades to its new value (theme, wallpaper or accent change) instead of jumping. */
-@Composable
-private fun ColorScheme.animated(): ColorScheme {
-    val spec = spring<Color>(dampingRatio = 1f, stiffness = 380f)
-    @Composable
-    fun c(color: Color): Color = animateColorAsState(color, spec, label = "scheme").value
-    return copy(
-        background = c(background),
-        error = c(error),
-        errorContainer = c(errorContainer),
-        inverseOnSurface = c(inverseOnSurface),
-        inversePrimary = c(inversePrimary),
-        inverseSurface = c(inverseSurface),
-        onBackground = c(onBackground),
-        onError = c(onError),
-        onErrorContainer = c(onErrorContainer),
-        onPrimary = c(onPrimary),
-        onPrimaryContainer = c(onPrimaryContainer),
-        onPrimaryFixed = c(onPrimaryFixed),
-        onPrimaryFixedVariant = c(onPrimaryFixedVariant),
-        onSecondary = c(onSecondary),
-        onSecondaryContainer = c(onSecondaryContainer),
-        onSecondaryFixed = c(onSecondaryFixed),
-        onSecondaryFixedVariant = c(onSecondaryFixedVariant),
-        onSurface = c(onSurface),
-        onSurfaceVariant = c(onSurfaceVariant),
-        onTertiary = c(onTertiary),
-        onTertiaryContainer = c(onTertiaryContainer),
-        onTertiaryFixed = c(onTertiaryFixed),
-        onTertiaryFixedVariant = c(onTertiaryFixedVariant),
-        outline = c(outline),
-        outlineVariant = c(outlineVariant),
-        primary = c(primary),
-        primaryContainer = c(primaryContainer),
-        primaryFixed = c(primaryFixed),
-        primaryFixedDim = c(primaryFixedDim),
-        scrim = c(scrim),
-        secondary = c(secondary),
-        secondaryContainer = c(secondaryContainer),
-        secondaryFixed = c(secondaryFixed),
-        secondaryFixedDim = c(secondaryFixedDim),
-        surface = c(surface),
-        surfaceBright = c(surfaceBright),
-        surfaceContainer = c(surfaceContainer),
-        surfaceContainerHigh = c(surfaceContainerHigh),
-        surfaceContainerHighest = c(surfaceContainerHighest),
-        surfaceContainerLow = c(surfaceContainerLow),
-        surfaceContainerLowest = c(surfaceContainerLowest),
-        surfaceDim = c(surfaceDim),
-        surfaceTint = c(surfaceTint),
-        surfaceVariant = c(surfaceVariant),
-        tertiary = c(tertiary),
-        tertiaryContainer = c(tertiaryContainer),
-        tertiaryFixed = c(tertiaryFixed),
-        tertiaryFixedDim = c(tertiaryFixedDim),
-    )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun PicoTheme(content: @Composable () -> Unit) {
-    val dark = when (Prefs.themeMode.value) {
-        "light" -> false
-        "dark" -> true
-        else -> isSystemInDarkTheme()
+    return remember(
+        dark, system, accentKey, accentDarkKey, useDayNight, useHours, dayStart, nightStart,
+        useDynamic, oled, harmony, if (useHours) tick else 0,
+    ) {
+        val accent = accentFromString(accentKey)
+        val accentNight = if (accentDarkKey.isNotEmpty()) accentFromString(accentDarkKey) else accentFromString(accentKey)
+        val nightNow = useHours && isNightByHour(dayStart, nightStart, currentHour())
+        val seed = when {
+            !useDayNight -> accent
+            useHours -> if (nightNow) accentNight else accent
+            else -> if (dark) accentNight else accent
+        }
+        val base = if (system != null) {
+            buildSystemScheme(system, harmony, dark)
+        } else {
+            buildAppScheme(seed, dark, harmony)
+        }
+        if (dark && oled) applyOled(base, harmony) else base
     }
-    val seed = Color(Prefs.accent.value)
-    val style = paletteStyleOf(Prefs.paletteStyle.value)
-    val system = if (Prefs.dynamicColor.value) systemColorScheme(dark) else null
-    val base = system ?: remember(seed, dark, style) { dynamicColorScheme(seedColor = seed, isDark = dark, style = style) }
-    val scheme = (if (dark && Prefs.pureBlack.value) base.pureBlack() else base).animated()
-    MaterialExpressiveTheme(
+}
+
+/** Colours change with the motion scheme's effects spring (as in Metrolist). */
+@Composable
+private fun animatedScheme(target: ColorScheme, spec: androidx.compose.animation.core.FiniteAnimationSpec<Float>): ColorScheme {
+    var from by remember { mutableStateOf(target) }
+    var to by remember { mutableStateOf(target) }
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(target) {
+        if (target == to) return@LaunchedEffect
+        from = lerpScheme(from, to, progress.value)
+        to = target
+        progress.snapTo(0f)
+        progress.animateTo(1f, spec)
+    }
+    return lerpScheme(from, to, progress.value)
+}
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun PicoChatTheme(content: @Composable () -> Unit) {
+    val container = AppContainer.instance
+    val settings = container.settings
+    val state = container.state
+
+    val mode by settings.collectAsState(Prefs.themeMode)
+    val fontKey by settings.collectAsState(Prefs.appFont)
+    val textScale by settings.collectAsState(Prefs.textScale)
+    val blurSetting by settings.collectAsState(Prefs.motionBlur)
+    val eco by state.ecoModeActive.collectFlowAsState()
+    val customFamily by CustomFontStore.family.collectFlowAsState()
+    val animLevel by settings.collectAsState(Prefs.animLevel)
+    val systemAnimsOff by rememberSystemAnimationsDisabled()
+    val lite = com.picochat.app.core.rememberLiteMode()
+
+    val dark = isDarkFor(mode, isSystemInDarkTheme())
+    val motionScheme = remember { androidx.compose.material3.MotionScheme.expressive() }
+    val noAnims = animLevel >= 2
+    val target = resolveColorScheme(dark)
+    // No animations: the colours change at once (no tween of the whole scheme on every change)
+    val animated = animatedScheme(target, motionScheme.defaultEffectsSpec())
+    val scheme = if (noAnims) target else animated
+    val expressiveFonts = rememberExpressiveFonts()
+    val typography = remember(fontKey, customFamily, expressiveFonts) {
+        appTypography(
+            FontCatalog.familyFor(fontKey, customFamily),
+            if (fontKey == FontCatalog.DEFAULT_KEY) expressiveFonts else null,
+        )
+    }
+    // Text drawn on canvases (charts, rings) is measured outside the theme: it reads the app font here
+    androidx.compose.runtime.SideEffect { CanvasFont.family = typography.labelMedium.fontFamily }
+    val reduced = systemAnimsOff || eco || lite || animLevel >= 1
+    val blurOn = blurSetting && !eco && !lite && animLevel == 0
+
+    // Material 3 Expressive, as Metrolist: expressive motion scheme (springs) for every component.
+    androidx.compose.material3.MaterialExpressiveTheme(
         colorScheme = scheme,
-        motionScheme = MotionScheme.expressive(),
-        shapes = PicoShapes,
-        typography = picoTypography(),
-        content = content,
-    )
+        typography = typography,
+        shapes = AppShapes,
+        motionScheme = motionScheme,
+    ) {
+        val indication = androidx.compose.material3.ripple()
+        CompositionLocalProvider(
+            LocalIsDarkTheme provides dark,
+            LocalReducedMotion provides reduced,
+            com.picochat.app.ui.theme.LocalNoAnimations provides noAnims,
+            LocalBlurEnabled provides blurOn,
+            LocalIndication provides indication,
+        ) {
+            AppTextScale(
+                scale = textScale.toFloat().coerceIn(AppConstants.TEXT_SCALE_MIN.toFloat(), AppConstants.TEXT_SCALE_MAX.toFloat()),
+                dark = dark,
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .onSizeChanged {
+                            M3Origin.rootWidth = it.width.toFloat()
+                            M3Origin.rootHeight = it.height.toFloat()
+                        }
+                        // Watches (never consumes) every press, so the next page can grow from it.
+                        .pointerInput(Unit) {
+                            awaitPointerEventScope {
+                                while (true) {
+                                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (e.type == PointerEventType.Press) {
+                                        e.changes.firstOrNull()?.let { M3Origin.notePress(it.position.x, it.position.y) }
+                                    }
+                                }
+                            }
+                        },
+                    color = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    content = content,
+                )
+            }
+        }
+    }
+}
+
+/** Component colours that follow the accent. */
+object AppComponentColors {
+    /** Calendar dialogs: tonal surface, tinted header, round selected day. */
+    @OptIn(ExperimentalMaterial3Api::class)
+    @Composable
+    fun datePicker(): DatePickerColors {
+        val cs = MaterialTheme.colorScheme
+        return DatePickerDefaults.colors(
+            containerColor = cs.surfaceContainerHigh,
+            headlineContentColor = cs.onPrimaryContainer,
+            selectedDayContainerColor = cs.primary,
+            selectedDayContentColor = cs.onPrimary,
+            todayContentColor = cs.primary,
+            todayDateBorderColor = cs.primary,
+            selectedYearContainerColor = cs.primary,
+            selectedYearContentColor = cs.onPrimary,
+            dayInSelectionRangeContainerColor = cs.primaryContainer,
+            dividerColor = Color.Transparent,
+        )
+    }
+}
+
+
+/** The app font for text drawn straight on a canvas, where no TextStyle of the theme reaches. */
+object CanvasFont {
+    var family: androidx.compose.ui.text.font.FontFamily? = null
 }

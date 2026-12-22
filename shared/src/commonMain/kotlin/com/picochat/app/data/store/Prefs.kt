@@ -38,6 +38,17 @@ class StringPref(key: String, default: String) : Pref<String>(key, default) {
     override fun encode(v: String): JsonElement = JsonPrimitive(v)
 }
 
+/** Accent colour: a key of the colour row ("purple") or "#RRGGBB". The first versions saved it as a number. */
+class AccentPref(key: String, default: String) : Pref<String>(key, default) {
+    override fun decode(e: JsonElement): String? {
+        val p = e.jsonPrimitive
+        if (p.isString) return p.contentOrNull
+        return p.intOrNull?.let { "#" + (it and 0xFFFFFF).toString(16).padStart(6, '0').uppercase() }
+    }
+
+    override fun encode(v: String): JsonElement = JsonPrimitive(v)
+}
+
 class BoolPref(key: String, default: Boolean) : Pref<Boolean>(key, default) {
     override fun decode(e: JsonElement) = e.jsonPrimitive.booleanOrNull
     override fun encode(v: Boolean): JsonElement = JsonPrimitive(v)
@@ -69,7 +80,8 @@ object Prefs {
 
     /** "system", "light" or "dark". */
     val themeMode = reg(StringPref("themeMode", "system"))
-    val accent = reg(IntPref("accent", 0xFF0F766E.toInt()))
+    /** Named colour or "#RRGGBB". A random one is picked on the first launch. */
+    val accent = reg(AccentPref("accent", "purple"))
     /** Language code, "" = follow the system. */
     val locale = reg(StringPref("locale", ""))
     val userName = reg(StringPref("userName", ""))
@@ -84,12 +96,10 @@ object Prefs {
     val hfEndpoint = reg(StringPref("hfEndpoint", DEFAULT_HF_ENDPOINT))
     val hfToken = reg(StringPref("hfToken", ""))
     /** Material You: colours taken from the wallpaper (Android 12+). */
-    val dynamicColor = reg(BoolPref("dynamicColor", true))
-    /** Colour algorithm for the accent colour: tonalSpot, vibrant, expressive, neutral, rainbow, fruitSalad, monochrome. */
-    val paletteStyle = reg(StringPref("paletteStyle", "tonalSpot"))
+    val dynamicColor = reg(BoolPref("dynamicColor", false))
     /** Pure black background in dark mode (OLED). */
     val pureBlack = reg(BoolPref("pureBlack", false))
-    /** GoogleSansFlex, Inter, Roboto, OpenSans or SpaceGrotesk. */
+    /** A key of FontCatalog (ui/theme), "" = the font of the system. */
     val appFont = reg(StringPref("appFont", "GoogleSansFlex"))
     /** Answers shown in a rounded card, code in boxes. */
     val boxedAnswers = reg(BoolPref("boxedAnswers", true))
@@ -106,8 +116,37 @@ object Prefs {
     val hapticFeedback = reg(BoolPref("hapticFeedback", true))
     /** Light that runs around the message box when the app starts. */
     val openingAnim = reg(BoolPref("openingAnim", true))
-    /** Energy saving: no animations. */
+    /** Energy saving, switched on by hand. The other triggers are in "Style" below. */
     val ecoMode = reg(BoolPref("ecoMode", false))
+
+    // ── Style, the same settings as LastStats ──
+    /** Second accent for the dark theme or the night hours, "" = the same one. */
+    val accentDark = reg(StringPref("accentDark", ""))
+    val useDayNightAccent = reg(BoolPref("useDayNightAccent", false))
+    val dayNightUseHours = reg(BoolPref("dayNightUseHours", false))
+    val dayStartHour = reg(IntPref("dayStartHour", 7))
+    val nightStartHour = reg(IntPref("nightStartHour", 20))
+    /** Font file imported by the person, base64, so a backup carries it. */
+    val customFontB64 = reg(StringPref("customFontB64", ""))
+    val customFontName = reg(StringPref("customFontName", ""))
+    /** mix, square, circle or shape:N. */
+    val imageShape = reg(StringPref("imageShape", "mix"))
+    val navLabels = reg(BoolPref("navLabels", true))
+    /** Tab bar style (NavStyle): classic, floating, docked, pill or minimal. */
+    val navStyle = reg(StringPref("navStyle", "classic"))
+    /** "auto", "on" (side rail) or "off" (bottom bar). */
+    val navLayout = reg(StringPref("navLayout", "auto"))
+    val railCollapsed = reg(BoolPref("railCollapsed", false))
+    val motionBlur = reg(BoolPref("motionBlur", true))
+    /** 0 full, 1 reduced, 2 none. */
+    val animLevel = reg(IntPref("animLevel", 0))
+    /** Mode for less powerful devices: "auto", "on" or "off". See LiteMode. */
+    val liteMode = reg(StringPref("liteMode", "auto"))
+    val ecoModeSystem = reg(BoolPref("ecoModeSystem", false))
+    val ecoModeAuto = reg(BoolPref("ecoModeAuto", false))
+    val ecoModeThreshold = reg(IntPref("ecoModeThreshold", 20))
+    /** Tab opened at launch (index in AppTab). */
+    val startupTab = reg(IntPref("startupTab", 0))
 
     // Chat
     val streamResponses = reg(BoolPref("streamResponses", true))
@@ -186,11 +225,16 @@ object Prefs {
     }
 
     fun resetAppearance() {
-        listOf(themeMode, accent, dynamicColor, boxedAnswers).forEach { it.resetToDefault() }
-        paletteStyle.resetToDefault()
-        pureBlack.resetToDefault()
-        appFont.resetToDefault()
+        val style = listOf<Pref<*>>(
+            themeMode, accent, accentDark, useDayNightAccent, dayNightUseHours, dayStartHour, nightStartHour,
+            dynamicColor, pureBlack, colorHarmony, appFont, textScale, imageShape, boxedAnswers, openingAnim,
+            navLabels, navStyle, navLayout, railCollapsed, hapticFeedback, motionBlur, animLevel, liteMode,
+        )
+        style.forEach { it.resetToDefault() }
     }
+
+    /** True when the person (or the first launch) has saved this setting. */
+    fun contains(p: Pref<*>): Boolean = p.key in raw
 
     fun resetChatSettings() {
         listOf(systemPrompt, temperature, maxTokens, contextSize, answerLength).forEach { it.resetToDefault() }
