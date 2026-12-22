@@ -1,5 +1,8 @@
 package com.picochat.app.domain
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.picochat.app.AppBootstrap
 import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.store.ChatStore
@@ -18,11 +21,14 @@ import kotlinx.coroutines.withContext
 object AppServices {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private val lock = Mutex()
-    private var loaded = false
+
+    /** Everything is loaded. Reading it in a composable makes the UI follow it. */
+    var ready by mutableStateOf(false)
+        private set
 
     /** Loads the settings, chats, memory, models and texts, then starts the services. Later calls do nothing. */
     suspend fun load() = lock.withLock {
-        if (loaded) return@withLock
+        if (ready) return@withLock
         AppBootstrap.start()
         withContext(Dispatchers.Default) {
             ChatStore.load()
@@ -32,7 +38,7 @@ object AppServices {
             Attachments.clearCache()
         }
         start()
-        loaded = true
+        ready = true
     }
 
     private fun start() {

@@ -83,6 +83,10 @@ compose.desktop {
                 packageBuildVersion = macVersionName
                 dmgPackageVersion = macVersionName
                 minimumSystemVersion = "12.0"
+                // macOS closes an app that opens the microphone without saying why
+                infoPlist {
+                    extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>Voice input for your messages.</string>"
+                }
             }
             linux {
                 iconFile.set(project.file("icons/icon.png"))
