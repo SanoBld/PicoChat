@@ -46,17 +46,3 @@ object BackgroundService {
         }
     }
 }
-
-/** Services that run as long as the app. Called once, when the settings and the models are loaded. */
-object AppServices {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private var started = false
-
-    fun start() {
-        if (started) return
-        started = true
-        NotifService.attach(scope)
-        BackgroundService.attach(scope)
-        if (Prefs.locationEnabled.value) scope.launch { LocationService.refresh() }
-    }
-}
