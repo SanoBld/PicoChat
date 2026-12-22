@@ -1,5 +1,6 @@
 package com.picochat.app.ui.screens.intro
 
+import com.picochat.app.data.model.recommendedModels
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing

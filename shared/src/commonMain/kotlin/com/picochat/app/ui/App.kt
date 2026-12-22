@@ -12,7 +12,7 @@ import com.picochat.app.AppBootstrap
 import com.picochat.app.core.LocaleManager
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
-import com.picochat.app.data.store.collectAsState
+import androidx.compose.runtime.collectAsState
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.ui.components.M3OverlayHost
 import com.picochat.app.ui.navigation.AppNavigation

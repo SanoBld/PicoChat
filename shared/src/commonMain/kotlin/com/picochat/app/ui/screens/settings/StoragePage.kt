@@ -27,7 +27,7 @@ import com.picochat.app.core.tx
 import com.picochat.app.data.model.formatBytes
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.Prefs
-import com.picochat.app.data.store.collectAsState
+import androidx.compose.runtime.collectAsState
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.domain.ResetManager
 import com.picochat.app.l10n.tr

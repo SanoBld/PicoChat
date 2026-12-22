@@ -79,7 +79,7 @@ import com.picochat.app.ui.theme.FontCatalog
 import com.picochat.app.ui.theme.accentFromString
 import com.picochat.app.ui.theme.buildAppScheme
 import com.picochat.app.ui.theme.colorToHex
-import com.picochat.app.util.pickFile
+import com.picochat.app.util.FilePick
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
@@ -163,8 +163,8 @@ fun AppearancePage(nav: NavController) {
                     subtitle = tx("font_import_s"),
                     onClick = {
                         scope.launch {
-                            val file = pickFile(listOf("ttf", "otf")) ?: return@launch
-                            val err = CustomFontStore.import(settings, file.bytes, file.name)
+                            val file = FilePick.open(listOf("ttf", "otf")).firstOrNull() ?: return@launch
+                            val err = CustomFontStore.import(settings, file.bytes(), file.name)
                             if (err == null) settings.put(Prefs.appFont, CustomFontStore.FAMILY)
                             else M3Overlay.toast(tx("font_bad"))
                         }

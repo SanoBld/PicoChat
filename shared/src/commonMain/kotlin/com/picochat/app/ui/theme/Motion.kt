@@ -170,12 +170,12 @@ object M3Origin {
     /** When [rect] was set: an origin older than a moment belongs to another gesture. */
     var setAtMs: Long = 0L
 
-    fun fresh(): Boolean = rect != null && kotlinx.datetime.Clock.System.now().toEpochMilliseconds() - setAtMs < 1500
+    fun fresh(): Boolean = rect != null && com.picochat.app.util.nowMillis() - setAtMs < 1500
 
     /** Remembers the last finger-down point. Called from the root of the theme for every press. */
     fun notePress(x: Float, y: Float) {
         rect = Rect(x - 1f, y - 1f, x + 1f, y + 1f)
-        setAtMs = kotlinx.datetime.Clock.System.now().toEpochMilliseconds()
+        setAtMs = com.picochat.app.util.nowMillis()
     }
     var rootWidth: Float = 0f
     var rootHeight: Float = 0f

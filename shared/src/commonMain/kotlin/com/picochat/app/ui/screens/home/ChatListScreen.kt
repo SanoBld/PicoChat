@@ -43,7 +43,7 @@ import com.picochat.app.core.M3Haptic
 import com.picochat.app.core.text
 import com.picochat.app.data.model.Conversation
 import com.picochat.app.data.store.ChatStore
-import com.picochat.app.data.store.collectAsState
+import androidx.compose.runtime.collectAsState
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.M3Corners
 import com.picochat.app.ui.components.M3DialogButtons
