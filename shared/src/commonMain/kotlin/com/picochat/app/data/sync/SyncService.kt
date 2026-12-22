@@ -7,6 +7,7 @@ import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.updatedMillis
+import com.picochat.app.domain.BackgroundService
 import com.picochat.app.util.Disk
 import com.picochat.app.util.at
 import com.picochat.app.util.list
@@ -185,6 +186,7 @@ object SyncService {
         _lastError.value = null
         crypto = SyncCrypto.of(_config.value.secret)
         _running.value = true
+        tellBackground()
         network = scope.launch(Dispatchers.IO) { runNetwork() }
     }
 
@@ -206,6 +208,7 @@ object SyncService {
         crypto = null
         _port.value = null
         _devices.value = emptyList()
+        tellBackground()
     }
 
     private suspend fun closeQuietly(p: Peer) {
@@ -408,6 +411,12 @@ object SyncService {
             val connected = peers.values.filter { it.ready }.map { SyncDevice(it.id, it.name, it.address, 0, true, 0L) }
             connected + seen.values.filter { s -> connected.none { it.id == s.id } }.map { it.copy(connected = false, lastSeen = 0L) }
         }.sortedWith(compareByDescending<SyncDevice> { it.connected }.thenBy { it.name })
+        tellBackground()
+    }
+
+    /** The background service stays on while a group is set up. */
+    private fun tellBackground() {
+        BackgroundService.syncDevices.value = if (configured) connectedCount else null
     }
 
     // ---- Connections

@@ -13,9 +13,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.sync.SyncService
+import com.picochat.app.domain.AppServices
+import com.picochat.app.domain.Attachments
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.l10n.Strings
 import com.picochat.app.ui.screens.home.HomeScreen
@@ -38,9 +42,13 @@ fun App() {
             ChatStore.load()
             MemoryStore.load()
             ModelManager.init()
+            CloudStore.load()
+            Attachments.clearCache()
         }
         Strings.load()
         Strings.setLanguage(Prefs.locale.value.ifEmpty { systemLanguage() })
+        SyncService.init()
+        AppServices.start()
         ready = true
     }
     val stage = when {
