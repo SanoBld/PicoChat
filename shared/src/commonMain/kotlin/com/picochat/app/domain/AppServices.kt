@@ -44,6 +44,7 @@ object AppServices {
 
     private fun start() {
         connectChat()
+        SyncService.init()
         NotifService.attach(scope)
         BackgroundService.attach(scope)
         if (Prefs.locationEnabled.value) scope.launch { LocationService.refresh() }
