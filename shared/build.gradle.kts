@@ -97,6 +97,7 @@ kotlin {
             implementation(compose.components.resources)
             implementation(libs.coroutines.core)
             implementation(libs.serialization.json)
+            implementation(libs.datetime)
             implementation(libs.okio)
             implementation(libs.materialkolor)
             // Material 3 Expressive shapes (RoundedPolygon, Morph)
