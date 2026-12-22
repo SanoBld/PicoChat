@@ -67,8 +67,9 @@ class ToolsTest {
             <a class="result__snippet" href="#">Some <b>text</b></a>"""
         val r = WebSearch.parseDuckDuckGo(ddg).single()
         assertEquals(listOf("A & B", "Some text", "https://www.a.org/x", "a.org"), listOf(r.title, r.snippet, r.url, r.domain))
-        val bing = """<li class="b_algo"><h2><a href="https://b.org/">Bee</a></h2><p>Buzz</p></li>"""
+        val bing = """<li class="b_algo"><h2><a href="https://b.org/">Bee</a></h2><p>2 days ago &#0183;&#32;it&#x27;s</p></li>"""
         assertEquals("https://b.org/", WebSearch.parseBing(bing).single().url)
+        assertEquals("2 days ago · it's", WebSearch.parseBing(bing).single().snippet)
         assertEquals("[1] A & B\nSome text\nhttps://www.a.org/x", WebSearch.format(listOf(r), 500))
     }
 
