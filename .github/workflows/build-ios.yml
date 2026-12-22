@@ -66,6 +66,7 @@ jobs:
         if: failure()
         shell: bash
         run: |
+          touch build.log
           {
             echo '### Build errors'
             echo '```'
