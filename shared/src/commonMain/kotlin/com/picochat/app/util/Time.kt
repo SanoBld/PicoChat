@@ -32,6 +32,9 @@ fun isoFromMillis(ms: Long): String {
 
 fun nowIso(): String = isoFromMillis(nowMillis())
 
+/** Local hour of the day, 0 to 23. */
+fun currentHour(): Int = localDateTimeString().substring(11, 13).toInt()
+
 /**
  * Milliseconds of an ISO-8601 date. Dates without a zone (the Flutter app wrote those) are local time.
  * 0 when the text is not a date.
@@ -47,6 +50,3 @@ fun utcOffset(): String {
     fun p(n: Int) = n.toString().padStart(2, '0')
     return (if (s < 0) "-" else "+") + p(minutes / 60) + ":" + p(minutes % 60)
 }
-
-/** Local hour of the day, 0 to 23. */
-fun currentHour(): Int = localDateTimeString().substring(11, 13).toInt()

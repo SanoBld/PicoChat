@@ -1,5 +1,6 @@
 package com.picochat.app.ui.components
 
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.Image
 import com.picochat.app.ui.theme.m3Clickable
 import androidx.compose.foundation.background

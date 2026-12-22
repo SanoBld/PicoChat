@@ -2,20 +2,12 @@ package com.picochat.app.core
 
 private fun s(key: String): String = StringTable.get(key)
 
-private val lfmKeep = Regex(
-    "^(svc_|lfm_|faq_lfm_|faq_lb_|conn_|sw_|key_|img_src_lastfm|ui_to_last_fm|ui_view_on_last_fm|" +
-        "ui_source_last_fm|ui_original_text|wl_|about_legal_marks|acct_switch|merge_|yr_world_|yr_song_|yr_gem_)"
-)
-
 private val nonKeyChars = Regex("[^a-z0-9_]")
 
 /** Keyed UI string with optional {name} arguments. Falls back to the key itself. */
 fun tx(key: String, args: Map<String, String>? = null): String {
     val table = "tx_" + key.lowercase().replace(nonKeyChars, "_")
     var out = StringTable.getOrNull(table) ?: key
-    if (DataSource.lb && out.contains("Last.fm") && !lfmKeep.containsMatchIn(key)) {
-        out = out.replace("Last.fm", "ListenBrainz")
-    }
     args?.forEach { (k, v) -> out = out.replace("{$k}", v) }
     return out
 }

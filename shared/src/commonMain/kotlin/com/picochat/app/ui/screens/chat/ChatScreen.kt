@@ -1,5 +1,6 @@
 package com.picochat.app.ui.screens.chat
 
+import com.picochat.app.util.platformName
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,7 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState as collectFlowAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
+import androidx.compose.ui.input.key.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -126,7 +127,6 @@ fun ChatScreen(
                 title = chat?.title?.ifBlank { null } ?: tr("new_chat"),
                 subtitle = active?.displayName ?: tr("demo_model"),
                 onBack = onBack,
-                modifier = Modifier.statusBarsPadding(),
             )
         },
         bottomBar = {

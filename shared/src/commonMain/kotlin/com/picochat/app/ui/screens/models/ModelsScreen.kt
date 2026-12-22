@@ -1,5 +1,6 @@
 package com.picochat.app.ui.screens.models
 
+import com.picochat.app.data.model.recommendedModels
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +37,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -58,7 +58,7 @@ import com.picochat.app.data.model.InstalledModel
 import com.picochat.app.data.model.RecommendedModel
 import com.picochat.app.data.model.formatBytes
 import com.picochat.app.data.store.Prefs
-import com.picochat.app.data.store.collectAsState
+import androidx.compose.runtime.collectAsState
 import com.picochat.app.domain.DownloadState
 import com.picochat.app.domain.DownloadTask
 import com.picochat.app.domain.ModelManager
