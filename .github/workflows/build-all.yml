@@ -1,61 +1,61 @@
 name: Build PicoChat
 
-# Runs on every push touching app code: builds all platforms for verification only
-# (no GitHub Release; releases are handled by release.yml).
+# Runs automatically on every push touching app code. It builds every platform for
+# verification, without creating a GitHub Release.
+# (Releases are handled separately by release.yml on tag push.)
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
     paths:
-      - 'shared/**'
       - 'androidApp/**'
-      - 'desktopApp/**'
-      - 'iosApp/**'
       - 'llama/**'
       - 'native/**'
+      - 'shared/**'
+      - 'desktopApp/**'
+      - 'iosApp/**'
       - 'gradle/**'
-      - '*.gradle.kts'
+      - '*.kts'
       - 'gradle.properties'
-      - '.github/workflows/build-*.yml'
+      - 'version.properties'
+      - '.github/workflows/build-android.yml'
+      - '.github/workflows/build-desktop.yml'
+      - '.github/workflows/build-ios.yml'
   workflow_dispatch: {}
 
+# Cancel an in-progress run if a newer push arrives, saves CI minutes.
 concurrency:
   group: build-all-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  # Skips automated commits that contain "[skip ci]" (release.yml's version bump).
+  # Skips automated commits that contain "[skip ci]" in their message
+  # (e.g. release.yml's version-bump commit).
   check-skip:
     runs-on: ubuntu-latest
     outputs:
       skip: ${{ steps.check.outputs.skip }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 2
       - id: check
         run: |
           MSG=$(git log -1 --pretty=%B)
-          if [[ "$MSG" == *"[skip ci]"* ]]; then echo "skip=true" >> "$GITHUB_OUTPUT"; else echo "skip=false" >> "$GITHUB_OUTPUT"; fi
+          if [[ "$MSG" == *"[skip ci]"* ]]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
 
   android:
     needs: check-skip
     if: needs.check-skip.outputs.skip != 'true'
     uses: ./.github/workflows/build-android.yml
 
-  windows:
+  desktop:
     needs: check-skip
     if: needs.check-skip.outputs.skip != 'true'
-    uses: ./.github/workflows/build-windows.yml
-
-  macos:
-    needs: check-skip
-    if: needs.check-skip.outputs.skip != 'true'
-    uses: ./.github/workflows/build-macos.yml
-
-  linux:
-    needs: check-skip
-    if: needs.check-skip.outputs.skip != 'true'
-    uses: ./.github/workflows/build-linux.yml
+    uses: ./.github/workflows/build-desktop.yml
 
   ios:
     needs: check-skip

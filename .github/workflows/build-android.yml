@@ -1,8 +1,9 @@
 name: Build Android
 
-# Reusable (called by build-all.yml / release.yml) and runnable by hand.
-# Builds once, then uploads the universal APK and one APK per CPU architecture.
-# File names are what the in-app updater looks for: do not rename them.
+# Reusable: called by build-all.yml / release.yml, also runnable manually.
+# One Gradle run builds the universal APK and one APK per CPU architecture.
+# File names are the same as LastStats: the release notes, update.json and any
+# in-app updater rely on them, so don't rename them.
 on:
   workflow_call:
     inputs:
@@ -23,43 +24,56 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Make gradlew executable
-        run: chmod +x gradlew
-      - uses: actions/setup-java@v4
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v5
         with:
-          distribution: temurin
+          distribution: 'temurin'
           java-version: '21'
-      - uses: gradle/actions/setup-gradle@v4
 
-      # llama.cpp is compiled with NDK 29 (see llama/build.gradle.kts).
-      - name: Accept licenses and install NDK / CMake
-        shell: bash
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      # llama.cpp is compiled with this NDK and CMake (see llama/build.gradle.kts).
+      - name: Install NDK and CMake
         run: |
-          SDK="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
-          SDKM="$SDK/cmdline-tools/latest/bin/sdkmanager"
+          SDKM="${ANDROID_HOME:-/usr/local/lib/android/sdk}/cmdline-tools/latest/bin/sdkmanager"
           yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" "ndk;29.0.13113456" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0" > /dev/null
+          "$SDKM" "ndk;29.0.14206865" "cmake;3.22.1" > /dev/null
 
+      # No version given = dev build: never claim to be a real release.
       - name: Build release APKs
         shell: bash
         env:
           IN_VERSION: ${{ inputs.version }}
         run: |
           VERSION="${IN_VERSION:-0.0.0-dev.${{ github.run_number }}}"
-          for attempt in 1 2 3; do
-            if ./gradlew :androidApp:assembleRelease -Ppico.android=true -PversionName="$VERSION" -PversionCode=${{ github.run_number }} --no-daemon --stacktrace; then exit 0; fi
-            echo "Attempt $attempt failed, retrying in 20 s..."
-            sleep 20
-          done
-          exit 1
+          set -o pipefail
+          ./gradlew :androidApp:assembleRelease -Ppico.android=true -PabiSplits=true \
+            -PversionName="$VERSION" -PversionCode=${{ github.run_number }} \
+            --no-daemon 2>&1 | tee build.log
+
+      # Short list of the real errors, shown on the run summary page.
+      - name: Show errors
+        if: failure()
+        shell: bash
+        run: |
+          {
+            echo '### Build errors'
+            echo '```'
+            grep -E '^e: |: error: ' build.log | sed -E 's#^e: ##; s#(file://)?[^ ]*/(shared|androidApp|desktopApp|llama|iosApp)/#\2/#' | awk '!seen[$0]++' | head -80
+            grep -E 'What went wrong' -A2 build.log | head -12
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
       - name: Collect APKs
         shell: bash
         run: |
-          ls -la androidApp/build/outputs/apk/release
+          mkdir -p dist
           for abi in universal arm64-v8a armeabi-v7a x86_64; do
-            ./gradlew collectFile -PfileDir=androidApp/build/outputs/apk/release -PfileSrc=androidApp-$abi-release.apk -PfileName=app-$abi-release.apk --no-daemon -q
+            cp "androidApp/build/outputs/apk/release/androidApp-$abi-release.apk" "dist/app-$abi-release.apk"
           done
           ls -la dist
 
@@ -67,4 +81,3 @@ jobs:
         with:
           name: android-apks
           path: dist/*.apk
-          if-no-files-found: error
