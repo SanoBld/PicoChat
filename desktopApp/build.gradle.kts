@@ -34,6 +34,9 @@ kotlin {
 dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
+    // Title bar drawn with the app theme (Linux)
+    implementation(libs.compose.material3)
+    implementation(compose.materialIconsExtended)
     // Windows: colours the native title bar with the app theme (DWM)
     implementation(libs.jna)
 }
