@@ -32,3 +32,6 @@ key.properties
 *.jks
 *.keystore
 !debug.keystore
+
+# Prebuilt iOS libraries (native/ios/fetch-frameworks.sh)
+native/ios/frameworks/
