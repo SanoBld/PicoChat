@@ -48,8 +48,9 @@ AppImage / zip (x64, arm64), macOS dmg + zip (arm64, x64), unsigned iOS ipa.
 
 ## Design
 
-Material 3 Expressive without experimental APIs: own spring specs (`ui/theme/Motion.kt`), shape scale (`Shapes.kt`),
-Material You colours through `dynamicColorScheme()` (Android 12+, seed colour elsewhere).
+`MaterialExpressiveTheme` + `MotionScheme.expressive()` (Compose Multiplatform 1.12, Material 3 1.5 alphas).
+Colours: Material You wallpaper colours on Android 12+ (`systemColorScheme()`), otherwise a MaterialKolor palette built from the accent colour
+(`ui/theme/Theme.kt`). Navigation: bar (phone), rail (tablet), rail + list + chat (wide window).
 
 ## Languages
 

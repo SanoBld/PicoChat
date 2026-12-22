@@ -6,7 +6,7 @@ import androidx.compose.material3.dynamicDarkColorScheme
 import androidx.compose.material3.dynamicLightColorScheme
 import com.picochat.app.util.AndroidContext
 
-actual fun dynamicColorScheme(dark: Boolean): ColorScheme? {
+actual fun systemColorScheme(dark: Boolean): ColorScheme? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return null
     val ctx = AndroidContext.app
     return if (dark) dynamicDarkColorScheme(ctx) else dynamicLightColorScheme(ctx)

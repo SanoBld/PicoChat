@@ -1,1 +1,1 @@
-shared/src/commonMain/kotlin/com/picochat/app/data/store/ResetManager.kt
+shared/src/commonMain/kotlin/com/picochat/app/ui/screens/home/Sidebar.kt

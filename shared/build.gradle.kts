@@ -60,6 +60,7 @@ kotlin {
             implementation(libs.coroutines.core)
             implementation(libs.serialization.json)
             implementation(libs.okio)
+            implementation(libs.materialkolor)
             implementation(libs.ktor.core)
             implementation(libs.coil.compose)
             implementation(libs.coil.svg)

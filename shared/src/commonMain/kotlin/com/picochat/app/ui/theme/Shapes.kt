@@ -6,11 +6,11 @@ import androidx.compose.ui.unit.dp
 
 /** Expressive shape scale: rounder than the Material 3 baseline. */
 val PicoShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(20.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(40.dp),
+    extraSmall = RoundedCornerShape(8.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(26.dp),
+    extraLarge = RoundedCornerShape(36.dp),
 )
 
 /** The user's message: a big rounded bubble with a small tail corner. */

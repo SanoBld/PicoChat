@@ -25,9 +25,9 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Stop
@@ -65,8 +65,6 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalClipboardManager
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.picochat.app.data.model.ChatMessage
@@ -77,6 +75,7 @@ import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.MarkdownLite
+import com.picochat.app.ui.components.copyToClipboard
 import com.picochat.app.ui.theme.AnswerBoxShape
 import com.picochat.app.ui.theme.PicoMotion
 import com.picochat.app.ui.theme.UserBubbleShape
@@ -88,8 +87,7 @@ import kotlinx.serialization.json.longOrNull
 @Composable
 fun ChatScreen(
     chatId: String?,
-    showMenu: Boolean,
-    onMenu: () -> Unit,
+    onBack: (() -> Unit)?,
     onOpenModels: () -> Unit,
     onChatCreated: (String) -> Unit,
 ) {
@@ -125,7 +123,7 @@ fun ChatScreen(
                         )
                     }
                 },
-                navigationIcon = { if (showMenu) IconButton(onClick = onMenu) { Icon(Icons.Default.Menu, contentDescription = null) } },
+                navigationIcon = { if (onBack != null) IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) } },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
@@ -318,9 +316,8 @@ private fun MessageItem(m: ChatMessage, showActions: Boolean, streaming: Boolean
         }
         if (m.stopped) Text(tr("stopped"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (showActions) {
-            val clipboard = LocalClipboardManager.current
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { clipboard.setText(AnnotatedString(m.text)) }) { Icon(Icons.Default.ContentCopy, contentDescription = tr("copy")) }
+                IconButton(onClick = { copyToClipboard(m.text) }) { Icon(Icons.Default.ContentCopy, contentDescription = tr("copy")) }
                 IconButton(onClick = onRegenerate) { Icon(Icons.Default.Refresh, contentDescription = tr("regenerate")) }
                 speedLabel(m)?.let {
                     Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 4.dp))
