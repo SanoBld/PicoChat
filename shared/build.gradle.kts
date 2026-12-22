@@ -1,15 +1,45 @@
+import java.util.Properties
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 plugins {
     alias(libs.plugins.kotlin.multiplatform)
+    alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
 }
 
-// Set in settings.gradle.kts: false when the Android SDK is not available.
-val androidEnabled = gradle.extra["picoAndroid"] as Boolean
-if (androidEnabled) apply(plugin = "com.android.library")
+val versionProps = Properties().apply {
+    rootProject.file("version.properties").inputStream().use { load(it) }
+}
+val appVersionName: String =
+    providers.gradleProperty("versionName").orNull ?: versionProps.getProperty("VERSION_NAME")
+val appVersionCode: Int =
+    providers.gradleProperty("versionCode").orNull?.toInt() ?: versionProps.getProperty("VERSION_CODE").toInt()
+
+// Version for every platform, written as a Kotlin file (used by AppInfo).
+val buildInfoDir = layout.buildDirectory.dir("generated/buildinfo")
+val generateBuildInfo = tasks.register("generateBuildInfo") {
+    val name = appVersionName
+    val code = appVersionCode
+    val out = buildInfoDir
+    inputs.property("versionName", name)
+    inputs.property("versionCode", code)
+    outputs.dir(out)
+    doLast {
+        val dir = out.get().asFile.resolve("com/picochat/app/util")
+        dir.mkdirs()
+        dir.resolve("BuildInfo.kt").writeText(
+            "package com.picochat.app.util\n\n" +
+                "object BuildInfo {\n" +
+                "    const val VERSION_NAME = \"$name\"\n" +
+                "    const val VERSION_CODE = $code\n" +
+                "}\n",
+        )
+    }
+}
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
 kotlin {
@@ -19,17 +49,28 @@ kotlin {
         common {
             group("jvmCommon") {
                 withJvm()
-                withAndroidTarget()
+                withCompilations { it.platformType == KotlinPlatformType.androidJvm }
             }
         }
     }
 
-    if (androidEnabled) {
-        androidTarget {
-            compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) }
-        }
+    compilerOptions {
+        freeCompilerArgs.add("-Xexpect-actual-classes")
     }
-    jvm("desktop")
+
+    android {
+        namespace = "com.picochat.shared"
+        compileSdk {
+            version = release(37) { minorApiLevel = 2 }
+        }
+        minSdk = 26
+        // Needed so that the Compose resources are packaged in the Android library.
+        androidResources.enable = true
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    }
+    jvm("desktop") {
+        compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
+    }
     listOf(iosArm64(), iosSimulatorArm64()).forEach {
         it.binaries.framework {
             baseName = "Shared"
@@ -38,22 +79,19 @@ kotlin {
     }
 
     sourceSets {
-        if (androidEnabled) {
-            named("androidMain") {
-                dependencies {
-                    implementation(libs.androidx.activity.compose)
-                    implementation(libs.androidx.core.ktx)
-                    implementation(libs.androidx.work)
-                    implementation(libs.coroutines.android)
-                    implementation(libs.pdfbox.android)
-                }
-            }
+        androidMain.dependencies {
+            implementation(libs.androidx.activity.compose)
+            implementation(libs.androidx.core.ktx)
+            implementation(libs.androidx.work)
+            implementation(libs.coroutines.android)
+            implementation(libs.pdfbox.android)
         }
 
+        commonMain { kotlin.srcDir(files(buildInfoDir).builtBy(generateBuildInfo)) }
         commonMain.dependencies {
             implementation(compose.runtime)
             implementation(compose.foundation)
-            implementation(compose.material3)
+            implementation(libs.compose.material3)
             implementation(compose.materialIconsExtended)
             implementation(compose.ui)
             implementation(compose.components.resources)
@@ -62,6 +100,8 @@ kotlin {
             implementation(libs.okio)
             implementation(libs.materialkolor)
             implementation(libs.datetime)
+            // Material 3 Expressive shapes (RoundedPolygon, Morph)
+            implementation(libs.androidx.graphics.shapes)
             implementation(libs.ktor.core)
             // Device sync: a small WebSocket server + client and a UDP beacon, all encrypted
             implementation(libs.ktor.cio)
@@ -91,18 +131,6 @@ kotlin {
             implementation(kotlin("test"))
             implementation(libs.coroutines.test)
             implementation(libs.ktor.mock)
-        }
-    }
-}
-
-if (androidEnabled) {
-    extensions.configure<com.android.build.api.dsl.LibraryExtension>("android") {
-        namespace = "com.picochat.shared"
-        compileSdk = 36
-        defaultConfig { minSdk = 26 }
-        compileOptions {
-            sourceCompatibility = JavaVersion.VERSION_17
-            targetCompatibility = JavaVersion.VERSION_17
         }
     }
 }
