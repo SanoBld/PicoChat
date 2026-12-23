@@ -63,7 +63,6 @@ object SyncPrefs {
         "pc_image_shape" to "imageShape",
         "pc_haptic_feedback" to "hapticFeedback",
         "pc_shapes" to "materialShapes",
-        "pc_opening_anim" to "openingAnim",
         "pc_eco_mode" to "ecoMode",
         "pc_boxed_answers" to "boxedAnswers",
         "pc_locale" to "locale",
