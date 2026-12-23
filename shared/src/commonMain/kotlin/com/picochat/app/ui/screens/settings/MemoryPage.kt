@@ -84,7 +84,7 @@ fun MemoryPage(nav: NavController, onBack: (() -> Unit)? = { nav.pop() }) {
         SettingsSection(tr("memory_title")) {
             row { SettingSwitchRow(Icons.Rounded.Psychology, tr("memory_enable"), Prefs.memoryEnabled.value, { Prefs.memoryEnabled.set(it) }) }
             row {
-                AutoChoiceRow(Icons.Rounded.Numbers, tr("mem_limit"), Prefs.memoryLimit, listOf(5, 10, 15, 25, 30, 50, 0), recommended?.second?.memories, tr("mem_limit_sub")) {
+                AutoChoiceRow(Icons.Rounded.Numbers, tr("mem_limit"), Prefs.memoryLimit, listOf(5, 10, 15, 25, 30, 50, 0), recommended?.forEffort?.memories, tr("mem_limit_sub")) {
                     if (it == 0) tr("mem_all") else "$it"
                 }
             }

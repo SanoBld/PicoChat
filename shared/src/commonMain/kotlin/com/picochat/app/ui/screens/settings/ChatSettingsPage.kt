@@ -51,7 +51,7 @@ internal enum class WritingStyle(val temperature: Double, val label: String) {
 fun ChatSettingsPage(nav: NavController) {
     var resetting by remember { mutableStateOf(false) }
     val recommended by rememberRecommended()
-    val best = recommended?.second
+    val best = recommended?.forEffort
     SettingsPageFrame(nav, tr("set_chat")) {
         RecommendedSection(recommended)
         SettingsSection(tr("cs_behaviour")) {

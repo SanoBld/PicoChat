@@ -68,6 +68,15 @@ data class TunedModel(
     val activeBytes: Long get() = if ((info?.experts ?: 0) > 0) sizeBytes / 6 else sizeBytes
 }
 
+/** What the settings show. [model]: the AI in use, null when there is none yet. */
+data class Recommendation(
+    val model: TunedModel?,
+    /** With every setting on automatic. */
+    val best: Tuned,
+    /** With the effort chosen by the person: the automatic value of the other settings. */
+    val forEffort: Tuned,
+)
+
 /**
  * The recommended value of every setting for the AI and the device in use, and the value to really use: the recommended
  * one, unless the person set another. Nothing else reads these settings from Prefs.
@@ -113,14 +122,16 @@ object Tuning {
         }
     }
 
-    /** The recommended values for the AI in use, and that AI (null when there is none yet). Reads a file: not on the main thread. */
-    fun recommended(): Pair<TunedModel?, Tuned> {
+    /** The recommended values for the AI in use. Reads a file: not on the main thread. */
+    fun recommended(): Recommendation {
         val memory = DeviceMemory.ofThisDevice()
         val model = CloudStore.active()?.let { AnswerModel.Cloud(it) } ?: ModelManager.activeModel()?.let { AnswerModel.Local(it) }
         val described = model?.let { describe(it, memory) }
-        val best = recommend(described ?: TunedModel(""), memory, Effort.chosen(), saving = isSaving())
-        val context = (model as? AnswerModel.Local)?.let { ModelFit.context(it.model, best.contextTokens, memory) } ?: best.contextTokens
-        return described to best.copy(contextTokens = context)
+        fun forEffort(chosen: Effort?): Tuned {
+            val best = recommend(described ?: TunedModel(""), memory, chosen, saving = isSaving())
+            return best.copy(contextTokens = (model as? AnswerModel.Local)?.let { ModelFit.context(it.model, best.contextTokens, memory) } ?: best.contextTokens)
+        }
+        return Recommendation(described, forEffort(null), forEffort(Effort.chosen()))
     }
 
     /** Minutes before the local AI leaves the memory: a phone needs it back sooner. */

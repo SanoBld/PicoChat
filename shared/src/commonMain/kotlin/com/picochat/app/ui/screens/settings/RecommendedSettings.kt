@@ -21,8 +21,8 @@ import com.picochat.app.data.store.Pref
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.Effort
 import com.picochat.app.domain.ModelManager
+import com.picochat.app.domain.Recommendation
 import com.picochat.app.domain.Tuned
-import com.picochat.app.domain.TunedModel
 import com.picochat.app.domain.Tuning
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.M3Overlay
@@ -34,11 +34,11 @@ private const val AUTO = "auto"
 
 /** The AI in use and its recommended settings. Null for a moment: the file of the AI has to be read. */
 @Composable
-internal fun rememberRecommended(): State<Pair<TunedModel?, Tuned>?> {
+internal fun rememberRecommended(): State<Recommendation?> {
     val installed by ModelManager.installed.collectAsState()
     val saving by (AppContainer.instanceOrNull?.state?.ecoModeActive ?: MutableStateFlow(false)).collectAsState()
     val inUse = listOf(Prefs.activeModelId.value, Prefs.cloudEnabled.value, Prefs.activeCloud.value, Prefs.effort.value, Prefs.engineKvCompress.value)
-    return produceState<Pair<TunedModel?, Tuned>?>(null, installed, saving, inUse) {
+    return produceState<Recommendation?>(null, installed, saving, inUse) {
         value = withContext(Dispatchers.Default) { Tuning.recommended() }
     }
 }
@@ -56,15 +56,15 @@ internal fun autoOption(value: String? = null) = ChoiceOption(AUTO, tr("auto_rec
 
 /** Top of the page: what was chosen for this AI, and the way back to it. */
 @Composable
-internal fun RecommendedSection(best: Pair<TunedModel?, Tuned>?) {
+internal fun RecommendedSection(best: Recommendation?) {
     val untouched = Prefs.isAllAutomatic
     SettingsSection("") {
         row {
-            val model = best?.first
+            val model = best?.model
             SettingTile(
                 title = if (model == null) tr("rec_title") else tr("rec_title_for", mapOf("model" to model.name)),
                 icon = Icons.Rounded.AutoAwesome,
-                subtitle = best?.second?.let { summary(it) } ?: tr("rec_wait"),
+                subtitle = best?.best?.let { summary(it) } ?: tr("rec_wait"),
                 trailing = if (untouched) ({ Icon(Icons.Rounded.CheckCircle, null, tint = MaterialTheme.colorScheme.primary) }) else null,
             )
         }
