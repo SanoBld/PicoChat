@@ -6,16 +6,19 @@ import com.picochat.llama.TokenCallback
 actual fun createEngine(): InferenceEngine = LlamaEngine(JniLlama)
 
 private object JniLlama : LlamaNative {
-    override fun load(path: String, projector: String?, contextSize: Int): Long {
+    override fun load(path: String, projector: String?, setup: LlamaSetup): Long {
         check(LlamaBridge.isAvailable) { "Native engine not available: ${LlamaBridge.loadError}" }
-        return LlamaBridge.nativeLoad(path.encodeToByteArray(), projector?.encodeToByteArray(), contextSize, 0)
+        return LlamaBridge.nativeLoad(path.encodeToByteArray(), projector?.encodeToByteArray(), setup.contextSize, setup.threads, setup.gpu, setup.compress)
     }
 
+    override fun summary(handle: Long) = LlamaBridge.nativeSummary(handle)
     override fun hasVision(handle: Long) = LlamaBridge.nativeHasVision(handle)
 
     override fun generate(handle: Long, prompt: LlamaPrompt, options: GenerationOptions, onText: (String) -> Boolean) =
         LlamaBridge.nativeGenerate(
-            handle, prompt.roles.toBytes(), prompt.contents.toBytes(), prompt.images.toBytes(), options.temperature, options.maxTokens,
+            handle, prompt.roles.toBytes(), prompt.contents.toBytes(), prompt.images.toBytes(), options.temperature,
+            options.sampling.topK, options.sampling.topP, options.sampling.minP, options.sampling.repeatPenalty, options.sampling.seed, options.maxTokens,
+            options.side, options.eco,
             TokenCallback { onText(it.decodeToString()) },
         )
 

@@ -4,9 +4,18 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 
 ## v0.1.0
 
+- Faster local AI: a conversation goes on from what the model already read instead of reading everything again, the engine uses the instructions of your exact processor and its fast cores only, and the graphics card when there is one (Vulkan on Windows and Linux, Metal on Apple silicon). What does not fit in its memory stays on the processor.
+- Less memory and battery: the conversation takes half the memory when it matters, the model leaves the memory after 10 minutes without a question or when the phone runs short, and nothing is redrawn for no reason.
+- Smaller apps, and files that nothing uses any more are deleted at startup.
 - Everything the chat could do in the Flutter version is back: cloud AI with your own key (Claude, Gemini, ChatGPT, Mistral, DeepSeek, Grok, or a compatible server such as Ollama), web search with sources, calculator, weather, score and map cards, attached files and images, files written by the AI (Word, Excel, PDF...), generated pictures, reasoning and Ultra mode.
+- More in the chat: edit a question, versions of an answer (shorter, more detailed, simpler, checked on the web), continue an answer that was cut, start a new chat from any message, delete a message, instructions for one chat, pinned chats, export or share a chat as text, ready-made prompts with "/" and your own, suggested questions (optional).
+- Better instructions for the AI, tuned with real small models: it answers in your language, refuses less, knows the day, translates to the right language and writes real files. An answer that repeats itself is stopped.
+- Answers show nested lists, task lists and simple formulas.
 - Sync between your devices on the local network, encrypted, without a server. It also works with the Flutter version.
 - Native notifications like LastStats on every system: live download progress on Android (status bar chip on Android 16) with pause and cancel buttons, taskbar or Dock progress on Windows and macOS, "model ready", "download failed" and "answer ready" everywhere, buttons and taps that act in the app. Share button for answers and files on phones.
+- PicoChat works on in the background. On computers, a window closed during an answer or a download finishes the work, tells you, then quits, and the computer does not go to sleep meanwhile. On Android, answers and downloads go on with the screen off, with a stop button in the notification. On iPhone, a local answer waits and goes on when you come back.
+- Downloads try again by themselves after a lost connection, and those that were running go on at the next start.
+- Computers: opening PicoChat again shows the window that is already there instead of starting it twice.
 - Voice: answers read aloud by natural offline voices (Piper) or the system voice, dictation with offline Whisper or the recognizer of the phone.
 - iPhone: the local AI engine (llama.cpp) now runs on the device, with images. iOS 16.4 or later.
 - Android assistant: opens over any app and on the lock screen, can look at the screen. Launcher shortcuts, "Share" and text selection menus.

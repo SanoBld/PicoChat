@@ -1,9 +1,32 @@
 package com.picochat.app.ui.screens.chat
 
+import com.picochat.app.util.platformName
+import com.picochat.app.ui.theme.m3Clickable
+import com.picochat.app.ui.components.showM3Menu
+import com.picochat.app.ui.components.m3MenuAnchor
+import com.picochat.app.ui.components.M3MenuItem
+import com.picochat.app.ui.components.M3MenuAnchor
+import com.picochat.app.ui.components.M3LabelButton
+import com.picochat.app.ui.components.M3ButtonKind
+import com.picochat.app.domain.SavedPrompt
+import com.picochat.app.domain.ModelManager
+import com.picochat.app.data.cloud.CloudStore
+import androidx.compose.material.icons.automirrored.rounded.CallSplit
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Expand
+import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Compress
+import androidx.compose.material.icons.rounded.ChildCare
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -18,6 +41,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -52,6 +76,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
@@ -89,6 +114,16 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 
+/** What a message can ask of its chat. */
+internal class MessageActions(
+    /** [model]: another one for this answer, "" = the usual one. [style]: what to change. [web]: true = search first. */
+    val onRegenerate: (model: String, style: String, web: Boolean?) -> Unit,
+    val onContinue: () -> Unit,
+    val onEdit: (ChatMessage) -> Unit,
+    val onBranch: (ChatMessage) -> Unit,
+    val onAsk: (String) -> Unit,
+)
+
 /** The question bubble: its last corner is tight, on the side of the person. */
 private val UserBubbleShape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp, bottomEnd = 6.dp, bottomStart = 26.dp)
 
@@ -104,9 +139,11 @@ internal fun MessageView(
     generating: Boolean,
     /** Last message, with nothing being written: it can be written again. */
     last: Boolean,
-    onRegenerate: () -> Unit,
+    /** An answer is being written somewhere: the chat cannot change. */
+    busy: Boolean,
+    actions: MessageActions,
 ) {
-    if (message.role == ChatRole.USER) return Question(message)
+    if (message.role == ChatRole.USER) return Question(chatId, message, busy, actions)
     val loading by ChatService.loadingModel.collectFlowAsState()
     val searching by ChatService.searching.collectFlowAsState()
     val waiting = generating && message.text.isEmpty()
@@ -169,10 +206,23 @@ internal fun MessageView(
                 Text(tr("stopped"), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
             }
             if (message.failed) {
-                FadeSlideIn { ErrorCard(message.errorKind, message.error, onRetry = if (last) onRegenerate else null) }
+                FadeSlideIn { ErrorCard(message.errorKind, message.error, onRetry = if (last) ({ actions.onRegenerate("", "", null) }) else null) }
             }
             Extras(message, generating)
-            AnimatedVisibility(!generating && message.text.isNotEmpty() && (last || hover)) { Actions(message, last, onRegenerate) }
+            if (last && message.role == ChatRole.ASSISTANT && message.text.isNotEmpty() && (message.stopped || message.cut)) {
+                if (message.cut) {
+                    Text(tr("msg_cut"), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                }
+                M3LabelButton(
+                    tr("msg_continue"), onClick = actions.onContinue, modifier = Modifier.padding(top = 8.dp),
+                    kind = M3ButtonKind.Tonal, icon = Icons.Rounded.PlayArrow,
+                )
+            }
+            // Phones have no pointer to point at an older answer: its buttons are always there.
+            AnimatedVisibility(!generating && (message.text.isNotEmpty() || message.versions.isNotEmpty())) {
+                Pointed(last || hover || platformName != "desktop") { Actions(chatId, message, last, busy, actions) }
+            }
+            if (last) FollowUps(message.followUps, actions.onAsk)
         }
     }
 }
@@ -180,12 +230,24 @@ internal fun MessageView(
 private fun saveCard(chatId: String, messageId: String, index: Int, card: JsonObject) =
     ChatStore.updateMessage(chatId, messageId) { m -> m.copy(cards = m.cards.mapIndexed { i, old -> if (i == index) card else old }) }
 
+/** Buttons shown while the pointer is on the message. They keep their place when hidden: the text must not move under the pointer. */
 @Composable
-private fun Question(m: ChatMessage) {
+private fun Pointed(shown: Boolean, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
+    val alpha by animateFloatAsState(if (shown) 1f else 0f)
+    Row(modifier.graphicsLayer { this.alpha = alpha }, horizontalArrangement = Arrangement.spacedBy(3.dp), content = content)
+}
+
+/** The question. A press (or the pointer on a computer) shows what can be done with it. */
+@Composable
+private fun Question(chatId: String, m: ChatMessage, busy: Boolean, actions: MessageActions) {
     val scheme = MaterialTheme.colorScheme
-    Box(Modifier.fillMaxWidth().padding(start = 56.dp, top = 8.dp, bottom = 8.dp), contentAlignment = Alignment.CenterEnd) {
+    val source = remember { MutableInteractionSource() }
+    val hover by source.collectIsHoveredAsState()
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().hoverable(source).padding(start = 56.dp, top = 8.dp, bottom = 8.dp), horizontalAlignment = Alignment.End) {
         Column(
-            Modifier.clip(UserBubbleShape).background(scheme.primaryContainer).padding(horizontal = 16.dp, vertical = 12.dp),
+            Modifier.clip(UserBubbleShape).background(scheme.primaryContainer).m3Clickable(onClick = { open = !open }, shape = UserBubbleShape)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             for (name in m.files) {
@@ -195,6 +257,42 @@ private fun Question(m: ChatMessage) {
                 }
             }
             Text(m.text, style = MaterialTheme.typography.bodyLarge, color = scheme.onPrimaryContainer)
+        }
+        AnimatedVisibility(open || platformName == "desktop") {
+            val anchor = remember { M3MenuAnchor() }
+            var saving by remember { mutableStateOf(false) }
+            Pointed(open || hover, Modifier.padding(top = 6.dp)) {
+                M3BarAction(Icons.Rounded.ContentCopy, tr("copy"), onClick = { M3Overlay.copy(m.text, tr("copied")) }, index = 0, groupSize = 3)
+                M3BarAction(Icons.Rounded.Edit, tr("edit"), onClick = { actions.onEdit(m) }, index = 1, groupSize = 3, enabled = !busy)
+                M3BarAction(
+                    Icons.Rounded.MoreVert, tr("more"), index = 2, groupSize = 3, modifier = Modifier.m3MenuAnchor(anchor),
+                    onClick = {
+                        showM3Menu(
+                            listOf(listOf(M3MenuItem(tr("prompts_save_msg"), Icons.Rounded.BookmarkAdd, onTap = { saving = true })), commonItems(chatId, m, busy, actions)),
+                            anchor = anchor.rect,
+                        )
+                    },
+                )
+            }
+            if (saving) PromptDialog(remember { SavedPrompt(title = "", text = m.text) }) { saving = false }
+        }
+    }
+}
+
+/** Actions of every message: a chat that starts there, and delete. */
+private fun commonItems(chatId: String, m: ChatMessage, busy: Boolean, actions: MessageActions): List<M3MenuItem> = buildList {
+    add(M3MenuItem(tr("msg_branch"), Icons.AutoMirrored.Rounded.CallSplit, onTap = { actions.onBranch(m) }))
+    if (!busy) add(M3MenuItem(tr("delete"), Icons.Rounded.DeleteOutline, destructive = true, onTap = { ChatService.delete(chatId, m.id) }))
+}
+
+/** Questions to go on with, when the setting is on. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FollowUps(questions: List<String>, onAsk: (String) -> Unit) {
+    if (questions.isEmpty()) return
+    FadeSlideIn(Modifier.padding(top = 12.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (q in questions) M3Chip(q, selected = false, onSelected = { onAsk(q) })
         }
     }
 }
@@ -240,23 +338,76 @@ private fun Extras(m: ChatMessage, generating: Boolean) {
 @Composable
 private fun Stat(icon: ImageVector, label: String) = M3Chip(label, selected = false, onSelected = null, icon = icon, compact = true)
 
+/** "2/3" between two arrows: the answers written for the same question. */
 @Composable
-private fun Actions(m: ChatMessage, last: Boolean, onRegenerate: () -> Unit) {
+private fun VersionPicker(chatId: String, m: ChatMessage, enabled: Boolean) {
+    val count = m.versions.size + 1
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        M3BarAction(
+            Icons.Rounded.ChevronLeft, tr("msg_prev"), onClick = { ChatService.showVersion(chatId, m.id, m.versionAt - 1) },
+            index = 0, groupSize = 2, enabled = enabled && m.versionAt > 0,
+        )
+        Text(
+            "${m.versionAt + 1}/$count", Modifier.padding(horizontal = 8.dp),
+            style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        M3BarAction(
+            Icons.Rounded.ChevronRight, tr("msg_next"), onClick = { ChatService.showVersion(chatId, m.id, m.versionAt + 1) },
+            index = 1, groupSize = 2, enabled = enabled && m.versionAt < count - 1,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Actions(chatId: String, m: ChatMessage, last: Boolean, busy: Boolean, actions: MessageActions) {
     val scope = rememberCoroutineScope()
     val speaking by VoiceService.speakingId.collectFlowAsState()
     val reading = speaking == m.id
-    val count = (if (last) 3 else 2) + if (AppShare.supported) 1 else 0
-    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        M3BarAction(Icons.Rounded.ContentCopy, tr("copy"), onClick = { M3Overlay.copy(m.text, tr("copied")) }, index = 0, groupSize = count)
-        M3BarAction(
-            if (reading) Icons.Rounded.StopCircle else Icons.AutoMirrored.Rounded.VolumeUp,
-            tr(if (reading) "voice_stop" else "voice_read"),
-            onClick = { if (reading) VoiceService.stop() else scope.launch { VoiceService.speak(m.id, m.text) } },
-            index = 1, groupSize = count, selected = reading,
-        )
-        if (AppShare.supported) {
-            M3BarAction(Icons.Rounded.Share, tr("share"), onClick = { scope.launch { AppShare.text(m.text) } }, index = 2, groupSize = count)
+    val anchor = remember { M3MenuAnchor() }
+    val count = (if (last) 4 else 3) + if (AppShare.supported) 1 else 0
+
+    fun again(label: String, icon: ImageVector, style: String) = M3MenuItem(tr(label), icon, onTap = { actions.onRegenerate("", style, null) })
+
+    fun more() = showM3Menu(
+        listOf(
+            if (!last) emptyList() else listOf(
+                again("msg_shorter", Icons.Rounded.Compress, "much shorter, only the essentials."),
+                again("msg_longer", Icons.Rounded.Expand, "more detailed, with explanations and examples."),
+                again("msg_simpler", Icons.Rounded.ChildCare, "simpler, with everyday words, as for a beginner."),
+                M3MenuItem(tr("msg_web"), Icons.Rounded.Public, onTap = { actions.onRegenerate("", "", true) }),
+            ),
+            if (last) otherModels().map { (id, name) -> M3MenuItem(name, Icons.Rounded.Refresh, onTap = { actions.onRegenerate(id, "", null) }) } else emptyList(),
+            commonItems(chatId, m, busy, actions),
+        ),
+        anchor = anchor.rect,
+    )
+
+    FlowRow(
+        Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        itemVerticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+            M3BarAction(Icons.Rounded.ContentCopy, tr("copy"), onClick = { M3Overlay.copy(m.text, tr("copied")) }, index = 0, groupSize = count)
+            M3BarAction(
+                if (reading) Icons.Rounded.StopCircle else Icons.AutoMirrored.Rounded.VolumeUp,
+                tr(if (reading) "voice_stop" else "voice_read"),
+                onClick = { if (reading) VoiceService.stop() else scope.launch { VoiceService.speak(m.id, m.text) } },
+                index = 1, groupSize = count, selected = reading,
+            )
+            if (AppShare.supported) {
+                M3BarAction(Icons.Rounded.Share, tr("share"), onClick = { scope.launch { AppShare.text(m.text) } }, index = 2, groupSize = count)
+            }
+            if (last) M3BarAction(Icons.Rounded.Refresh, tr("regenerate"), onClick = { actions.onRegenerate("", "", null) }, index = count - 2, groupSize = count)
+            M3BarAction(Icons.Rounded.MoreVert, tr("more"), onClick = { more() }, index = count - 1, groupSize = count, modifier = Modifier.m3MenuAnchor(anchor))
         }
-        if (last) M3BarAction(Icons.Rounded.Refresh, tr("regenerate"), onClick = onRegenerate, index = count - 1, groupSize = count)
+        if (m.versions.isNotEmpty()) VersionPicker(chatId, m, enabled = !busy)
     }
+}
+
+/** The other models that could answer, a few of each kind. */
+private fun otherModels(): List<Pair<String, String>> {
+    val cloud = if (Prefs.cloudEnabled.value) CloudStore.chatModels() else emptyList()
+    val active = CloudStore.active()?.id ?: Prefs.activeModelId.value
+    return (ModelManager.installed.value.map { it.id to it.displayName }.take(3) + cloud.map { it.id to it.displayName }.take(3)).filter { it.first != active }
 }

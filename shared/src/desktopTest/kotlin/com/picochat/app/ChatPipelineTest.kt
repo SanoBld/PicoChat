@@ -57,6 +57,7 @@ class ChatPipelineTest {
     private var reply: (JsonElement) -> List<String> = { listOf("Hello", " there") }
     private var pause = 0L
     private var status = HttpStatusCode.OK
+    private var finish: String? = null
 
     private val server = embeddedServer(CIO, port = 0, host = "127.0.0.1") {
         routing {
@@ -73,6 +74,7 @@ class ChatPipelineTest {
                         flush()
                         delay(pause)
                     }
+                    finish?.let { write("data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"$it\"}]}\n\n") }
                     write("data: [DONE]\n\n")
                 }
             }
@@ -142,6 +144,104 @@ class ChatPipelineTest {
         answered()
         assertTrue("ORCHID" in sent().last().second)
         assertEquals(2, ChatStore.get(chat.id)!!.messages.size)
+    }
+
+    @Test
+    fun filesAreStillKnownAtTheNextQuestion() = runBlocking {
+        say("Summarize", listOf(Attachment("notes.txt", "The code word is ORCHID")))
+        say("And what is the code word?")
+        assertEquals(listOf("system", "user", "assistant", "user"), sent().map { it.first })
+        assertTrue("ORCHID" in sent()[1].second)
+        assertEquals("And what is the code word?", sent().last().second)
+    }
+
+    @Test
+    fun otherVersionsAreKept() = runBlocking {
+        say("Tell me something")
+        reply = { listOf("Short") }
+        ChatService.regenerate(ChatStore.get(chat.id)!!, style = "much shorter.")
+        val a = answered()
+        assertTrue("Hello there" in sent().last().second && "much shorter." in sent().last().second)
+        assertEquals("Short" to 1, a.text to a.versionAt)
+        ChatService.showVersion(chat.id, a.id, 0)
+        assertEquals("Hello there", ChatStore.get(chat.id)!!.messages.last().text)
+        ChatService.showVersion(chat.id, a.id, 1)
+        assertEquals("Short", ChatStore.get(chat.id)!!.messages.last().text)
+    }
+
+    @Test
+    fun questionCanBeChanged() = runBlocking {
+        say("Summarize", listOf(Attachment("notes.txt", "The code word is ORCHID")))
+        say("Second")
+        ChatService.edit(chat.id, ChatStore.get(chat.id)!!.messages.first().id, "Translate it")
+        answered()
+        val messages = ChatStore.get(chat.id)!!.messages
+        assertEquals(2, messages.size)
+        assertEquals("Translate it" to listOf("notes.txt"), messages.first().let { it.text to it.files })
+        assertTrue("ORCHID" in sent().last().second)
+    }
+
+    @Test
+    fun answerGoesOnAfterItsLimit() = runBlocking {
+        finish = "length"
+        reply = { listOf("One two", " thr") }
+        assertTrue(say("Count to five").cut)
+        finish = null
+        reply = { listOf("three", " four five.") }
+        ChatService.continueAnswer(chat.id)
+        val a = answered()
+        assertEquals("One two three four five.", a.text)
+        assertFalse(a.cut)
+        assertEquals("One two", sent()[2].second)
+        assertEquals(2, ChatStore.get(chat.id)!!.messages.size)
+    }
+
+    @Test
+    fun failedAnswerIsWrittenAgainInFull() = runBlocking {
+        status = HttpStatusCode.ServiceUnavailable
+        assertTrue(say("Summarize", listOf(Attachment("notes.txt", "The code word is ORCHID"))).failed)
+        status = HttpStatusCode.OK
+        ChatService.regenerate(ChatStore.get(chat.id)!!)
+        val a = answered()
+        assertEquals("Hello there", a.text)
+        assertTrue(a.versions.isEmpty() && "ORCHID" in sent().last().second)
+    }
+
+    @Test
+    fun questionsWithoutAnswerAreJoined() = runBlocking {
+        status = HttpStatusCode.ServiceUnavailable
+        say("Who wrote Hamlet?")
+        status = HttpStatusCode.OK
+        say("try again")
+        assertEquals(listOf("system", "user"), sent().map { it.first })
+        assertEquals("Who wrote Hamlet?\n\ntry again", sent().last().second)
+    }
+
+    @Test
+    fun loopsAreStopped() = runBlocking {
+        reply = { List(400) { "I wish you a very good day today. " } }
+        assertTrue(say("Write a mail").text.length < 1000)
+    }
+
+    @Test
+    fun chatInstructionsAndBranch() = runBlocking {
+        ChatStore.importChat(chat.copy(instructions = "Speak like a pirate"))
+        say("Hello you")
+        assertTrue("Speak like a pirate" in sent().first().second)
+        val copy = ChatService.branch(chat.id, ChatStore.get(chat.id)!!.messages.first().id)!!
+        assertEquals(1, ChatStore.get(copy)!!.messages.size)
+        ChatService.delete(chat.id, ChatStore.get(chat.id)!!.messages.first().id)
+        assertTrue(ChatStore.get(chat.id)!!.messages.isEmpty())
+        ChatStore.delete(copy)
+    }
+
+    @Test
+    fun questionsAreProposed() = runBlocking {
+        Prefs.followUps.set(true)
+        reply = { r -> if ("could ask next" in r.toString()) listOf("1. Who made it?\n", "2. When was it made?") else listOf("A tower is a tall building, often made of stone or steel.") }
+        say("What is a tower?")
+        withTimeout(8_000) { ChatStore.chats.first { l -> l.first().messages.last().followUps == listOf("Who made it?", "When was it made?") } }
+        Unit
     }
 
     @Test

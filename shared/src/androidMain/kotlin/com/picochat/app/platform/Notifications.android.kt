@@ -93,6 +93,7 @@ internal object NotificationBuilder {
         NotifAction.Resume -> tr("resume")
         NotifAction.Retry -> tr("retry")
         NotifAction.Cancel -> tr("cancel")
+        NotifAction.Stop -> tr("stop")
         NotifAction.Chat, NotifAction.OpenChat -> tr("n_act_chat")
     }
 
@@ -101,6 +102,7 @@ internal object NotificationBuilder {
         NotifAction.Resume -> R.drawable.ic_ntf_resume
         NotifAction.Retry -> R.drawable.ic_ntf_retry
         NotifAction.Cancel -> R.drawable.ic_ntf_cancel
+        NotifAction.Stop -> R.drawable.ic_ntf_stop
         NotifAction.Chat, NotifAction.OpenChat -> R.drawable.ic_ntf_chat
     }
 

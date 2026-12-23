@@ -36,6 +36,7 @@ object AppServices {
             ModelManager.init()
             CloudStore.load()
             Attachments.clearCache()
+            DiskCleaner.run(ChatStore.chats.value)
         }
         start()
         ready = true
@@ -46,6 +47,7 @@ object AppServices {
         SyncService.init()
         NotifService.attach(scope)
         BackgroundService.attach(scope)
+        ModelManager.resumeInterrupted()
         if (Prefs.locationEnabled.value) scope.launch { LocationService.refresh() }
     }
 

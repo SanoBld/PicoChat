@@ -41,6 +41,33 @@ dependencies {
     implementation(libs.jna)
 }
 
+// The icon library weighs 38 MB and the app draws a few hundred of its thousands of icons: only those are packaged.
+// An icon can only be used after an import that names it, so the imports are the list.
+val allIcons: Configuration by configurations.creating { isTransitive = false }
+dependencies { allIcons(compose.materialIconsExtended) }
+val usedIcons = tasks.register<Jar>("usedIcons") {
+    archiveBaseName = "used-icons"
+    destinationDirectory = layout.buildDirectory.dir("icons")
+    val sources = files(rootProject.file("shared/src"), file("src")).asFileTree.matching { include("**/*.kt") }
+    inputs.files(sources).withPropertyName("sources").withPathSensitivity(PathSensitivity.RELATIVE)
+    from(allIcons.elements.map { jars -> jars.map { zipTree(it) } })
+    val folder = "androidx/compose/material/icons/"
+    val names by lazy {
+        val line = Regex("^import androidx\\.compose\\.material\\.icons\\.([\\w.]+\\.[\\w*]+)", RegexOption.MULTILINE)
+        sources.files.flatMap { f -> line.findAll(f.readText()).map { it.groupValues[1].replace('.', '/') } }.toSet()
+    }
+    exclude { e ->
+        !e.isDirectory && e.path.startsWith(folder) && e.path.endsWith("Kt.class") && e.path.removePrefix(folder).removeSuffix("Kt.class").let {
+            it !in names && it.substringBeforeLast('/') + "/*" !in names
+        }
+    }
+}
+configurations.runtimeClasspath { exclude(group = "org.jetbrains.compose.material", module = "material-icons-extended-desktop") }
+dependencies {
+    runtimeOnly(files(usedIcons))
+    runtimeOnly("org.jetbrains.compose.material:material-icons-core:1.7.3") // it came with the excluded module
+}
+
 compose.desktop {
     application {
         mainClass = "com.picochat.app.MainKt"
@@ -62,7 +89,15 @@ compose.desktop {
             vendor = "SanoBld"
             copyright = "Copyright \u00A9 ${Year.now().value} SanoBld. Free software under the GNU GPL v3."
             licenseFile.set(rootProject.file("LICENSE"))
-            includeAllModules = true
+            // The parts of Java the app needs (:desktopApp:suggestRuntimeModules lists the ones seen in the code). The last lines
+            // are found by name when the app runs: dates in other languages, old encodings of web pages, the certificates of
+            // Windows, screen readers, network names.
+            modules(
+                "java.instrument", "java.management", "java.naming", "java.net.http", "java.prefs", "java.sql", "java.xml",
+                "jdk.management", "jdk.net", "jdk.security.auth", "jdk.unsupported", "jdk.zipfs",
+                "jdk.accessibility", "jdk.charsets", "jdk.crypto.ec", "jdk.localedata", "jdk.naming.dns",
+            )
+            if (System.getProperty("os.name").startsWith("Windows")) modules("jdk.crypto.mscapi")
             // native-libs/<os>-<arch>/ holds libpicochat_llama (built by CI, see native/desktop)
             appResourcesRootDir.set(layout.projectDirectory.dir("native-libs"))
 

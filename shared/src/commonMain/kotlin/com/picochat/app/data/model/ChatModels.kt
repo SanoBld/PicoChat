@@ -40,10 +40,18 @@ data class ChatMessage(
     val cards: List<JsonObject> = emptyList(),
     val steps: List<JsonObject> = emptyList(),
     val stats: JsonObject = JsonObject(emptyMap()),
+    /** The answer reached its length limit: it can be continued. */
+    val cut: Boolean = false,
+    /** The other answers written for the same question, oldest first (see AnswerVersions). */
+    val versions: List<ChatMessage> = emptyList(),
+    /** Place of this answer among [versions]. */
+    val versionAt: Int = 0,
     /** Image paths of this turn: kept in memory only. */
     @Transient val images: List<String> = emptyList(),
     /** Developer mode: the full text sent to the model, kept in memory only. */
     @Transient val prompt: String = "",
+    /** Questions proposed after the answer, kept in memory only. */
+    @Transient val followUps: List<String> = emptyList(),
 )
 
 @Serializable
@@ -55,4 +63,8 @@ data class Conversation(
     val updatedAt: String = nowIso(),
     val modelId: String = "",
     val messages: List<ChatMessage> = emptyList(),
+    /** What the person asks of the AI in this chat only. */
+    val instructions: String = "",
+    /** Kept at the top of the list. */
+    val pinned: Boolean = false,
 )

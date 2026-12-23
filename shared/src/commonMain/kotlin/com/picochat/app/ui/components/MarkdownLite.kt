@@ -58,10 +58,12 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.tr
+import com.picochat.app.util.MathText
 
 private const val LINK_TAG = "URL"
 
@@ -73,7 +75,7 @@ fun MarkdownLite(
     style: TextStyle = MaterialTheme.typography.bodyLarge,
     linkColor: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val blocks = remember(text) { MarkdownParser.parse(text) }
+    val blocks = remember(text) { MarkdownParser.parse(MathText.simplify(text)) }
     val scheme = MaterialTheme.colorScheme
     val baseSize: TextUnit = if (style.fontSize.isSpecified) style.fontSize else 14.sp
     Column(modifier.fillMaxWidth()) {
@@ -85,7 +87,7 @@ fun MarkdownLite(
                 is MdBlock.Header -> {
                     val extra = when (block.level) { 1 -> 4; 2 -> 2; else -> 1 }
                     MdText(
-                        inlineText(block.text, style, linkColor),
+                        rememberInline(block.text, linkColor),
                         style.copy(fontWeight = FontWeight.ExtraBold, fontSize = (baseSize.value + extra).sp),
                         Modifier.padding(top = 6.dp, bottom = 2.dp),
                     )
@@ -97,19 +99,23 @@ fun MarkdownLite(
                 ) {
                     Row(Modifier.height(IntrinsicSize.Min)) {
                         Box(Modifier.width(3.dp).fillMaxSize().background(linkColor))
-                        MdText(inlineText(block.text, style, linkColor), style, Modifier.padding(start = 10.dp))
+                        MdText(rememberInline(block.text, linkColor), style, Modifier.padding(start = 10.dp))
                     }
                 }
-                is MdBlock.Numbered -> Row(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
+                is MdBlock.Rule -> HorizontalDivider(Modifier.padding(vertical = 10.dp), color = scheme.outlineVariant)
+                is MdBlock.Numbered -> Row(Modifier.padding(start = 4.dp + 18.dp * block.depth, bottom = 4.dp)) {
                     Text("${block.number}.  ", style = style)
-                    MdText(inlineText(block.text, style, linkColor), style, Modifier.weight(1f))
+                    MdText(rememberInline(block.text, linkColor), style, Modifier.weight(1f))
                 }
-                is MdBlock.Bullet -> Row(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
-                    Text("•  ", style = style)
-                    MdText(inlineText(block.text, style, linkColor), style, Modifier.weight(1f))
+                is MdBlock.Bullet -> Row(Modifier.padding(start = 4.dp + 18.dp * block.depth, bottom = 4.dp)) {
+                    Text(
+                        when (block.checked) { true -> "☑  "; false -> "☐  "; null -> if (block.depth % 2 == 0) "•  " else "◦  " },
+                        style = style,
+                    )
+                    MdText(rememberInline(block.text, linkColor), style, Modifier.weight(1f))
                 }
                 is MdBlock.Paragraph -> MdText(
-                    inlineText(block.text, style, linkColor), style, Modifier.padding(bottom = 2.dp),
+                    rememberInline(block.text, linkColor), style, Modifier.padding(bottom = 2.dp),
                 )
                 is MdBlock.Table -> MarkdownTable(block, style, linkColor, baseSize, scheme.outlineVariant.copy(alpha = 0.5f), scheme.surfaceContainerHighest)
             }
@@ -117,8 +123,12 @@ fun MarkdownLite(
     }
 }
 
+/** Kept while its line does not change: while an answer is written, only its last line does. */
+@Composable
+private fun rememberInline(line: String, linkColor: Color): AnnotatedString = remember(line, linkColor) { inlineText(line, linkColor) }
+
 /** Builds the styled text of one line: bold, italic, code, links… */
-private fun inlineText(line: String, style: TextStyle, linkColor: Color): AnnotatedString =
+private fun inlineText(line: String, linkColor: Color): AnnotatedString =
     buildAnnotatedString {
         for (seg in MarkdownParser.inline(line)) {
             when (seg.type) {
@@ -176,12 +186,12 @@ private fun MarkdownTable(
             for (c in 0 until columns) {
                 Column(Modifier.width(IntrinsicSize.Max)) {
                     Box(Modifier.fillMaxWidth().background(headerBg).border(0.5.dp, border).padding(horizontal = 8.dp, vertical = 6.dp)) {
-                        MdText(inlineText(table.header[c], cellStyle, linkColor), cellStyle.copy(fontWeight = FontWeight.Bold))
+                        MdText(rememberInline(table.header[c], linkColor), cellStyle.copy(fontWeight = FontWeight.Bold))
                     }
                     for (r in table.rows) {
                         Box(Modifier.fillMaxWidth().border(0.5.dp, border).padding(horizontal = 8.dp, vertical = 6.dp)) {
                             val cell = if (c < r.size) r[c] else ""
-                            MdText(inlineText(cell, cellStyle, linkColor), cellStyle.copy(fontWeight = FontWeight.Normal))
+                            MdText(rememberInline(cell, linkColor), cellStyle.copy(fontWeight = FontWeight.Normal))
                         }
                     }
                 }
