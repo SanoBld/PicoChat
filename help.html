@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-i18n-title="help.title">Centre d’aide | PicoChat</title>
+<meta name="description" content="Installer PicoChat, choisir un modèle, régler ce qui coince.">
+<meta name="theme-color" content="#0b0e17">
+<link rel="canonical" href="https://sanobld.github.io/PicoChat/help.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Centre d’aide | PicoChat">
+<meta property="og:description" content="Installer PicoChat, choisir un modèle, régler ce qui coince.">
+<meta property="og:image" content="https://sanobld.github.io/PicoChat/assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<script src="js/page-transition.js"></script>
+<script src="js/palette-data.js"></script>
+<script src="js/palette.js"></script>
+<script>document.documentElement.classList.add('help-js')</script>
+<link rel="preload" href="assets/fonts/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/GoogleSansFlex-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/GoogleSansFlex-Headline.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="assets/img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/animations.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/project.css">
+<link rel="stylesheet" href="css/help.css">
+<link rel="stylesheet" href="css/releases.css">
+<link rel="stylesheet" href="css/toc.css">
+<link rel="stylesheet" href="css/expressive.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/pico.css">
+</head>
+<body class="p-help">
+
+  <!-- the frame of the app: a rail on wide windows, a bar at the bottom on phones -->
+  <header class="side">
+    <a href="index.html" class="brand"><svg class="face" viewBox="140 190 744 660" aria-hidden="true"><g class="eyes"><path d="M348 280V434"/><path d="M676 280V434"/></g><path class="mouth" d="M236 600Q512 860 788 600"/></svg><span>PicoChat</span></a>
+    <nav class="tabbar" aria-label="Pages du site" data-i18n-aria="common.menu"><a href="index.html" class="tab"><span class="tab-pill"><span class="ms" aria-hidden="true">home</span></span><span class="tab-label" data-i18n="common.home">Accueil</span></a><a href="releases.html" class="tab"><span class="tab-pill"><span class="ms" aria-hidden="true">deployed_code</span></span><span class="tab-label" data-i18n="releases.nav">Versions</span></a><a href="help.html" class="tab is-active" aria-current="page"><span class="tab-pill"><span class="ms" aria-hidden="true">help</span></span><span class="tab-label" data-i18n="common.help">Aide</span></a></nav>
+    <div class="nav-toggles">
+      <button type="button" class="lang-toggle md-ripple" aria-label="Français">FR</button>
+      <button id="theme-toggle" class="theme-toggle md-ripple" aria-label="Thème"><span class="ms theme-icon" aria-hidden="true">contrast</span></button>
+    </div>
+  </header>
+
+  <div class="sheet">
+    <section class="page-head">
+      
+      <h1 class="project-page-title" data-i18n="help.title">Centre d’aide</h1>
+      <p class="page-lead" data-i18n="help.desc">Installer PicoChat, choisir un modèle, régler ce qui coince.</p>
+    </section>
+    <div class="help-section toc-page">
+      <div class="help-hub" id="help-hub" hidden>
+        <div class="help-hub-search composer"><span class="ms" aria-hidden="true">search</span><input type="search" id="help-search" autocomplete="off" spellcheck="false" placeholder="Rechercher dans l’aide…" aria-label="Rechercher dans l’aide…" data-i18n-aria="hp.hub.search"></div>
+        <div class="help-hub-grid" id="help-hub-grid"></div>
+        <div class="help-hub-results" id="help-hub-results" hidden></div>
+        <p class="help-hub-empty" id="help-hub-empty" hidden data-i18n="releases.no_match">Aucun résultat</p>
+      </div>
+      <div class="help-topic-bar" id="help-topic-bar" hidden><a href="#" class="back-link md-ripple" id="help-topic-back"><span class="ms" aria-hidden="true">chevron_left</span><span data-i18n="hp.hub.back">Tous les thèmes</span></a></div>
+      <div class="rel-layout" id="help-layout">
+        <aside class="rel-rail" id="toc-rail" aria-label="Sommaire" data-i18n-aria="releases.toc" hidden>
+          <h2 class="rel-rail-title" data-i18n="releases.toc">Sommaire</h2>
+          <div class="rel-rail-scroll"><div class="rel-rail-inner" id="toc-inner"><div class="rel-rail-fill" id="toc-fill"></div></div></div>
+        </aside>
+        <main class="rel-main toc-main" id="toc-main">
+          <section class="help-block" id="start" data-toc="h2"><h2 class="gallery-section-title" data-i18n="hp.start.t">Premiers pas</h2>
+            <div class="help-card" id="tuto" data-toc="h3"><h3 data-i18n="hp.tuto.t">Votre première discussion</h3><ol class="help-steps"><li data-i18n-html="hp.tuto.1">Installez PicoChat : le bon fichier dépend de votre appareil, voir <a href="#install">Installer et mettre à jour</a>.</li><li data-i18n="hp.tuto.2">Au premier lancement, choisissez un modèle parmi ceux proposés. Le téléchargement continue pendant que vous découvrez l’app.</li><li data-i18n="hp.tuto.3">Sur l’accueil, écrivez votre question et envoyez. La première réponse met un peu plus de temps, car le modèle se charge en mémoire.</li><li data-i18n="hp.tuto.4">Coupez le Wi-Fi si vous voulez vérifier : la discussion continue.</li></ol></div>
+            <div class="help-card" id="no-model" data-toc="h3"><h3 data-i18n="hp.no-model.t">Sans modèle, que se passe-t-il ?</h3><p data-i18n-html="hp.no-model.1">Rien ne peut répondre tant qu’aucun modèle n’est installé. Ouvrez la page Modèles pour en télécharger un, ou ajoutez une <a href="#cloud">IA cloud</a> avec votre clé.</p></div>
+          </section>
+          <section class="help-block" id="install" data-toc="h2"><h2 class="gallery-section-title" data-i18n="hp.install.t">Installer et mettre à jour</h2>
+            <div class="help-card" id="install-android" data-toc="h3"><h3 data-i18n="hp.install-android.t">Android</h3><ol class="help-steps"><li data-i18n-html="hp.install-android.1">Ouvrez la <a href="releases.html">page des versions</a> et téléchargez l’APK. En cas de doute, prenez « Universelle ».</li><li data-i18n="hp.install-android.2">Touchez le fichier. Android peut demander d’autoriser l’installation depuis votre navigateur : acceptez, puis revenez en arrière.</li><li data-i18n="hp.install-android.3">Il faut Android 8.0 ou plus récent.</li></ol></div>
+            <div class="help-card" id="install-pc" data-toc="h3"><h3 data-i18n="hp.install-pc.t">Windows, macOS et Linux</h3><ul class="help-list"><li data-i18n-html="hp.install-pc.1"><strong>Windows</strong> : l’installateur .exe, ou le .zip pour utiliser l’app sans l’installer.</li><li data-i18n-html="hp.install-pc.2"><strong>macOS</strong> 12 ou plus récent : le .dmg « arm64 » pour une puce Apple, « x64 » pour un Mac Intel.</li><li data-i18n-html="hp.install-pc.3"><strong>Linux</strong> : .deb (Debian, Ubuntu), .rpm (Fedora, openSUSE) ou AppImage pour les autres distributions.</li></ul></div>
+            <div class="help-card" id="install-ios" data-toc="h3"><h3 data-i18n="hp.install-ios.t">iPhone et iPad</h3><p data-i18n="hp.install-ios.1">Il faut iOS 16.4 ou plus récent. Le fichier .ipa n’est pas signé : installez-le avec AltStore ou Sideloadly et votre identifiant Apple. Avec un compte Apple gratuit, l’app doit être renouvelée tous les 7 jours, ce qu’AltStore peut faire pour vous.</p></div>
+            <div class="help-card" id="install-update" data-toc="h3"><h3 data-i18n="hp.install-update.t">Mettre à jour l’app</h3><p data-i18n-html="hp.install-update.1">PicoChat ne cherche pas les nouvelles versions tout seul. Regardez de temps en temps la <a href="releases.html">page des versions</a>, téléchargez le même type de fichier et installez-le par-dessus. Vos discussions, vos réglages et vos modèles restent en place.</p></div>
+          </section>
+          <section class="help-block" id="models" data-toc="h2"><h2 class="gallery-section-title" data-i18n="hp.models.t">Choisir un modèle</h2>
+            <div class="help-card" id="model-size" data-toc="h3"><h3 data-i18n="hp.model-size.t">Petit ou grand ?</h3><p data-i18n-html="hp.model-size.1">Un grand modèle répond mieux, mais il demande plus de mémoire et écrit plus lentement. La page Modèles indique pour chacun s’il tourne bien, s’il est juste ou s’il est trop gros pour votre appareil. L’<a href="index.html#model">outil de l’accueil</a> donne la même réponse avant d’installer l’app.</p></div>
+            <div class="help-card" id="model-images" data-toc="h3"><h3 data-i18n="hp.model-images.t">Lire des images</h3><p data-i18n="hp.model-images.1">Choisissez un modèle marqué d’un œil, comme Gemma 3 4B Vision. L’app télécharge alors un petit fichier en plus, qui lui sert à voir.</p></div>
+            <div class="help-card" id="model-gguf" data-toc="h3"><h3 data-i18n="hp.model-gguf.t">Utiliser un autre modèle</h3><p data-i18n="hp.model-gguf.1">La recherche de la page Modèles couvre tous les modèles GGUF de Hugging Face. Vous avez déjà un fichier .gguf ? Le bouton dossier, en haut de la page, l’importe.</p><p data-i18n="hp.model-gguf.2">Certains auteurs demandent d’accepter des conditions : ajoutez alors votre jeton dans Paramètres, Hugging Face.</p></div>
+          </section>
+          <section class="help-block" id="chat" data-toc="h2"><h2 class="gallery-section-title" data-i18n="hp.chat.t">Discuter</h2>
+            <div class="help-card" id="chat-files" data-toc="h3"><h3 data-i18n="hp.chat-files.t">Joindre et recevoir des fichiers</h3><p data-i18n="hp.chat-files.1">Le trombone joint du texte, du code, des PDF, des documents Word, Excel, PowerPoint ou LibreOffice, et des images avec un modèle qui les lit. Demandez « fais-en un PDF » ou « un tableau Excel » et l’IA prépare un fichier à enregistrer.</p></div>
+            <div class="help-card" id="chat-prompts" data-toc="h3"><h3 data-i18n="hp.chat-prompts.t">Partir d’un prompt prêt, reprendre une réponse</h3><p data-i18n-html="hp.chat-prompts.1">Tapez <kbd>/</kbd> dans le champ de message : la bibliothèque propose Résumer, Traduire, Corriger et vos propres prompts.</p><p data-i18n="hp.chat-prompts.2">Sous une réponse, les trois points la demandent plus courte, plus détaillée ou plus simple. Vous pouvez aussi modifier votre question et comparer les versions.</p></div>
+            <div class="help-card" id="chat-web" data-toc="h3"><h3 data-i18n="hp.chat-web.t">Chercher sur le web</h3><p data-i18n="hp.chat-web.1">Le globe active la recherche pour votre message. L’app lit quelques pages, répond, et liste ses sources. Elle demande avant de se connecter, sauf si vous changez ce réglage dans Web et contexte.</p></div>
+            <div class="help-card" id="chat-think" data-toc="h3"><h3 data-i18n="hp.chat-think.t">Réflexion et longueur des réponses</h3><p data-i18n="hp.chat-think.1">Certains modèles réfléchissent avant de répondre : c’est plus lent et souvent plus juste. Réglez la réflexion, la longueur et le ton dans Paramètres, Chat. Les réglages techniques n’apparaissent que si vous activez « Réglages avancés ».</p></div>
+            <div class="help-card" id="chat-keys" data-toc="h3"><h3 data-i18n="hp.chat-keys.t">Raccourcis clavier</h3><ul class="help-list"><li data-i18n-html="hp.chat-keys.1"><kbd>Ctrl</kbd> <kbd>N</kbd> : nouvelle discussion</li><li data-i18n-html="hp.chat-keys.2"><kbd>Ctrl</kbd> <kbd>1</kbd> à <kbd>5</kbd> : changer d’onglet</li><li data-i18n-html="hp.chat-keys.3"><kbd>Ctrl</kbd> <kbd>M</kbd> : modèles. <kbd>Ctrl</kbd> <kbd>,</kbd> : paramètres</li><li data-i18n-html="hp.chat-keys.4"><kbd>Échap</kbd> ou <kbd>Alt</kbd> <kbd>←</kbd> : retour</li></ul></div>
+          </section>
+          <section class="help-block" id="voice" data-toc="h2"><h2 class="gallery-section-title" data-i18n="hp.voice.t">Voix</h2>
+            <div class="help-card" id="voice-use" data-toc="h3"><h3 data-i18n="hp.voice-use.t">Dicter et converser</h3><p data-i18n="hp.voice-use.1">Le micro dicte un message. L’onde sonore ouvre le mode vocal : vous parlez, PicoChat répond à voix haute, puis écoute à nouveau. Le haut-parleur sous une réponse la lit.</p></div>
+            <div class="help-card" id="voice-offline" data-toc="h3"><h3 data-i18n="hp.voice-offline.t">Voix hors ligne</h3><p data-i18n="hp.voice-offline.1">Téléchargez une fois l’écoute et la voix naturelle, pendant l’introduction ou dans Paramètres, Web et contexte. Sans ces fichiers, l’app utilise les voix du système. Sur un PC Windows à processeur ARM, la voix hors ligne n’existe pas encore.</p></div>
+            <div class="help-card" id="voice-assist" data-toc="h3"><h3 data-i18n="hp.voice-assist.t">Assistant Android</h3><p data-i18n="hp.voice-assist.1">PicoChat peut devenir l’assistant du téléphone : il s’ouvre par-dessus les autres apps et peut lire ce qui est à l’écran. Dans Paramètres, Assistant, touchez Choisir, puis PicoChat. « Hey Google » reste réservé à Google : utilisez le geste ou le bouton d’alimentation.</p></div>
+          </section>
+          <section class="help-block" id="data" data-toc="h2"><h2 class="gallery-section-title" data-i18n="hp.data.t">Mémoire, synchro et sauvegarde</h2>
+            <div class="help-card" id="data-memory" data-toc="h3"><h3 data-i18n="hp.data-memory.t">La mémoire</h3><p data-i18n="hp.data-memory.1">Dites « retiens que je suis végétarien » et l’IA s’en servira plus tard. L’onglet Mémoire montre tout ce qu’elle sait : vous pouvez corriger, supprimer ou tout couper.</p></div>
+            <div class="help-card" id="data-sync" data-toc="h3"><h3 data-i18n="hp.data-sync.t">Synchroniser deux appareils</h3><ol class="help-steps"><li data-i18n="hp.data-sync.1">Sur le premier, ouvrez Paramètres, Synchronisation, puis « Créer un groupe ».</li><li data-i18n="hp.data-sync.2">Sur le second, choisissez « Rejoindre un groupe » et entrez le code de 16 caractères.</li><li data-i18n="hp.data-sync.3">Les deux doivent être sur le même Wi-Fi. S’ils ne se voient pas, entrez l’adresse affichée par l’autre appareil.</li></ol></div>
+            <div class="help-card" id="data-backup" data-toc="h3"><h3 data-i18n="hp.data-backup.t">Sauvegarder et restaurer</h3><p data-i18n="hp.data-backup.1">Paramètres, Sauvegarde enregistre vos discussions, votre mémoire et vos réglages dans un fichier, par catégorie. Gardez-le en lieu sûr : il contient vos messages.</p></div>
+          </section>
+          <section class="help-block" id="cloud" data-toc="h2"><h2 class="gallery-section-title" data-i18n="hp.cloud.t">IA cloud</h2>
+            <div class="help-card" id="cloud-add" data-toc="h3"><h3 data-i18n="hp.cloud-add.t">Ajouter un compte</h3><ol class="help-steps"><li data-i18n="hp.cloud-add.1">Créez une clé API chez le fournisseur. Elle est facturée par lui, à part d’un abonnement comme ChatGPT Plus.</li><li data-i18n="hp.cloud-add.2">Collez-la pendant l’introduction, ou plus tard dans Paramètres, IA cloud : activez l’option et ajoutez un compte.</li><li data-i18n="hp.cloud-add.3">Récupérez la liste des modèles, puis touchez celui que vous voulez utiliser.</li></ol></div>
+            <div class="help-card" id="cloud-sent" data-toc="h3"><h3 data-i18n="hp.cloud-sent.t">Ce qui est envoyé</h3><p data-i18n="hp.cloud-sent.1">Vos messages, et seulement le contexte que vous autorisez : mémoire, date, ville, fichiers joints, résultats web. La clé reste sur l’appareil et ne part que vers ce service.</p></div>
+            <div class="help-card" id="cloud-own" data-toc="h3"><h3 data-i18n="hp.cloud-own.t">Votre propre serveur</h3><p data-i18n-html="hp.cloud-own.1">Ollama, LM Studio ou tout serveur compatible avec l’API d’OpenAI : ajoutez un compte personnalisé et entrez son adresse, par exemple <code>http://192.168.1.20:11434/v1</code>.</p></div>
+          </section>
+          <section class="help-block" id="trouble" data-toc="h2"><h2 class="gallery-section-title" data-i18n="hp.trouble.t">Dépannage</h2>
+            <div class="help-card" id="slow" data-toc="h3"><h3 data-i18n="hp.slow.t">Les réponses sont lentes</h3><ul class="help-list"><li data-i18n="hp.slow.1">Essayez un modèle plus petit : c’est ce qui change le plus la vitesse.</li><li data-i18n="hp.slow.2">Fermez les apps lourdes et désactivez l’économie d’énergie du téléphone.</li><li data-i18n="hp.slow.3">Coupez la réflexion pour les questions simples.</li></ul></div>
+            <div class="help-card" id="crash" data-toc="h3"><h3 data-i18n="hp.crash.t">L’app se ferme pendant une réponse</h3><p data-i18n="hp.crash.1">Le modèle est sans doute trop gros : le système ferme les apps qui prennent trop de mémoire. Prenez un modèle marqué « tourne bien ». Si votre appareil a une carte graphique, essayez aussi Réglages avancés, Carte graphique, « Jamais ».</p></div>
+            <div class="help-card" id="download-fail" data-toc="h3"><h3 data-i18n="hp.download-fail.t">Un téléchargement s’arrête</h3><p data-i18n="hp.download-fail.1">Rouvrez l’onglet Téléchargements et reprenez : il continue où il s’était arrêté. Vérifiez aussi la place libre, un modèle pèse souvent plusieurs gigaoctets.</p></div>
+            <div class="help-card" id="wrong" data-toc="h3"><h3 data-i18n="hp.wrong.t">La réponse est fausse</h3><p data-i18n="hp.wrong.1">Une IA peut se tromper avec assurance, surtout un petit modèle. Vérifiez ce qui compte, activez la recherche web pour l’actualité, ou passez à un modèle plus grand.</p></div>
+            <div class="help-card" id="report" data-toc="h3"><h3 data-i18n="hp.report.t">Signaler un problème</h3><p data-i18n-html="hp.report.1">Ouvrez un ticket sur <a href="https://github.com/SanoBld/PicoChat/issues" target="_blank" rel="noopener">GitHub</a> avec votre appareil, la version de l’app et le modèle utilisé. N’y mettez ni clé API ni message privé : la page est publique.</p></div>
+          </section>
+          <section class="help-block" id="faq" data-toc="h2"><h2 class="gallery-section-title" data-i18n="hp.faq.t">Questions fréquentes</h2><div class="faq-list">
+            <details class="faq-item"><summary><span data-i18n="q.offline.q">Ça marche sans Internet ?</span><span class="ms faq-icon" aria-hidden="true">add</span></summary><p data-i18n="q.offline.a">Oui. Une fois un modèle téléchargé, tout se passe sur l’appareil, même en mode avion. Internet ne sert qu’à télécharger des modèles, à chercher sur le web, et à la météo, aux scores et aux cartes.</p></details>
+            <details class="faq-item"><summary><span data-i18n="q.price.q">C’est payant ?</span><span class="ms faq-icon" aria-hidden="true">add</span></summary><p data-i18n="q.price.a">Non. PicoChat est gratuit, sans compte et sans publicité, et son code est libre. Seuls les services cloud que vous ajoutez vous-même, comme Claude ou ChatGPT, facturent leur propre usage.</p></details>
+            <details class="faq-item"><summary><span data-i18n="q.privacy.q">Qui peut lire mes messages ?</span><span class="ms faq-icon" aria-hidden="true">add</span></summary><p data-i18n="q.privacy.a">Personne d’autre que vous. Avec un modèle local, vos messages restent dans un dossier de votre appareil et PicoChat n’a pas de serveur. Si vous choisissez une IA cloud, vos messages partent chez ce fournisseur, et l’app l’indique.</p></details>
+            <details class="faq-item"><summary><span data-i18n="q.phone.q">Mon téléphone est assez puissant ?</span><span class="ms faq-icon" aria-hidden="true">add</span></summary><p data-i18n="q.phone.a">Sans doute. Le plus petit modèle pèse 400 Mo et tourne avec 2 Go de mémoire. Avec 6 à 8 Go, vous passez à des modèles nettement plus malins. L’app regarde votre mémoire et vous conseille.</p></details>
+            <details class="faq-item"><summary><span data-i18n="q.cloud.q">Je peux utiliser Claude ou ChatGPT ?</span><span class="ms faq-icon" aria-hidden="true">add</span></summary><p data-i18n="q.cloud.a">Oui, avec votre propre clé API : Claude, ChatGPT, Gemini, Mistral, DeepSeek, Grok, ou un serveur compatible comme Ollama. C’est désactivé par défaut et vous choisissez ce que le service reçoit.</p></details>
+            <details class="faq-item"><summary><span data-i18n="q.voice.q">Je peux lui parler ?</span><span class="ms faq-icon" aria-hidden="true">add</span></summary><p data-i18n="q.voice.a">Oui. Vous dictez, ou vous tenez une conversation à voix haute dans le mode vocal. L’écoute et la voix fonctionnent hors ligne après un téléchargement d’environ 220 Mo.</p></details>
+            <details class="faq-item"><summary><span data-i18n="q.sync.q">Et avec plusieurs appareils ?</span><span class="ms faq-icon" aria-hidden="true">add</span></summary><p data-i18n="q.sync.a">Vos appareils se synchronisent entre eux sur le même Wi-Fi, sans passer par un serveur, et tout est chiffré avec un code que vous seul connaissez.</p></details>
+            <details class="faq-item"><summary><span data-i18n="q.update.q">Comment mettre à jour ?</span><span class="ms faq-icon" aria-hidden="true">add</span></summary><p data-i18n="q.update.a">Téléchargez la nouvelle version sur la page Versions et installez-la par-dessus l’ancienne. Vos discussions et vos modèles restent en place.</p></details></div>
+          </section>
+        </main>
+      </div>
+    </div>
+
+    <footer class="footer">
+      <nav class="foot-links">
+        <a href="releases.html" data-i18n="releases.nav">Versions</a>
+        <a href="commits.html" data-i18n="commits.nav">Pushs</a>
+        <a href="help.html" data-i18n="common.help">Aide</a>
+        <a href="about.html" data-i18n="common.project_description">Description du projet</a>
+        <a href="https://github.com/SanoBld/PicoChat" target="_blank" rel="noopener">GitHub</a>
+        <a href="legal.html" data-i18n="common.legal_notice">Mentions légales</a>
+      </nav>
+      <p>© 2026 Sano Bld</p>
+    </footer>
+  </div>
+
+  <script src="js/theme.js"></script>
+  <script src="js/i18n-load.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/vendor/gsap.min.js"></script>
+  <script src="js/vendor/ScrollTrigger.min.js"></script>
+  <script src="js/vendor/SplitText.min.js"></script>
+  <script src="js/animations.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/ripple.js"></script>
+  <script src="js/smooth.js"></script>
+  <script src="js/expressive.js"></script>
+  <script src="js/pico.js"></script>
+  <script src="js/help-hub.js"></script>
+  <script src="js/page-ready.js"></script>
+  <i id="page-end" hidden></i>
+</body>
+</html>

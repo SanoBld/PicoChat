@@ -1,0 +1,626 @@
+{
+  "updated": "2026-12-23T18:22:14Z",
+  "commits": [
+    {
+      "sha": "3d1ce1d0d8ec6c3e4b26692563141bf1947ff478",
+      "message": "feat: website for PicoChat (#34)\n\nHome, versions, help, pushes, about and legal pages in four languages, with pictures and videos of the real app. deploy-site.yml publishes site/ to gh-pages.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMt458amKxP2V3n8sA",
+      "date": "2026-12-23T18:21:55Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/3d1ce1d0d8ec6c3e4b26692563141bf1947ff478",
+      "tags": []
+    },
+    {
+      "sha": "f5b83d707d89d95267d73b8aa93c0f9953df51e3",
+      "message": "feat: PicoChat's voice mode as the Android assistant, faster and clearer (#39)\n\n* feat: bring in the Material 3 Expressive redesign from the latest local version\n\nThe project archive holds newer work than main (Kotlin 2.3.20, Compose 1.12.2,\nMaterialKolor palettes, adaptive navigation). Also drops the two files that\nFILES_TO_DELETE.txt lists.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMk47RQSMvN3j66Y3k\n\n* Import the unpublished local work from PicoChat.zip\n\nFiles copied unchanged: Kotlin 2.3.20, Compose 1.12.2, MaterialKolor theme,\nchat list screen, clipboard helper and strings.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* feat(settings): register every setting of the Flutter app\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMk47RQSMvN3j66Y3k\n\n* chore: move the build to the same toolchain and version file as LastStats\n\nKotlin 2.4.21, Compose 1.13.0 with Material 3 1.13.0, AGP 9.5.3, Gradle 9.9.2.\nversion.properties replaces appVersionName/appVersionCode in gradle.properties.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMonLxgkNUbFDST9An\n\n* Rewrite the llama.cpp bridge: one C API for every platform, images, recent models\n\nPins llama.cpp b13550, adds the vision projector (mtmd), the Gemma 4 chat format, and\nstops tuning the desktop build for the CPU of the build machine.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* wip: cloud engine, chat and memory stores\n\n* ci: same workflow structure as LastStats\n\nBuild All calls Android, desktop (Windows, Linux, macOS) and iOS; release adds\nversion.properties sync and update metadata; Windows installer made with Inno Setup.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMonLxgkNUbFDST9An\n\n* fix: build the desktop AI engine for any CPU, and on Windows ARM\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMonLxgkNUbFDST9An\n\n* WIP: voice, device and assistant code shared by every platform (not compiled yet)\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* fix: remove the unused second copy of the llama.cpp bridge that broke the APK\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMonLxgkNUbFDST9An\n\n* feat: port web search, cards, maps, attachments and file output\n\n* Voice, device data and local engine on desktop; sherpa-onnx dependency\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* ci: check that the AI engine is inside every packaged desktop app\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMonLxgkNUbFDST9An\n\n* feat: port device sync and backup\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpPoQbGFDPWGhTFbe4z\n\n* Android assistant: card window, screenshot, lock screen, shortcuts and Share menu\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* iOS: real AI engine, offline voice, dictation, speech and position\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* feat: port the whole chat pipeline, core prompt, vision projector and model import\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpPoQbGFDPWGhTFbe4z\n\n* fix: package the Android native libraries the way AGP 9 expects\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMonLxgkNUbFDST9An\n\n* test: chat pipeline, sync, backup, files and tools\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpPoQbGFDPWGhTFbe4z\n\n* Tests: voice, device data, unpacking, and real models on demand\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* test: cloud protocol, and fix the file copy on iOS\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpPoQbGFDPWGhTFbe4z\n\n* Desktop: tray icon, and close = keep running when the person chose it\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* docs: porting map and changelog; test: check of the real services\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpPoQbGFDPWGhTFbe4z\n\n* fix: decode every numeric entity in web results\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpPoQbGFDPWGhTFbe4z\n\n* Fix the iOS engine import and the packaging of the Android libraries\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* Finish the merge of the Android manifest\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* docs: porting map and changelog for voice, assistant and device\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* docs: iOS has the local engine\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* feat: PicoChat's voice mode as the Android assistant, faster and clearer\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* feat: better speech recognition, no lost words at the start and end of a sentence\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+      "date": "2026-12-23T15:39:08Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/f5b83d707d89d95267d73b8aa93c0f9953df51e3",
+      "tags": []
+    },
+    {
+      "sha": "0e3f811a05705d41c7e9976724a4e6d6ba68e4e0",
+      "message": "feat: offer more AIs from the first page of the introduction (#37)\n\n* feat: settings for the local engine (threads, GPU, conversation memory)\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQrQSjqKsUMrGgwuhd\n\n* feat: settings for the local engine (threads, GPU, conversation memory)\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQrQSjqKsUMrGgwuhd\n\n* feat: use LastStats' Google style for the logo\n\nThe face takes the gradients of LastStats' Google icon. In the app, the\nlogo of the set closest to the theme colour is shown, as in LastStats.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpRGM6s48y2MafJ3rBw\n\n* feat: finish answers and downloads in the background\n\n- Computers: a window closed during some work hides, PicoChat finishes, tells the result, then quits. No automatic sleep meanwhile, one window at a time.\n- Android: wake lock during the work, stop button, unrestricted battery setting, no gap between two downloads.\n- iPhone: a local answer waits while the app is away instead of failing.\n- Downloads try again after a lost connection and go on at the next start.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpR83nggwtWavRbLYW8\n\n* perf: faster local engine, less memory, smaller desktop app\n\nEngine: keeps the prompt already read, one compute library per kind of\nprocessor, graphics card support (Vulkan), better thread count, compressed\nconversation memory, stops at once, leaves the memory when idle.\nApp: fewer redraws, old web pages no longer kept with the chats, only the\nicons and the parts of Java that are used are packaged.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpN6oJ7G5PFkVCWYLSj\n\n* feat: large models that fit the device, and settings simple first\n\nModels cut in several files can be downloaded, nine bigger models join the store\n(4B to 120B), and each file says how it will run on this device. The context is\nshortened when it would not fit in memory. New advanced settings, hidden by default.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQrQSjqKsUMrGgwuhd\n\n* fix: import okio's use, which the iPhone build needs\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQrQSjqKsUMrGgwuhd\n\n* perf: smaller Android app, leftovers cleaned at startup\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpN6oJ7G5PFkVCWYLSj\n\n* fix: keep the classes Android creates by name in the shrunk app\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpN6oJ7G5PFkVCWYLSj\n\n* feat: more chat tools and better prompts\n\n- Edit a question, versions of an answer (shorter, longer, simpler, checked\n  on the web), continue a cut answer, branch, delete, chat instructions,\n  pinned chats, text export, ready-made prompts with \"/\", suggested questions.\n- Prompts rewritten after tests with Qwen3 0.6B, Gemma 3 1B and Llama 3.2 1B:\n  what concerns one question is written next to it, the rest never changes.\n- Loops are stopped, files of earlier questions are kept, nested lists, task\n  lists and formulas are shown.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpNS6ebuwQgbjfd2ikP\n\n* fix: readable chat title on phones, no code signs in the chat list previews\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQ2KxbWqyfhtbVrTVk\n\n* feat: offer more AIs from the first page of the introduction\n\nOnline services can be connected from the welcome page and the AI step, more local models are offered, and Groq and OpenRouter join the services. The Gemini logo is drawn whole again.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMn3vb41AggAiJMMpS\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+      "date": "2026-12-23T15:38:59Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/0e3f811a05705d41c7e9976724a4e6d6ba68e4e0",
+      "tags": []
+    },
+    {
+      "sha": "545917a1b438a0fc844a5d722a85337d0fd0ff8e",
+      "message": "fix: build the local engine for Linux ARM with GCC 14 (#38)\n\nClaude-Session: https://claude.ai/code/session_01X5ivpN6oJ7G5PFkVCWYLSj\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+      "date": "2026-12-23T15:01:07Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/545917a1b438a0fc844a5d722a85337d0fd0ff8e",
+      "tags": []
+    },
+    {
+      "sha": "aba0d2cd158c50f366f3e88d3bb9bc11e2e84b05",
+      "message": "feat: background work, large models, richer chat, faster engine and Google-style logo (#36)\n\nContains and replaces #30, #31, #32, #33 and #35.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQ2KxbWqyfhtbVrTVk",
+      "date": "2026-12-23T14:34:19Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/aba0d2cd158c50f366f3e88d3bb9bc11e2e84b05",
+      "tags": []
+    },
+    {
+      "sha": "236f02857f1e34bcba26328fcba91342cf759ab9",
+      "message": "feat: new home, richer introduction, model carousels, native notifications and better web search (#29)\n\nContains and replaces #23, #24, #25, #26, #27 and #28.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQ2KxbWqyfhtbVrTVk",
+      "date": "2026-12-23T08:28:44Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/236f02857f1e34bcba26328fcba91342cf759ab9",
+      "tags": []
+    },
+    {
+      "sha": "38484e90e3420a5a56a8f06c00f09e460ea31242",
+      "message": "feat: finish the port from Flutter with LastStats' complete style (#22)\n\nReplaces #18, #19, #20 and #21.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQ2KxbWqyfhtbVrTVk",
+      "date": "2026-12-22T22:31:21Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/38484e90e3420a5a56a8f06c00f09e460ea31242",
+      "tags": []
+    },
+    {
+      "sha": "fce26c85d2956ddca0ea9d4a4f5919864bcd1967",
+      "message": "chore: same workflows, build tools and packaging as LastStats (#17)\n\n* Import the unpublished local work from PicoChat.zip\n\nFiles copied unchanged: Kotlin 2.3.20, Compose 1.12.2, MaterialKolor theme,\nchat list screen, clipboard helper and strings.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQd13JccYkpvLj3TQw\n\n* chore: move the build to the same toolchain and version file as LastStats\n\nKotlin 2.4.21, Compose 1.13.0 with Material 3 1.13.0, AGP 9.5.3, Gradle 9.9.2.\nversion.properties replaces appVersionName/appVersionCode in gradle.properties.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMonLxgkNUbFDST9An\n\n* ci: same workflow structure as LastStats\n\nBuild All calls Android, desktop (Windows, Linux, macOS) and iOS; release adds\nversion.properties sync and update metadata; Windows installer made with Inno Setup.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMonLxgkNUbFDST9An\n\n* fix: build the desktop AI engine for any CPU, and on Windows ARM\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMonLxgkNUbFDST9An\n\n* fix: remove the unused second copy of the llama.cpp bridge that broke the APK\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMonLxgkNUbFDST9An\n\n* ci: check that the AI engine is inside every packaged desktop app\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMonLxgkNUbFDST9An\n\n* fix: package the Android native libraries the way AGP 9 expects\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMonLxgkNUbFDST9An\n\n---------\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+      "date": "2026-12-22T21:43:02Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/fce26c85d2956ddca0ea9d4a4f5919864bcd1967",
+      "tags": []
+    },
+    {
+      "sha": "6cf4978f96f902ef139323b37780dfe3b472101f",
+      "message": "feat: Ajouter des chaînes pour la gestion des tokens et des paramètres de confidentialité dans les fichiers de langue",
+      "date": "2026-11-27T22:37:31Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/6cf4978f96f902ef139323b37780dfe3b472101f",
+      "tags": []
+    },
+    {
+      "sha": "a0f40bd82a8fdf7d477a869d0d89eb4ca41821b9",
+      "message": "feat: Implement comprehensive settings pages and UI enhancements\n\n- Added ChatSettingsPage with user name, system prompt, temperature, max tokens, context size, and answer length settings.\n- Introduced HfPage for managing Hugging Face token and endpoint.\n- Created LanguagePage for language selection with support for system language.\n- Developed MemoryPage for managing memory settings and items, including clear and reset functionalities.\n- Implemented PrivacyPage to display privacy-related information.\n- Refactored SettingsScreen to utilize a more dynamic navigation approach with animated transitions between settings pages.\n- Enhanced StoragePage to manage storage settings, including chat and appearance resets.\n- Introduced PicoMotion for expressive animations and transitions throughout the app.\n- Updated theme shapes and typography for a more cohesive design.\n- Added dynamic color support for Android while maintaining fallback for other platforms.\n- Created MemoryTags for extracting and managing memory facts within user inputs.\n- Established ResetManager for handling data resets across the application.\n- Added unit tests for MemoryTags to ensure correct functionality.",
+      "date": "2026-11-27T22:37:21Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/a0f40bd82a8fdf7d477a869d0d89eb4ca41821b9",
+      "tags": []
+    },
+    {
+      "sha": "13fbdffa25af3219ec63cd887ef19ee5a6bb4963",
+      "message": "feat: ajouter la gestion des redirections relatives dans ModelManager et améliorer la fonction d'origine de l'URL",
+      "date": "2026-11-27T07:29:45Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/13fbdffa25af3219ec63cd887ef19ee5a6bb4963",
+      "tags": []
+    },
+    {
+      "sha": "e26a4aa3da5e944ce449955ed4b035bd46efa067",
+      "message": "Add commonized native distribution location for Kotlin Native 2.2.20",
+      "date": "2026-11-26T22:01:20Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/e26a4aa3da5e944ce449955ed4b035bd46efa067",
+      "tags": []
+    },
+    {
+      "sha": "0c0341a362d31ca0d60b0fae07b52364f6d74e0d",
+      "message": "feat: Implement settings screen and theme customization\n\n- Added SettingsScreen composable for user preferences including appearance, language, chat settings, and more.\n- Introduced accent color choices for theme customization.\n- Created PicoTheme to manage light and dark themes based on user preferences.\n- Implemented utility functions for generating unique IDs and managing app directories.\n- Added HTTP client configurations for API calls and downloads.\n- Developed a placeholder engine for demo purposes when no model is installed.\n- Integrated Llama engine for local inference using JNI bridge.\n- Added model recommendations with detailed descriptions and requirements.\n- Implemented time and locale utilities for consistent date formatting and language detection across platforms.",
+      "date": "2026-11-26T21:47:20Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/0c0341a362d31ca0d60b0fae07b52364f6d74e0d",
+      "tags": []
+    },
+    {
+      "sha": "3e7d191092f0de5914dc9bc487316fa5f151d263",
+      "message": "feat: mettre à jour les configurations de dépendances et améliorer la prise en charge d'Android",
+      "date": "2026-11-25T21:16:26Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/3e7d191092f0de5914dc9bc487316fa5f151d263",
+      "tags": []
+    },
+    {
+      "sha": "59301c239c5c8f000df9942fd8983e1fe99ad1fc",
+      "message": "feat: rendre gradlew exécutable dans les workflows CI et mettre à jour les icônes de l'application",
+      "date": "2026-11-25T21:02:42Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/59301c239c5c8f000df9942fd8983e1fe99ad1fc",
+      "tags": []
+    },
+    {
+      "sha": "a061d4a8dea82922c20b72f2572412038a5ba976",
+      "message": "fix: make gradlew executable",
+      "date": "2026-11-25T21:02:31Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/a061d4a8dea82922c20b72f2572412038a5ba976",
+      "tags": []
+    },
+    {
+      "sha": "a39c1aa74e85ce27f7dd2409ceb31a4c3a7869c9",
+      "message": "feat: add initial implementation of LlamaEngine and localization support\n\n- Introduced LlamaEngine.kt for llama.cpp engine integration.\n- Added Strings.kt for localization with support for multiple languages.\n- Created SupportedLocales.kt for managing supported languages.\n- Implemented App.kt as the root composable for the application UI.\n- Added various UI components including AssistFx, BrandIcon, ChatToolsSheet, and more.\n- Developed screens for About, AssistOverlay, Chat, Home, Intro, and Settings.\n- Implemented utility functions for platform-specific information and IDs.\n- Added tests for CloudProtocol and Models.\n- Integrated platform-specific implementations for iOS and JVM.",
+      "date": "2026-11-25T20:55:18Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/a39c1aa74e85ce27f7dd2409ceb31a4c3a7869c9",
+      "tags": []
+    },
+    {
+      "sha": "63b682c7ac5f6c3bc30cc8d5f89ef0a56385cc68",
+      "message": "feat: Initialize Android project with Gradle setup and native support\n\n- Added gradle-wrapper.properties for Gradle distribution configuration.\n- Created gradlew and gradlew.bat scripts for Gradle command execution.\n- Set up build.gradle.kts for the llama module with Android and Kotlin plugins.\n- Included consumer-rules.pro for ProGuard rules to keep llama classes.\n- Created AndroidManifest.xml with basic structure for the llama module.\n- Added CMakeLists.txt for native library configuration and llama.cpp integration.\n- Implemented llama_jni.cpp for JNI bridge to interact with llama.cpp.\n- Developed LlamaBridge.kt for Kotlin side of the JNI bridge.\n- Added local.properties.example for local SDK path configuration.\n- Created build-debug.sh script to automate debug APK building.\n- Configured settings.gradle.kts for project structure and dependency management.",
+      "date": "2026-11-25T20:51:43Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/63b682c7ac5f6c3bc30cc8d5f89ef0a56385cc68",
+      "tags": []
+    },
+    {
+      "sha": "a7ad947da7903bb7bb76b0bdb84363ef4b83a437",
+      "message": "Add tray icons and background images in various formats\n\n- Added tray.ico for application tray icon.\n- Added tray.png for application tray icon in PNG format.\n- Added tray_bg.ico for application tray background icon.\n- Added tray_bg.png for application tray background image in PNG format.",
+      "date": "2026-11-11T12:59:53Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/a7ad947da7903bb7bb76b0bdb84363ef4b83a437",
+      "tags": []
+    },
+    {
+      "sha": "23e4caaec5fb25c0b91369bceab48f022d8e46b6",
+      "message": "Refactor voice model handling and integrate Sherpa for speech recognition\n\n- Removed Whisper model integration and replaced it with Sherpa for both speech-to-text and text-to-speech functionalities.\n- Added new service classes for managing Sherpa models and their downloads.\n- Implemented voice model selection UI in settings, allowing users to download and select ASR and TTS models.\n- Updated voice input and output services to utilize Sherpa's capabilities.\n- Enhanced UI responsiveness with animated transitions for voice model selection and speech output.\n- Adjusted timing parameters for speech recognition to improve responsiveness.\n- Cleaned up deprecated Whisper-related code and assets.",
+      "date": "2026-11-11T12:30:49Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/23e4caaec5fb25c0b91369bceab48f022d8e46b6",
+      "tags": []
+    },
+    {
+      "sha": "de7ae194b94a0651591d62a0e527af4b8e8b0873",
+      "message": "feat: Add background service and voice mode functionality\n\n- Introduced BackgroundService to manage app behavior when not in the foreground, including support for Android foreground services and desktop window management.\n- Implemented VoiceModeScreen for voice interaction with AI, allowing users to converse in a phone-call-like manner.\n- Updated settings to include options for background tasks, enabling users to choose what continues running when the app is minimized.\n- Enhanced chat service to handle image generation retries and region-based restrictions.\n- Added CloudStoreTab to manage cloud models and accounts, improving user experience in accessing cloud resources.\n- Integrated QR code functionality for sync codes, enhancing usability for sharing and connecting devices.\n- Updated various screens and services to support new features and improve overall app performance.",
+      "date": "2026-11-11T09:07:29Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/de7ae194b94a0651591d62a0e527af4b8e8b0873",
+      "tags": []
+    },
+    {
+      "sha": "32bcc0f14dc99823021eab672d05114d36efdd04",
+      "message": "feat: supprimer l'importation du gestionnaire de modèles et mettre à jour la dépendance cryptography",
+      "date": "2026-11-11T08:41:51Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/32bcc0f14dc99823021eab672d05114d36efdd04",
+      "tags": []
+    },
+    {
+      "sha": "f189cf89f96273049018f4ff6d0236050bb4eba3",
+      "message": "feat(sync): implement device synchronization service with backup and restore functionality\n\n- Added SyncData class for collecting, peeking, and restoring sync data across devices.\n- Introduced SyncPref class to manage syncable preferences grouped by category.\n- Developed SyncService to handle device discovery, connection, and data synchronization over WebSocket.\n- Implemented encryption for secure data transmission using AES-256-GCM.\n- Enabled real-time updates for chat messages and memory items across connected devices.\n- Added functionality for creating and joining sync groups with unique codes.",
+      "date": "2026-11-11T08:40:57Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/f189cf89f96273049018f4ff6d0236050bb4eba3",
+      "tags": []
+    },
+    {
+      "sha": "47b78b40db8bdf9d98e049f64c8a9738736ab3ee",
+      "message": "feat: Ajouter des réglages pour l'assistant, y compris la gestion des modèles et des instructions d'activation",
+      "date": "2026-11-10T22:15:42Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/47b78b40db8bdf9d98e049f64c8a9738736ab3ee",
+      "tags": []
+    },
+    {
+      "sha": "75f91858ad6f9bda831e5ff45552c61a5a0c193f",
+      "message": "feat: Ajouter la prise en charge des modèles locaux et améliorer la gestion des conversations",
+      "date": "2026-11-10T21:44:25Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/75f91858ad6f9bda831e5ff45552c61a5a0c193f",
+      "tags": []
+    },
+    {
+      "sha": "893c886c27431111d84a5975682edb3e8ee7fdef",
+      "message": "feat: Améliorer l'animation d'ouverture et ajouter une vérification de sécurité pour l'installation",
+      "date": "2026-11-10T21:23:47Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/893c886c27431111d84a5975682edb3e8ee7fdef",
+      "tags": []
+    },
+    {
+      "sha": "45b5827f17454633d35650bfb271c6ae1455b6b0",
+      "message": "feat: Ajouter la prise en charge de la génération d'images dans plusieurs langues et améliorer les animations de l'interface",
+      "date": "2026-11-10T21:05:09Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/45b5827f17454633d35650bfb271c6ae1455b6b0",
+      "tags": []
+    },
+    {
+      "sha": "6af83ebec76101e9ecc9ca15a31e74f7a1880e70",
+      "message": "feat: Enhance assistant overlay with screenshot functionality and visual effects\n\n- Updated styles to remove window animation for the AssistTheme.\n- Added new localization strings for assist lens features in German, English, Spanish, and French.\n- Implemented system UI mode adjustments for a full-screen experience on non-web platforms.\n- Introduced screenshot handling in the assist overlay, allowing users to circle areas for AI queries.\n- Added visual effects including a glowing border and a lens selection interface over the screenshot.\n- Enhanced model selection logic to support cloud-based AI options.\n- Created a new Kotlin bridge for sharing screenshots with the assistant card.\n- Refactored opening splash animation for improved aesthetics and timing.",
+      "date": "2026-11-10T20:32:06Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/6af83ebec76101e9ecc9ca15a31e74f7a1880e70",
+      "tags": []
+    },
+    {
+      "sha": "c16815f4c7f7d896c42f0c99c431190930d8a4cf",
+      "message": "feat: add support for new cloud providers and update icons\n\n- Extended the CloudProvider enum to include mistral, deepseek, and xai.\n- Updated CloudProviderInfo extension with names, descriptions, and API URLs for new providers.\n- Modified request handling in buildChatRequest, parseStreamData, buildListRequest, and buildImageRequest to accommodate new providers.\n- Added SVG icons for ChatGPT, Claude, DeepSeek, DuckDuckGo, Gemini, GitHub, Google, Grok, Hugging Face, Mistral, and Mojeek.\n- Introduced OpeningGate widget for a splash screen animation on app launch.",
+      "date": "2026-11-10T20:24:34Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/c16815f4c7f7d896c42f0c99c431190930d8a4cf",
+      "tags": []
+    },
+    {
+      "sha": "9493338ac3d1e7de5ba82bb6f8d1896ed133845a",
+      "message": "feat: Ajouter la fonctionnalité d'importation de mémoire d'une autre IA et activer le mode éco",
+      "date": "2026-11-10T12:21:15Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/9493338ac3d1e7de5ba82bb6f8d1896ed133845a",
+      "tags": []
+    },
+    {
+      "sha": "40291365e1acbce3249ddc3191ffeaedfb582fc2",
+      "message": "feat: Améliorer la gestion du zoom dans le visualiseur d'images avec des méthodes de transformation optimisées",
+      "date": "2026-11-09T22:08:19Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/40291365e1acbce3249ddc3191ffeaedfb582fc2",
+      "tags": []
+    },
+    {
+      "sha": "a37f2bf9b636948702bb8274155c03fdd564c864",
+      "message": "feat: Add image generation capabilities and enhance image handling\n\n- Implemented cloudGenerateImage function to handle image generation requests.\n- Updated CloudModelInfo to include image capabilities.\n- Enhanced CloudStore to manage chat and image models separately.\n- Introduced new _GenImageCard widget for displaying generated images with loading and error states.\n- Improved ImageTools for better image handling, including base64 support and enhanced error handling.\n- Updated markdown_lite to support image generation links with Hero animations.\n- Added logic to handle image generation state transitions in chat store.",
+      "date": "2026-11-09T22:03:35Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/a37f2bf9b636948702bb8274155c03fdd564c864",
+      "tags": []
+    },
+    {
+      "sha": "e7f70d058b2060c26b6d1ff8aea5f77dd308c6a7",
+      "message": "feat: Ajouter des fonctionnalités de gestion d'images avec options de copie, téléchargement et visualisation en plein écran",
+      "date": "2026-11-09T21:07:10Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/e7f70d058b2060c26b6d1ff8aea5f77dd308c6a7",
+      "tags": []
+    },
+    {
+      "sha": "8d72005dd2f6defc2dd23137c684601b7a2ae409",
+      "message": "Refactor code structure for improved readability and maintainability",
+      "date": "2026-11-09T20:42:46Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/8d72005dd2f6defc2dd23137c684601b7a2ae409",
+      "tags": []
+    },
+    {
+      "sha": "67378af89be9ebee7f327cf5bd4bb5c68cde3cc7",
+      "message": "feat: Enhance chat service with calculator card support and error handling\n\n- Added functionality to handle calculator tags in chat responses.\n- Improved error handling in cloud engine with detailed error types and messages.\n- Updated core prompt rules for clarity and conciseness.\n- Replaced CircularProgressIndicator with M3Spinner for a consistent loading experience.\n- Introduced ErrorCard widget for displaying error messages in a user-friendly manner.\n- Created PicoAvatar widget for the assistant's bubble with morphing animation.\n- Updated app icons and favicon for better visual representation.",
+      "date": "2026-11-09T20:24:53Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/67378af89be9ebee7f327cf5bd4bb5c68cde3cc7",
+      "tags": []
+    },
+    {
+      "sha": "be4c0e57acba88775c7966a714fa87d3c1ec89f8",
+      "message": "feat: Implement cloud protocol and store for AI services\n\n- Added cloud_protocol.dart to handle HTTP requests and responses for various cloud AI providers (Anthropic, Gemini, OpenAI).\n- Introduced CloudProvider enum to manage different AI providers and their configurations.\n- Created CloudStore class for managing cloud accounts and models, utilizing SharedPreferences for persistence.\n- Developed unit tests for cloud protocol functionalities, ensuring correct request formation and response parsing.",
+      "date": "2026-11-09T19:49:20Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/be4c0e57acba88775c7966a714fa87d3c1ec89f8",
+      "tags": []
+    },
+    {
+      "sha": "5924247535509c64437ba51285d1b5cecfbd1bc6",
+      "message": "fix: Corriger des apostrophes et des accents dans les chaînes de caractères françaises",
+      "date": "2026-11-09T18:06:31Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/5924247535509c64437ba51285d1b5cecfbd1bc6",
+      "tags": []
+    },
+    {
+      "sha": "81e6010efd2998050671477688c8f1195183d400",
+      "message": "feat: Ajouter la clé 'foryou_refresh' avec des traductions en allemand, anglais, espagnol et français",
+      "date": "2026-11-09T18:04:20Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/81e6010efd2998050671477688c8f1195183d400",
+      "tags": []
+    },
+    {
+      "sha": "1fd4635c406c88776fce9edc0e1d9c4ac8b73967",
+      "message": "feat: Ajouter des actions de raccourci et de partage, prise en charge de la sélection de texte et intégration de nouvelles chaînes de caractères",
+      "date": "2026-11-09T12:57:54Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/1fd4635c406c88776fce9edc0e1d9c4ac8b73967",
+      "tags": []
+    },
+    {
+      "sha": "dc89e916535cbc36db8aa78dc1154a5bd6d995e6",
+      "message": "feat: Ajouter des suggestions contextuelles et des salutations personnalisées dans l'interface de chat",
+      "date": "2026-11-09T08:43:00Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/dc89e916535cbc36db8aa78dc1154a5bd6d995e6",
+      "tags": []
+    },
+    {
+      "sha": "d79b5d583f2df239ba5d77d6eed4f69cb56b7595",
+      "message": "feat: Refactor file conversion and chat tools for improved functionality and performance",
+      "date": "2026-11-09T07:44:35Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/d79b5d583f2df239ba5d77d6eed4f69cb56b7595",
+      "tags": []
+    },
+    {
+      "sha": "d5a36366e75ee563da3e97536340730953e511f5",
+      "message": "feat: Enhance chat and appearance settings with unlimited mode and image support\n\n- Added unlimited mode toggle in chat settings to allow unrestricted responses.\n- Integrated image lookup functionality to fetch images from Wikipedia based on user queries.\n- Updated appearance settings to use custom gesture handling for UI interactions.\n- Replaced GestureDetector with PcGesture for better cursor handling on desktop.\n- Enhanced Markdown rendering to support inline images and improved text formatting.\n- Introduced new widgets for displaying images with pinch-to-zoom functionality.\n- Updated various services and screens to accommodate new features and improve user experience.",
+      "date": "2026-11-09T07:39:51Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/d5a36366e75ee563da3e97536340730953e511f5",
+      "tags": []
+    },
+    {
+      "sha": "31a3797171c365dd1efe0eca5c7881d1eb885adb",
+      "message": "feat: Update Whisper models to support multilingual capabilities and change default model to 'base'",
+      "date": "2026-11-08T21:16:35Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/31a3797171c365dd1efe0eca5c7881d1eb885adb",
+      "tags": []
+    },
+    {
+      "sha": "f78c3098b7efdf6697ec2d7693549af81c6f5cb7",
+      "message": "feat: Enhance settings and chat features with new answer length and memory limit options\n\n- Updated navigation transitions to use M3SharedAxisRoute for smoother page transitions in settings and home screens.\n- Added new settings for answer length and memory limit in chat settings, allowing users to customize response lengths and memory usage.\n- Modified chat service to adjust max tokens based on selected answer length.\n- Implemented file conversion service to generate docx, xlsx, and pdf files from AI-generated text.\n- Improved voice input handling to support Whisper model with language checks.\n- Introduced StreamFade widget for smoother text writing animations.\n- Added new assets for Whisper model and updated reset service to initialize new settings.",
+      "date": "2026-11-08T21:10:34Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/f78c3098b7efdf6697ec2d7693549af81c6f5cb7",
+      "tags": []
+    },
+    {
+      "sha": "c9081418606bf84824fb8059c61a65f8b2e8932d",
+      "message": "feat: ajouter des informations sur le créateur, la fenêtre de contexte et la description des modèles recommandés",
+      "date": "2026-11-08T20:32:33Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/c9081418606bf84824fb8059c61a65f8b2e8932d",
+      "tags": []
+    },
+    {
+      "sha": "5fc744cff2f0e0d4df9e76ac6afd1980f5e88eaa",
+      "message": "feat: add internet consent feature for web searches and map lookups\n\n- Introduced a new setting to ask users for permission before using the internet for web searches, weather, scores, or map lookups.\n- Added a `webAskNotifier` to manage the consent state.\n- Implemented a dialog to request internet access with a clear explanation of what it will be used for.\n- Updated `ChatService` to check for user consent before making network requests.\n- Enhanced `MapService` to support routing and map interactions based on user-defined points.\n- Modified `MapCard` to allow users to add points and draw routes interactively.\n- Updated device permission handling to ensure accurate permission states.\n- Refactored memory store to accommodate new map-related tags.\n- Adjusted settings and reset services to initialize the new web ask feature.",
+      "date": "2026-11-08T20:00:19Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/5fc744cff2f0e0d4df9e76ac6afd1980f5e88eaa",
+      "tags": []
+    },
+    {
+      "sha": "ac36e33d74ad70e2f20eb1289e676deb38fbcfee",
+      "message": "feat: Add device access features for contacts, SMS, notifications, and calendar\n\n- Updated pubspec.yaml to include new dependencies: permission_handler, flutter_map, and latlong2.\n- Implemented DeviceBridge for read-only access to contacts, SMS, notifications, and calendar in Android.\n- Created DownloadService to manage foreground service for model downloads with progress notifications.\n- Added PicoNotificationListener to keep track of recent notifications.\n- Developed AccessSettingsPage for user interface to manage access permissions for contacts, SMS, notifications, and calendar.\n- Introduced DeviceData service to handle permission requests and data retrieval from device sources.\n- Implemented MapService for location retrieval and routing using OpenStreetMap.\n- Added NotifService to manage background notifications for download progress.\n- Created MapCard widget to display location and route information on a map.",
+      "date": "2026-11-08T19:36:42Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/ac36e33d74ad70e2f20eb1289e676deb38fbcfee",
+      "tags": []
+    },
+    {
+      "sha": "3f48974f86fcf910634c91ae70dfe30105f5bcd8",
+      "message": "feat: Implement assistant overlay with location permissions and Whisper model integration\n\n- Added ACCESS_COARSE_LOCATION and ACCESS_FINE_LOCATION permissions in AndroidManifest.xml.\n- Created AssistActivity for the assistant overlay, allowing interaction with the main app.\n- Introduced assist_overlay.dart for the UI of the assistant card, enabling voice input and response handling.\n- Integrated Whisper model loading from assets to avoid runtime downloads.\n- Updated MainActivity to manage model unloading when the assistant is activated.\n- Enhanced memory management in chat service to handle user interactions more effectively.\n- Added localization strings for assistant features in German, English, Spanish, and French.\n- Improved UI elements in home and chat screens for better user experience.",
+      "date": "2026-11-08T19:08:58Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/3f48974f86fcf910634c91ae70dfe30105f5bcd8",
+      "tags": []
+    },
+    {
+      "sha": "b3a7cac8f4e73b438e255688b089a2d002a1c75a",
+      "message": "feat: Enhance model recommendations and vision support\n\n- Added new localization strings for model recommendations in German, English, Spanish, and French.\n- Updated ChatMessage model to include image paths for vision models.\n- Enhanced RecommendedModel to include minimum RAM requirements and vision support.\n- Implemented vision projector handling in ModelManager and HfService.\n- Introduced device RAM detection to suggest suitable models based on available memory.\n- Updated UI components to display model recommendations and vision options.\n- Added Android voice interaction services to support assistant functionality.\n- Improved file attachment handling to support image files for vision models.",
+      "date": "2026-11-08T18:40:37Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/b3a7cac8f4e73b438e255688b089a2d002a1c75a",
+      "tags": []
+    },
+    {
+      "sha": "b7aecd7dc4bb548bf684ed9c024d926e0e52b2b8",
+      "message": "feat: Ajouter l'acceptation des licences Android et l'installation de NDK 29",
+      "date": "2026-11-08T15:02:39Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/b7aecd7dc4bb548bf684ed9c024d926e0e52b2b8",
+      "tags": []
+    },
+    {
+      "sha": "66080589f9b4f5893399afe4d01a5894c2b3d677",
+      "message": "feat: Ajouter la gestion du moteur de recherche et des options de la barre latérale",
+      "date": "2026-11-08T14:54:59Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/66080589f9b4f5893399afe4d01a5894c2b3d677",
+      "tags": []
+    },
+    {
+      "sha": "60c526bce90713e43ef0f5366a28f972891b09a5",
+      "message": "feat: Enhance voice input and settings options\n\n- Updated Spanish and French localization strings for new features.\n- Integrated voice engine options with Whisper and system recognizers.\n- Added reasoning mode settings and options to show steps in chat.\n- Implemented UI changes for voice settings and context options.\n- Refactored chat tools sheet to include new reasoning and voice settings.\n- Improved memory page with better instruction editing and display.\n- Enhanced voice input service to support Whisper model and system recognizer fallback.\n- Introduced new animated segmented buttons for selecting options.\n- Updated dependencies for Whisper and audio recording functionalities.",
+      "date": "2026-11-08T14:49:15Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/60c526bce90713e43ef0f5366a28f972891b09a5",
+      "tags": []
+    },
+    {
+      "sha": "c0309ca939ce0eea3c5aaa6d802016c96c454701",
+      "message": "feat: Enhance MarkdownLite with link parsing and new inline styles\n\n- Added support for parsing links in MarkdownLite, allowing users to click on links directly.\n- Introduced new inline styles for links, including hover effects and improved text styling.\n- Removed unused M3CookieBadge import from markdown_lite.dart.\n- Implemented additional Markdown features such as horizontal rules, block quotes, and numbered lists.\n- Created AutoCommands service to handle spoken/typed commands for power modes and web search toggling.\n- Developed CardService for fetching and displaying real-time data for weather and sports scores.\n- Added InfoCard widget to visually represent data from CardService, including weather and scores.\n- Implemented a collapsible timeline in InfoCard to show AI actions and steps taken.",
+      "date": "2026-11-08T14:27:54Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/c0309ca939ce0eea3c5aaa6d802016c96c454701",
+      "tags": []
+    },
+    {
+      "sha": "72d0019a18d1f509b47041ba70357116b07bf9b4",
+      "message": "feat: Ajouter la gestion de la localisation et des recherches automatiques sur le web",
+      "date": "2026-11-08T13:57:20Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/72d0019a18d1f509b47041ba70357116b07bf9b4",
+      "tags": []
+    },
+    {
+      "sha": "5c0e5801adab54567457ebf3000c2856c3b8e1aa",
+      "message": "feat: Introduce material shapes toggle and update AI instructions\n\n- Added `materialShapesNotifier` to manage the visibility of material shapes in the UI.\n- Updated localization strings for AI instructions across German, English, Spanish, and French.\n- Refactored code to replace `aiStyleNotifier` with `systemPromptNotifier` for better clarity and functionality.\n- Implemented reset functionality for appearance settings and added confirmation dialogs for resetting app data.\n- Enhanced Markdown rendering to support new code block styles and final answer formatting.\n- Updated backup and restore processes to accommodate new AI instruction structure.\n- Added new service for handling reset operations, including full app reset and appearance reset.",
+      "date": "2026-11-08T13:51:40Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/5c0e5801adab54567457ebf3000c2856c3b8e1aa",
+      "tags": []
+    },
+    {
+      "sha": "1b25fb9de51b0000122f82cd34cb21d938396453",
+      "message": "Ajout de la gestion de l'importation et de l'exportation des chats et de la mémoire personnelle, avec des améliorations de l'interface utilisateur pour la saisie des préférences de l'utilisateur.",
+      "date": "2026-11-08T12:48:59Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/1b25fb9de51b0000122f82cd34cb21d938396453",
+      "tags": []
+    },
+    {
+      "sha": "3edf55ac09d80a896aa86d742711a86639ba9f8b",
+      "message": "Ajout de la gestion de la mémoire, y compris la sauvegarde des faits mémorisés et le support des fichiers non pris en charge, ainsi que des améliorations de l'interface utilisateur pour la saisie vocale et le collage de fichiers.",
+      "date": "2026-11-08T12:28:59Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/3edf55ac09d80a896aa86d742711a86639ba9f8b",
+      "tags": []
+    },
+    {
+      "sha": "b32568cfcc661c5400c1918ca448c5b6d8dfb8f7",
+      "message": "Ajout de la gestion de la mémoire utilisateur, y compris la possibilité d'ajouter, de supprimer et d'afficher des faits mémorisés, ainsi que l'intégration de la saisie vocale pour faciliter l'interaction.",
+      "date": "2026-11-08T11:59:22Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/b32568cfcc661c5400c1918ca448c5b6d8dfb8f7",
+      "tags": []
+    },
+    {
+      "sha": "b2d5e7fd00903440b4bd5fbd1a2081a9a5ee6134",
+      "message": "Ajout de la gestion des fichiers joints et de la recherche web, avec des améliorations de l'interface utilisateur pour la lecture à voix haute et les outils de configuration.",
+      "date": "2026-11-08T11:35:00Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/b2d5e7fd00903440b4bd5fbd1a2081a9a5ee6134",
+      "tags": []
+    },
+    {
+      "sha": "951f7ab54ca588d3fd55c672eeb14e1be3888c66",
+      "message": "Amélioration de la pré-téléchargement de Gradle avec des tentatives sur plusieurs miroirs et gestion des erreurs.",
+      "date": "2026-11-08T09:14:57Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/951f7ab54ca588d3fd55c672eeb14e1be3888c66",
+      "tags": []
+    },
+    {
+      "sha": "f8018bdd7b492346c3e54d79113a4b0e27cf6498",
+      "message": "Ajout de la gestion des tentatives de reprise pour les commandes 'flutter pub get' et les builds dans les workflows de construction pour Android, iOS, Linux, macOS et Windows.",
+      "date": "2026-11-08T09:09:39Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/f8018bdd7b492346c3e54d79113a4b0e27cf6498",
+      "tags": []
+    },
+    {
+      "sha": "379c5686bc46b07ff70f0b0e2e317cf06b92cab5",
+      "message": "Ajout d'une étape pour pré-télécharger Gradle avec des tentatives de reprise en cas d'erreur lors du téléchargement.",
+      "date": "2026-11-08T09:08:28Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/379c5686bc46b07ff70f0b0e2e317cf06b92cab5",
+      "tags": []
+    },
+    {
+      "sha": "6a1011094ad223e3f62921690559b2ffa5e92064",
+      "message": "Suppression de l'importation de 'skeleton.dart' dans home_screen.dart et simplification du traitement des chunks dans llama_engine.dart.",
+      "date": "2026-11-08T09:05:29Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/6a1011094ad223e3f62921690559b2ffa5e92064",
+      "tags": []
+    },
+    {
+      "sha": "0120ca244f459c5c3ea32012e92032521dbd7a8c",
+      "message": "Ajout de nouvelles chaînes de caractères pour les catégories et les fonctionnalités dans les fichiers de localisation en allemand, anglais, espagnol et français. Amélioration de l'interface utilisateur avec des animations de chargement et des transitions pour les messages et les éléments de la liste.",
+      "date": "2026-11-08T08:59:58Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/0120ca244f459c5c3ea32012e92032521dbd7a8c",
+      "tags": []
+    },
+    {
+      "sha": "c8d50df05365694662021aec4d710aa37a0ece4e",
+      "message": "Mise à jour de l'engine d'inférence pour utiliser LlamaDartEngine et ajout de la prise en charge de llama.cpp. Mise à jour des cibles de déploiement iOS et macOS, ajout de dépendances dans pubspec.yaml et ajout du fichier llama_engine.dart.",
+      "date": "2026-11-08T00:27:26Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/c8d50df05365694662021aec4d710aa37a0ece4e",
+      "tags": []
+    },
+    {
+      "sha": "639ec925059c35fa57ad078c11afc7a1c8f6daf5",
+      "message": "Refactor appearance settings and remove Nothing OS theme\n\n- Removed references to Nothing OS theme from localization files (German, English, Spanish, French).\n- Deleted Nothing theme implementation from the codebase.\n- Updated appearance settings to simplify theme selection, removing the Nothing OS option.\n- Adjusted app initialization to use Material You theme exclusively.\n- Cleaned up font references in pubspec.yaml by removing unused font families.\n- Added generated plugin registrant files for Linux, macOS, and Windows to support new plugins.",
+      "date": "2026-11-08T00:06:51Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/639ec925059c35fa57ad078c11afc7a1c8f6daf5",
+      "tags": []
+    },
+    {
+      "sha": "3061679643366342e4f0d6845d848393ea894f0d",
+      "message": "Ajout du fichier pubspec.lock généré avec les dépendances du projet",
+      "date": "2026-11-08T00:01:04Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/3061679643366342e4f0d6845d848393ea894f0d",
+      "tags": []
+    },
+    {
+      "sha": "72cbda730981eedd27fba04a944f4cee23502ace",
+      "message": "Add Windows runner support with console output and DPI awareness\n\n- Introduced a manifest file for the Windows runner to enable DPI awareness and support for Windows 10 and 11.\n- Implemented utility functions for creating a console and handling command line arguments in UTF-8.\n- Developed a Win32Window class to manage high DPI-aware windows, including theme updates based on system preferences.\n- Added necessary header and source files for utility functions and window management.",
+      "date": "2026-11-08T00:00:15Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/72cbda730981eedd27fba04a944f4cee23502ace",
+      "tags": []
+    },
+    {
+      "sha": "000bf4a0cbb6fe1f0fcfd17ee7816cb9446b4594",
+      "message": "Initial commit",
+      "date": "2026-11-07T23:58:19Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/000bf4a0cbb6fe1f0fcfd17ee7816cb9446b4594",
+      "tags": []
+    }
+  ]
+}

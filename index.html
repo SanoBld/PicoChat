@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PicoChat</title>
+<meta name="description" content="PicoChat, l’IA qui tourne sur votre téléphone et votre ordinateur, sans serveur.">
+<meta name="theme-color" content="#0b0e17">
+<link rel="canonical" href="https://sanobld.github.io/PicoChat/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PicoChat">
+<meta property="og:description" content="PicoChat, l’IA qui tourne sur votre téléphone et votre ordinateur, sans serveur.">
+<meta property="og:image" content="https://sanobld.github.io/PicoChat/assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<script src="js/page-transition.js"></script>
+<script src="js/palette-data.js"></script>
+<script src="js/palette.js"></script>
+<link rel="preload" href="assets/fonts/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/GoogleSansFlex-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/GoogleSansFlex-Headline.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="assets/img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/animations.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/project.css">
+<link rel="stylesheet" href="css/expressive.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/pico.css">
+<link rel="stylesheet" href="css/home.css">
+</head>
+<body class="p-index">
+
+  <!-- the frame of the app: a rail on wide windows, a bar at the bottom on phones -->
+  <header class="side">
+    <a href="index.html" class="brand"><svg class="face" viewBox="140 190 744 660" aria-hidden="true"><g class="eyes"><path d="M348 280V434"/><path d="M676 280V434"/></g><path class="mouth" d="M236 600Q512 860 788 600"/></svg><span>PicoChat</span></a>
+    <nav class="tabbar" aria-label="Pages du site" data-i18n-aria="common.menu"><a href="index.html" class="tab is-active" aria-current="page"><span class="tab-pill"><span class="ms" aria-hidden="true">home</span></span><span class="tab-label" data-i18n="common.home">Accueil</span></a><a href="releases.html" class="tab"><span class="tab-pill"><span class="ms" aria-hidden="true">deployed_code</span></span><span class="tab-label" data-i18n="releases.nav">Versions</span></a><a href="help.html" class="tab"><span class="tab-pill"><span class="ms" aria-hidden="true">help</span></span><span class="tab-label" data-i18n="common.help">Aide</span></a></nav>
+    <div class="nav-toggles">
+      <button type="button" class="lang-toggle md-ripple" aria-label="Français">FR</button>
+      <button id="theme-toggle" class="theme-toggle md-ripple" aria-label="Thème"><span class="ms theme-icon" aria-hidden="true">contrast</span></button>
+    </div>
+  </header>
+
+  <div class="sheet">
+    <main>
+    <section class="hello">
+      <div class="hello-main">
+        <div class="big-face" id="big-face"><svg class="face" viewBox="140 190 744 660" aria-hidden="true"><defs><linearGradient id="logo-ink" gradientUnits="userSpaceOnUse" x1="190" y1="300" x2="830" y2="640"><stop offset="0" stop-color="#4f6fe0"/><stop offset=".3" stop-color="#d05f95"/><stop offset=".52" stop-color="#f4554e"/><stop offset=".76" stop-color="#ff9a35"/><stop offset="1" stop-color="#ffc02f"/></linearGradient></defs><g class="eyes"><path d="M348 280V434"/><path d="M676 280V434"/></g><path class="mouth" d="M236 600Q512 860 788 600"/></svg></div>
+        <h1>PicoChat</h1>
+        <p class="lead" data-i18n="home.lead">Une IA qui répond depuis votre appareil. Vous téléchargez un modèle une fois, puis elle écrit, résume et traduit même sans réseau.</p>
+        <form class="composer" id="ask" autocomplete="off">
+          <input type="text" id="ask-input" maxlength="160" placeholder="Posez une question sur PicoChat" aria-label="Posez une question sur PicoChat" data-i18n-aria="ask.placeholder">
+          <button type="submit" class="send md-ripple" aria-label="Envoyer la question" data-i18n-aria="ask.send"><span class="ms" aria-hidden="true">arrow_upward</span></button>
+        </form>
+        <div class="ask-log" id="ask-log" role="log" aria-label="Conversation avec le site" data-i18n-aria="ask.log" hidden></div>
+        <div class="chips" id="ask-chips"><button type="button" class="chip md-ripple" data-q="offline" data-link="help.html#data"><span data-i18n="q.offline.q">Ça marche sans Internet ?</span></button><button type="button" class="chip md-ripple" data-q="price" data-link="about.html"><span data-i18n="q.price.q">C’est payant ?</span></button><button type="button" class="chip md-ripple" data-q="privacy" data-link="legal.html#app-data"><span data-i18n="q.privacy.q">Qui peut lire mes messages ?</span></button><button type="button" class="chip md-ripple" data-q="phone" data-link="#model"><span data-i18n="q.phone.q">Mon téléphone est assez puissant ?</span></button><button type="button" class="chip md-ripple" data-q="cloud" data-link="help.html#cloud"><span data-i18n="q.cloud.q">Je peux utiliser Claude ou ChatGPT ?</span></button><button type="button" class="chip md-ripple" data-q="voice" data-link="help.html#voice"><span data-i18n="q.voice.q">Je peux lui parler ?</span></button><button type="button" class="chip md-ripple" data-q="sync" data-link="help.html#data-sync"><span data-i18n="q.sync.q">Et avec plusieurs appareils ?</span></button><button type="button" class="chip md-ripple" data-q="update" data-link="releases.html"><span data-i18n="q.update.q">Comment mettre à jour ?</span></button></div>
+        <p class="small" data-i18n="ask.note">Réponses écrites à l’avance et cherchées dans votre navigateur. Rien n’est envoyé.</p>
+      </div>
+      <div class="shot is-phone"><img src="assets/video/phone.webp" alt="" width="640" height="1388"><video class="showcase-video" src="assets/video/phone.mp4" poster="assets/video/phone.webp" muted loop playsinline preload="none" aria-label="Accueil de PicoChat" data-i18n-aria="shot.home"></video></div>
+      <div class="hello-get">
+        <div class="project-actions">
+          <button type="button" class="download-trigger md-ripple"><span class="ms" aria-hidden="true">download</span><span data-i18n="common.download">Télécharger</span></button>
+          <a class="md-ripple" href="https://github.com/SanoBld/PicoChat" target="_blank" rel="noopener"><span data-i18n="index.view_on_github">Voir sur GitHub</span></a>
+        </div>
+        <p class="small" data-i18n="home.platforms">Gratuit et libre. Android, iPhone, Windows, macOS et Linux.</p>
+        <div class="gh-stats" id="gh-stats" hidden></div>
+      </div>
+    </section>
+
+    <section class="film reveal">
+      <div class="shot is-window"><img src="assets/video/desktop.webp" alt="" width="1440" height="902" loading="lazy"><video class="showcase-video" src="assets/video/desktop.mp4" poster="assets/video/desktop.webp" muted loop playsinline preload="none" aria-label="Vidéo de PicoChat sur ordinateur" data-i18n-aria="film.label"></video></div>
+      <div class="film-text"><h2 data-i18n="film.title">Filmé en temps réel</h2><p data-i18n="film.text">Qwen3 4B, un modèle de 2,5 Go, répond sur le processeur d’un ordinateur, sans carte graphique et sans rien envoyer. La vidéo n’est ni accélérée ni coupée.</p></div>
+    </section>
+
+    <section class="talk">
+      <article class="turn ">
+        <p class="ask-me reveal"><span data-i18n="talk.privacy.q">Mes messages partent où ?</span></p>
+        <div class="reply reveal"><span class="bot" aria-hidden="true"><svg viewBox="0 0 100 100"><path class="cookie" d="M50.0 2.0L51.7 2.3L53.3 3.1L54.8 4.3L56.2 5.9L57.5 7.7L58.6 9.5L59.7 11.1L60.7 12.6L61.8 13.6L63.0 14.3L64.3 14.5L65.8 14.4L67.6 14.0L69.5 13.4L71.5 12.8L73.6 12.2L75.7 11.9L77.7 11.9L79.4 12.4L80.9 13.2L82.0 14.5L82.7 16.2L83.0 18.1L83.1 20.2L82.9 22.4L82.7 24.5L82.4 26.5L82.3 28.2L82.4 29.7L82.9 31.0L83.8 32.0L85.0 32.9L86.6 33.7L88.4 34.5L90.4 35.3L92.4 36.2L94.2 37.3L95.6 38.6L96.7 40.1L97.3 41.7L97.3 43.4L96.8 45.1L95.8 46.8L94.5 48.4L93.0 50.0L91.4 51.4L90.0 52.8L88.7 54.1L87.9 55.3L87.4 56.6L87.4 58.0L87.8 59.4L88.5 61.0L89.4 62.8L90.4 64.7L91.3 66.7L92.0 68.7L92.3 70.6L92.2 72.4L91.6 74.0L90.5 75.3L89.0 76.3L87.2 77.0L85.1 77.4L82.9 77.6L80.8 77.7L78.8 77.8L77.1 78.0L75.6 78.4L74.4 79.1L73.5 80.1L72.9 81.5L72.4 83.2L72.0 85.2L71.5 87.2L70.9 89.3L70.1 91.3L69.1 93.0L67.9 94.3L66.4 95.1L64.8 95.4L63.0 95.2L61.1 94.6L59.3 93.6L57.5 92.3L55.8 91.1L54.2 89.8L52.7 88.9L51.3 88.2L50.0 88.0L48.7 88.2L47.3 88.9L45.8 89.8L44.2 91.1L42.5 92.3L40.7 93.6L38.9 94.6L37.0 95.2L35.2 95.4L33.6 95.1L32.1 94.3L30.9 93.0L29.9 91.3L29.1 89.3L28.5 87.2L28.0 85.2L27.6 83.2L27.1 81.5L26.5 80.1L25.6 79.1L24.4 78.4L22.9 78.0L21.2 77.8L19.2 77.7L17.1 77.6L14.9 77.4L12.8 77.0L11.0 76.3L9.5 75.3L8.4 74.0L7.8 72.4L7.7 70.6L8.0 68.7L8.7 66.7L9.6 64.7L10.6 62.8L11.5 61.0L12.2 59.4L12.6 58.0L12.6 56.6L12.1 55.3L11.3 54.1L10.0 52.8L8.6 51.4L7.0 50.0L5.5 48.4L4.2 46.8L3.2 45.1L2.7 43.4L2.7 41.7L3.3 40.1L4.4 38.6L5.8 37.3L7.6 36.2L9.6 35.3L11.6 34.5L13.4 33.7L15.0 32.9L16.2 32.0L17.1 31.0L17.6 29.7L17.7 28.2L17.6 26.5L17.3 24.5L17.1 22.4L16.9 20.2L17.0 18.1L17.3 16.2L18.0 14.5L19.1 13.2L20.6 12.4L22.3 11.9L24.3 11.9L26.4 12.2L28.5 12.8L30.5 13.4L32.4 14.0L34.2 14.4L35.7 14.5L37.0 14.3L38.2 13.6L39.3 12.6L40.3 11.1L41.4 9.5L42.5 7.7L43.8 5.9L45.2 4.3L46.7 3.1L48.3 2.3Z"/></svg><svg class="face" viewBox="140 190 744 660" aria-hidden="true"><g class="eyes"><path d="M348 280V434"/><path d="M676 280V434"/></g><path class="mouth" d="M236 600Q512 860 788 600"/></svg></span><div class="reply-body">
+          <h2 data-i18n="talk.privacy.t">Nulle part, sauf si vous le demandez</h2>
+          <div class="ledger"><div class="ledger-col is-stay"><h3><span class="ms" aria-hidden="true">lock</span><span data-i18n="ledger.stay">Reste sur l’appareil</span></h3><ul><li data-i18n="ledger.stay.1">Vos discussions et les réponses des modèles locaux</li><li data-i18n="ledger.stay.2">La mémoire et vos réglages</li><li data-i18n="ledger.stay.3">La dictée et la voix hors ligne</li><li data-i18n="ledger.stay.4">Les fichiers que vous joignez</li></ul></div><div class="ledger-col is-go"><h3><span class="ms" aria-hidden="true">public</span><span data-i18n="ledger.go">Sort, si vous l’activez</span></h3><ul><li data-i18n="ledger.go.1">La recherche web, qui demande avant de se connecter</li><li data-i18n="ledger.go.2">Les téléchargements de modèles depuis Hugging Face</li><li data-i18n="ledger.go.3">Vos messages, si vous ajoutez une IA cloud avec votre clé</li></ul></div></div>
+        </div></div>
+      </article>
+
+      <article class="turn " id="model">
+        <p class="ask-me reveal"><span data-i18n="talk.model.q">Quel modèle pour mon appareil ?</span></p>
+        <div class="reply reveal"><span class="bot" aria-hidden="true"><svg viewBox="0 0 100 100"><path class="cookie" d="M50.0 2.0L51.7 2.3L53.3 3.1L54.8 4.3L56.2 5.9L57.5 7.7L58.6 9.5L59.7 11.1L60.7 12.6L61.8 13.6L63.0 14.3L64.3 14.5L65.8 14.4L67.6 14.0L69.5 13.4L71.5 12.8L73.6 12.2L75.7 11.9L77.7 11.9L79.4 12.4L80.9 13.2L82.0 14.5L82.7 16.2L83.0 18.1L83.1 20.2L82.9 22.4L82.7 24.5L82.4 26.5L82.3 28.2L82.4 29.7L82.9 31.0L83.8 32.0L85.0 32.9L86.6 33.7L88.4 34.5L90.4 35.3L92.4 36.2L94.2 37.3L95.6 38.6L96.7 40.1L97.3 41.7L97.3 43.4L96.8 45.1L95.8 46.8L94.5 48.4L93.0 50.0L91.4 51.4L90.0 52.8L88.7 54.1L87.9 55.3L87.4 56.6L87.4 58.0L87.8 59.4L88.5 61.0L89.4 62.8L90.4 64.7L91.3 66.7L92.0 68.7L92.3 70.6L92.2 72.4L91.6 74.0L90.5 75.3L89.0 76.3L87.2 77.0L85.1 77.4L82.9 77.6L80.8 77.7L78.8 77.8L77.1 78.0L75.6 78.4L74.4 79.1L73.5 80.1L72.9 81.5L72.4 83.2L72.0 85.2L71.5 87.2L70.9 89.3L70.1 91.3L69.1 93.0L67.9 94.3L66.4 95.1L64.8 95.4L63.0 95.2L61.1 94.6L59.3 93.6L57.5 92.3L55.8 91.1L54.2 89.8L52.7 88.9L51.3 88.2L50.0 88.0L48.7 88.2L47.3 88.9L45.8 89.8L44.2 91.1L42.5 92.3L40.7 93.6L38.9 94.6L37.0 95.2L35.2 95.4L33.6 95.1L32.1 94.3L30.9 93.0L29.9 91.3L29.1 89.3L28.5 87.2L28.0 85.2L27.6 83.2L27.1 81.5L26.5 80.1L25.6 79.1L24.4 78.4L22.9 78.0L21.2 77.8L19.2 77.7L17.1 77.6L14.9 77.4L12.8 77.0L11.0 76.3L9.5 75.3L8.4 74.0L7.8 72.4L7.7 70.6L8.0 68.7L8.7 66.7L9.6 64.7L10.6 62.8L11.5 61.0L12.2 59.4L12.6 58.0L12.6 56.6L12.1 55.3L11.3 54.1L10.0 52.8L8.6 51.4L7.0 50.0L5.5 48.4L4.2 46.8L3.2 45.1L2.7 43.4L2.7 41.7L3.3 40.1L4.4 38.6L5.8 37.3L7.6 36.2L9.6 35.3L11.6 34.5L13.4 33.7L15.0 32.9L16.2 32.0L17.1 31.0L17.6 29.7L17.7 28.2L17.6 26.5L17.3 24.5L17.1 22.4L16.9 20.2L17.0 18.1L17.3 16.2L18.0 14.5L19.1 13.2L20.6 12.4L22.3 11.9L24.3 11.9L26.4 12.2L28.5 12.8L30.5 13.4L32.4 14.0L34.2 14.4L35.7 14.5L37.0 14.3L38.2 13.6L39.3 12.6L40.3 11.1L41.4 9.5L42.5 7.7L43.8 5.9L45.2 4.3L46.7 3.1L48.3 2.3Z"/></svg><svg class="face" viewBox="140 190 744 660" aria-hidden="true"><g class="eyes"><path d="M348 280V434"/><path d="M676 280V434"/></g><path class="mouth" d="M236 600Q512 860 788 600"/></svg></span><div class="reply-body">
+          <h2 data-i18n="talk.model.t">Dites-moi sa mémoire</h2>
+          <div class="reply-split"><div><p data-i18n="talk.model.p">C’est la même règle que dans l’app : elle garde de la place pour le système et pour la discussion.</p>
+            <form class="fit" id="fit">
+              <div class="fit-kind" role="radiogroup" aria-label="Type d’appareil" data-i18n-aria="fit.device">
+                <button type="button" role="radio" aria-checked="true" data-kind="phone" class="is-active"><span class="ms" aria-hidden="true">smartphone</span><span data-i18n="fit.phone">Téléphone</span></button>
+                <button type="button" role="radio" aria-checked="false" data-kind="computer"><span class="ms" aria-hidden="true">computer</span><span data-i18n="fit.computer">Ordinateur</span></button>
+              </div>
+              <label for="fit-ram"><span data-i18n="fit.ram">Mémoire vive</span> <output id="fit-out" for="fit-ram">8</output></label>
+              <input type="range" id="fit-ram" min="0" max="9" step="1" value="4">
+              <div class="fit-result" id="fit-result" aria-live="polite"></div>
+            </form></div><figure class="shot lightbox-trigger is-part"><img src="assets/img/models-top.webp" alt="La page Modèles de PicoChat" data-i18n-alt="talk.model.shot" loading="lazy" decoding="async" width="800" height="1000"></figure></div>
+        </div></div>
+      </article>
+
+      <article class="turn ">
+        <p class="ask-me reveal"><span data-i18n="talk.write.q">Tu sais faire quoi, au juste ?</span></p>
+        <div class="reply reveal"><span class="bot" aria-hidden="true"><svg viewBox="0 0 100 100"><path class="cookie" d="M50.0 2.0L51.7 2.3L53.3 3.1L54.8 4.3L56.2 5.9L57.5 7.7L58.6 9.5L59.7 11.1L60.7 12.6L61.8 13.6L63.0 14.3L64.3 14.5L65.8 14.4L67.6 14.0L69.5 13.4L71.5 12.8L73.6 12.2L75.7 11.9L77.7 11.9L79.4 12.4L80.9 13.2L82.0 14.5L82.7 16.2L83.0 18.1L83.1 20.2L82.9 22.4L82.7 24.5L82.4 26.5L82.3 28.2L82.4 29.7L82.9 31.0L83.8 32.0L85.0 32.9L86.6 33.7L88.4 34.5L90.4 35.3L92.4 36.2L94.2 37.3L95.6 38.6L96.7 40.1L97.3 41.7L97.3 43.4L96.8 45.1L95.8 46.8L94.5 48.4L93.0 50.0L91.4 51.4L90.0 52.8L88.7 54.1L87.9 55.3L87.4 56.6L87.4 58.0L87.8 59.4L88.5 61.0L89.4 62.8L90.4 64.7L91.3 66.7L92.0 68.7L92.3 70.6L92.2 72.4L91.6 74.0L90.5 75.3L89.0 76.3L87.2 77.0L85.1 77.4L82.9 77.6L80.8 77.7L78.8 77.8L77.1 78.0L75.6 78.4L74.4 79.1L73.5 80.1L72.9 81.5L72.4 83.2L72.0 85.2L71.5 87.2L70.9 89.3L70.1 91.3L69.1 93.0L67.9 94.3L66.4 95.1L64.8 95.4L63.0 95.2L61.1 94.6L59.3 93.6L57.5 92.3L55.8 91.1L54.2 89.8L52.7 88.9L51.3 88.2L50.0 88.0L48.7 88.2L47.3 88.9L45.8 89.8L44.2 91.1L42.5 92.3L40.7 93.6L38.9 94.6L37.0 95.2L35.2 95.4L33.6 95.1L32.1 94.3L30.9 93.0L29.9 91.3L29.1 89.3L28.5 87.2L28.0 85.2L27.6 83.2L27.1 81.5L26.5 80.1L25.6 79.1L24.4 78.4L22.9 78.0L21.2 77.8L19.2 77.7L17.1 77.6L14.9 77.4L12.8 77.0L11.0 76.3L9.5 75.3L8.4 74.0L7.8 72.4L7.7 70.6L8.0 68.7L8.7 66.7L9.6 64.7L10.6 62.8L11.5 61.0L12.2 59.4L12.6 58.0L12.6 56.6L12.1 55.3L11.3 54.1L10.0 52.8L8.6 51.4L7.0 50.0L5.5 48.4L4.2 46.8L3.2 45.1L2.7 43.4L2.7 41.7L3.3 40.1L4.4 38.6L5.8 37.3L7.6 36.2L9.6 35.3L11.6 34.5L13.4 33.7L15.0 32.9L16.2 32.0L17.1 31.0L17.6 29.7L17.7 28.2L17.6 26.5L17.3 24.5L17.1 22.4L16.9 20.2L17.0 18.1L17.3 16.2L18.0 14.5L19.1 13.2L20.6 12.4L22.3 11.9L24.3 11.9L26.4 12.2L28.5 12.8L30.5 13.4L32.4 14.0L34.2 14.4L35.7 14.5L37.0 14.3L38.2 13.6L39.3 12.6L40.3 11.1L41.4 9.5L42.5 7.7L43.8 5.9L45.2 4.3L46.7 3.1L48.3 2.3Z"/></svg><svg class="face" viewBox="140 190 744 660" aria-hidden="true"><g class="eyes"><path d="M348 280V434"/><path d="M676 280V434"/></g><path class="mouth" d="M236 600Q512 860 788 600"/></svg></span><div class="reply-body">
+          <h2 data-i18n="talk.write.t">Écrire, expliquer, coder, compter</h2>
+          <div class="reply-split"><div><p data-i18n="talk.write.p">Les réponses arrivent mises en forme, avec des tableaux et du code à copier. L’IA crée aussi des fichiers Word, Excel ou PDF, et lit ceux que vous joignez.</p></div><figure class="shot lightbox-trigger is-part" style="--from: 12%"><img src="assets/img/chat.webp" alt="Réponse de PicoChat avec un tableau" data-i18n-alt="shot.chat" loading="lazy" decoding="async" width="800" height="1736"></figure></div>
+        </div></div>
+      </article>
+
+      <article class="turn ">
+        <p class="ask-me reveal"><span data-i18n="talk.memory.q">Tu te souviendras de moi ?</span></p>
+        <div class="reply reveal"><span class="bot" aria-hidden="true"><svg viewBox="0 0 100 100"><path class="cookie" d="M50.0 2.0L51.7 2.3L53.3 3.1L54.8 4.3L56.2 5.9L57.5 7.7L58.6 9.5L59.7 11.1L60.7 12.6L61.8 13.6L63.0 14.3L64.3 14.5L65.8 14.4L67.6 14.0L69.5 13.4L71.5 12.8L73.6 12.2L75.7 11.9L77.7 11.9L79.4 12.4L80.9 13.2L82.0 14.5L82.7 16.2L83.0 18.1L83.1 20.2L82.9 22.4L82.7 24.5L82.4 26.5L82.3 28.2L82.4 29.7L82.9 31.0L83.8 32.0L85.0 32.9L86.6 33.7L88.4 34.5L90.4 35.3L92.4 36.2L94.2 37.3L95.6 38.6L96.7 40.1L97.3 41.7L97.3 43.4L96.8 45.1L95.8 46.8L94.5 48.4L93.0 50.0L91.4 51.4L90.0 52.8L88.7 54.1L87.9 55.3L87.4 56.6L87.4 58.0L87.8 59.4L88.5 61.0L89.4 62.8L90.4 64.7L91.3 66.7L92.0 68.7L92.3 70.6L92.2 72.4L91.6 74.0L90.5 75.3L89.0 76.3L87.2 77.0L85.1 77.4L82.9 77.6L80.8 77.7L78.8 77.8L77.1 78.0L75.6 78.4L74.4 79.1L73.5 80.1L72.9 81.5L72.4 83.2L72.0 85.2L71.5 87.2L70.9 89.3L70.1 91.3L69.1 93.0L67.9 94.3L66.4 95.1L64.8 95.4L63.0 95.2L61.1 94.6L59.3 93.6L57.5 92.3L55.8 91.1L54.2 89.8L52.7 88.9L51.3 88.2L50.0 88.0L48.7 88.2L47.3 88.9L45.8 89.8L44.2 91.1L42.5 92.3L40.7 93.6L38.9 94.6L37.0 95.2L35.2 95.4L33.6 95.1L32.1 94.3L30.9 93.0L29.9 91.3L29.1 89.3L28.5 87.2L28.0 85.2L27.6 83.2L27.1 81.5L26.5 80.1L25.6 79.1L24.4 78.4L22.9 78.0L21.2 77.8L19.2 77.7L17.1 77.6L14.9 77.4L12.8 77.0L11.0 76.3L9.5 75.3L8.4 74.0L7.8 72.4L7.7 70.6L8.0 68.7L8.7 66.7L9.6 64.7L10.6 62.8L11.5 61.0L12.2 59.4L12.6 58.0L12.6 56.6L12.1 55.3L11.3 54.1L10.0 52.8L8.6 51.4L7.0 50.0L5.5 48.4L4.2 46.8L3.2 45.1L2.7 43.4L2.7 41.7L3.3 40.1L4.4 38.6L5.8 37.3L7.6 36.2L9.6 35.3L11.6 34.5L13.4 33.7L15.0 32.9L16.2 32.0L17.1 31.0L17.6 29.7L17.7 28.2L17.6 26.5L17.3 24.5L17.1 22.4L16.9 20.2L17.0 18.1L17.3 16.2L18.0 14.5L19.1 13.2L20.6 12.4L22.3 11.9L24.3 11.9L26.4 12.2L28.5 12.8L30.5 13.4L32.4 14.0L34.2 14.4L35.7 14.5L37.0 14.3L38.2 13.6L39.3 12.6L40.3 11.1L41.4 9.5L42.5 7.7L43.8 5.9L45.2 4.3L46.7 3.1L48.3 2.3Z"/></svg><svg class="face" viewBox="140 190 744 660" aria-hidden="true"><g class="eyes"><path d="M348 280V434"/><path d="M676 280V434"/></g><path class="mouth" d="M236 600Q512 860 788 600"/></svg></span><div class="reply-body">
+          <h2 data-i18n="talk.memory.t">Oui, et vous gardez la main</h2>
+          <div class="reply-split"><div><p data-i18n="talk.memory.p">Vos goûts et vos infos utiles vont dans une mémoire que vous lisez, corrigez ou videz quand vous voulez.</p></div><figure class="shot lightbox-trigger is-part" style="--from: 38%"><img src="assets/img/memory.webp" alt="Page Mémoire" data-i18n-alt="shot.memory" loading="lazy" decoding="async" width="800" height="1736"></figure></div>
+        </div></div>
+      </article>
+
+      <article class="turn ">
+        <p class="ask-me reveal"><span data-i18n="talk.voice.q">Et si j’ai les mains prises ?</span></p>
+        <div class="reply reveal"><span class="bot" aria-hidden="true"><svg viewBox="0 0 100 100"><path class="cookie" d="M50.0 2.0L51.7 2.3L53.3 3.1L54.8 4.3L56.2 5.9L57.5 7.7L58.6 9.5L59.7 11.1L60.7 12.6L61.8 13.6L63.0 14.3L64.3 14.5L65.8 14.4L67.6 14.0L69.5 13.4L71.5 12.8L73.6 12.2L75.7 11.9L77.7 11.9L79.4 12.4L80.9 13.2L82.0 14.5L82.7 16.2L83.0 18.1L83.1 20.2L82.9 22.4L82.7 24.5L82.4 26.5L82.3 28.2L82.4 29.7L82.9 31.0L83.8 32.0L85.0 32.9L86.6 33.7L88.4 34.5L90.4 35.3L92.4 36.2L94.2 37.3L95.6 38.6L96.7 40.1L97.3 41.7L97.3 43.4L96.8 45.1L95.8 46.8L94.5 48.4L93.0 50.0L91.4 51.4L90.0 52.8L88.7 54.1L87.9 55.3L87.4 56.6L87.4 58.0L87.8 59.4L88.5 61.0L89.4 62.8L90.4 64.7L91.3 66.7L92.0 68.7L92.3 70.6L92.2 72.4L91.6 74.0L90.5 75.3L89.0 76.3L87.2 77.0L85.1 77.4L82.9 77.6L80.8 77.7L78.8 77.8L77.1 78.0L75.6 78.4L74.4 79.1L73.5 80.1L72.9 81.5L72.4 83.2L72.0 85.2L71.5 87.2L70.9 89.3L70.1 91.3L69.1 93.0L67.9 94.3L66.4 95.1L64.8 95.4L63.0 95.2L61.1 94.6L59.3 93.6L57.5 92.3L55.8 91.1L54.2 89.8L52.7 88.9L51.3 88.2L50.0 88.0L48.7 88.2L47.3 88.9L45.8 89.8L44.2 91.1L42.5 92.3L40.7 93.6L38.9 94.6L37.0 95.2L35.2 95.4L33.6 95.1L32.1 94.3L30.9 93.0L29.9 91.3L29.1 89.3L28.5 87.2L28.0 85.2L27.6 83.2L27.1 81.5L26.5 80.1L25.6 79.1L24.4 78.4L22.9 78.0L21.2 77.8L19.2 77.7L17.1 77.6L14.9 77.4L12.8 77.0L11.0 76.3L9.5 75.3L8.4 74.0L7.8 72.4L7.7 70.6L8.0 68.7L8.7 66.7L9.6 64.7L10.6 62.8L11.5 61.0L12.2 59.4L12.6 58.0L12.6 56.6L12.1 55.3L11.3 54.1L10.0 52.8L8.6 51.4L7.0 50.0L5.5 48.4L4.2 46.8L3.2 45.1L2.7 43.4L2.7 41.7L3.3 40.1L4.4 38.6L5.8 37.3L7.6 36.2L9.6 35.3L11.6 34.5L13.4 33.7L15.0 32.9L16.2 32.0L17.1 31.0L17.6 29.7L17.7 28.2L17.6 26.5L17.3 24.5L17.1 22.4L16.9 20.2L17.0 18.1L17.3 16.2L18.0 14.5L19.1 13.2L20.6 12.4L22.3 11.9L24.3 11.9L26.4 12.2L28.5 12.8L30.5 13.4L32.4 14.0L34.2 14.4L35.7 14.5L37.0 14.3L38.2 13.6L39.3 12.6L40.3 11.1L41.4 9.5L42.5 7.7L43.8 5.9L45.2 4.3L46.7 3.1L48.3 2.3Z"/></svg><svg class="face" viewBox="140 190 744 660" aria-hidden="true"><g class="eyes"><path d="M348 280V434"/><path d="M676 280V434"/></g><path class="mouth" d="M236 600Q512 860 788 600"/></svg></span><div class="reply-body">
+          <h2 data-i18n="talk.voice.t">Parlez-lui</h2>
+          <p data-i18n="talk.voice.p">Le mode vocal écoute, répond et relance. Sur Android, PicoChat peut aussi remplacer l’assistant du téléphone.</p><div class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        </div></div>
+      </article>
+
+      <article class="turn ">
+        <p class="ask-me reveal"><span data-i18n="talk.sync.q">Je retrouve tout sur mon ordinateur ?</span></p>
+        <div class="reply reveal"><span class="bot" aria-hidden="true"><svg viewBox="0 0 100 100"><path class="cookie" d="M50.0 2.0L51.7 2.3L53.3 3.1L54.8 4.3L56.2 5.9L57.5 7.7L58.6 9.5L59.7 11.1L60.7 12.6L61.8 13.6L63.0 14.3L64.3 14.5L65.8 14.4L67.6 14.0L69.5 13.4L71.5 12.8L73.6 12.2L75.7 11.9L77.7 11.9L79.4 12.4L80.9 13.2L82.0 14.5L82.7 16.2L83.0 18.1L83.1 20.2L82.9 22.4L82.7 24.5L82.4 26.5L82.3 28.2L82.4 29.7L82.9 31.0L83.8 32.0L85.0 32.9L86.6 33.7L88.4 34.5L90.4 35.3L92.4 36.2L94.2 37.3L95.6 38.6L96.7 40.1L97.3 41.7L97.3 43.4L96.8 45.1L95.8 46.8L94.5 48.4L93.0 50.0L91.4 51.4L90.0 52.8L88.7 54.1L87.9 55.3L87.4 56.6L87.4 58.0L87.8 59.4L88.5 61.0L89.4 62.8L90.4 64.7L91.3 66.7L92.0 68.7L92.3 70.6L92.2 72.4L91.6 74.0L90.5 75.3L89.0 76.3L87.2 77.0L85.1 77.4L82.9 77.6L80.8 77.7L78.8 77.8L77.1 78.0L75.6 78.4L74.4 79.1L73.5 80.1L72.9 81.5L72.4 83.2L72.0 85.2L71.5 87.2L70.9 89.3L70.1 91.3L69.1 93.0L67.9 94.3L66.4 95.1L64.8 95.4L63.0 95.2L61.1 94.6L59.3 93.6L57.5 92.3L55.8 91.1L54.2 89.8L52.7 88.9L51.3 88.2L50.0 88.0L48.7 88.2L47.3 88.9L45.8 89.8L44.2 91.1L42.5 92.3L40.7 93.6L38.9 94.6L37.0 95.2L35.2 95.4L33.6 95.1L32.1 94.3L30.9 93.0L29.9 91.3L29.1 89.3L28.5 87.2L28.0 85.2L27.6 83.2L27.1 81.5L26.5 80.1L25.6 79.1L24.4 78.4L22.9 78.0L21.2 77.8L19.2 77.7L17.1 77.6L14.9 77.4L12.8 77.0L11.0 76.3L9.5 75.3L8.4 74.0L7.8 72.4L7.7 70.6L8.0 68.7L8.7 66.7L9.6 64.7L10.6 62.8L11.5 61.0L12.2 59.4L12.6 58.0L12.6 56.6L12.1 55.3L11.3 54.1L10.0 52.8L8.6 51.4L7.0 50.0L5.5 48.4L4.2 46.8L3.2 45.1L2.7 43.4L2.7 41.7L3.3 40.1L4.4 38.6L5.8 37.3L7.6 36.2L9.6 35.3L11.6 34.5L13.4 33.7L15.0 32.9L16.2 32.0L17.1 31.0L17.6 29.7L17.7 28.2L17.6 26.5L17.3 24.5L17.1 22.4L16.9 20.2L17.0 18.1L17.3 16.2L18.0 14.5L19.1 13.2L20.6 12.4L22.3 11.9L24.3 11.9L26.4 12.2L28.5 12.8L30.5 13.4L32.4 14.0L34.2 14.4L35.7 14.5L37.0 14.3L38.2 13.6L39.3 12.6L40.3 11.1L41.4 9.5L42.5 7.7L43.8 5.9L45.2 4.3L46.7 3.1L48.3 2.3Z"/></svg><svg class="face" viewBox="140 190 744 660" aria-hidden="true"><g class="eyes"><path d="M348 280V434"/><path d="M676 280V434"/></g><path class="mouth" d="M236 600Q512 860 788 600"/></svg></span><div class="reply-body">
+          <h2 data-i18n="talk.sync.t">Oui, par votre Wi-Fi</h2>
+          <div class="reply-split"><div><p data-i18n="talk.sync.p">Un code relie vos appareils. Les discussions passent de l’un à l’autre, chiffrées, sans compte et sans serveur.</p></div><figure class="shot lightbox-trigger is-part" style="--from: 0%"><img src="assets/img/sync.webp" alt="Page Synchronisation" data-i18n-alt="shot.sync" loading="lazy" decoding="async" width="800" height="1736"></figure></div>
+        </div></div>
+      </article>
+
+      <article class="turn ">
+        <p class="ask-me reveal"><span data-i18n="talk.color.q">Tu peux changer de couleur ?</span></p>
+        <div class="reply reveal"><span class="bot" aria-hidden="true"><svg viewBox="0 0 100 100"><path class="cookie" d="M50.0 2.0L51.7 2.3L53.3 3.1L54.8 4.3L56.2 5.9L57.5 7.7L58.6 9.5L59.7 11.1L60.7 12.6L61.8 13.6L63.0 14.3L64.3 14.5L65.8 14.4L67.6 14.0L69.5 13.4L71.5 12.8L73.6 12.2L75.7 11.9L77.7 11.9L79.4 12.4L80.9 13.2L82.0 14.5L82.7 16.2L83.0 18.1L83.1 20.2L82.9 22.4L82.7 24.5L82.4 26.5L82.3 28.2L82.4 29.7L82.9 31.0L83.8 32.0L85.0 32.9L86.6 33.7L88.4 34.5L90.4 35.3L92.4 36.2L94.2 37.3L95.6 38.6L96.7 40.1L97.3 41.7L97.3 43.4L96.8 45.1L95.8 46.8L94.5 48.4L93.0 50.0L91.4 51.4L90.0 52.8L88.7 54.1L87.9 55.3L87.4 56.6L87.4 58.0L87.8 59.4L88.5 61.0L89.4 62.8L90.4 64.7L91.3 66.7L92.0 68.7L92.3 70.6L92.2 72.4L91.6 74.0L90.5 75.3L89.0 76.3L87.2 77.0L85.1 77.4L82.9 77.6L80.8 77.7L78.8 77.8L77.1 78.0L75.6 78.4L74.4 79.1L73.5 80.1L72.9 81.5L72.4 83.2L72.0 85.2L71.5 87.2L70.9 89.3L70.1 91.3L69.1 93.0L67.9 94.3L66.4 95.1L64.8 95.4L63.0 95.2L61.1 94.6L59.3 93.6L57.5 92.3L55.8 91.1L54.2 89.8L52.7 88.9L51.3 88.2L50.0 88.0L48.7 88.2L47.3 88.9L45.8 89.8L44.2 91.1L42.5 92.3L40.7 93.6L38.9 94.6L37.0 95.2L35.2 95.4L33.6 95.1L32.1 94.3L30.9 93.0L29.9 91.3L29.1 89.3L28.5 87.2L28.0 85.2L27.6 83.2L27.1 81.5L26.5 80.1L25.6 79.1L24.4 78.4L22.9 78.0L21.2 77.8L19.2 77.7L17.1 77.6L14.9 77.4L12.8 77.0L11.0 76.3L9.5 75.3L8.4 74.0L7.8 72.4L7.7 70.6L8.0 68.7L8.7 66.7L9.6 64.7L10.6 62.8L11.5 61.0L12.2 59.4L12.6 58.0L12.6 56.6L12.1 55.3L11.3 54.1L10.0 52.8L8.6 51.4L7.0 50.0L5.5 48.4L4.2 46.8L3.2 45.1L2.7 43.4L2.7 41.7L3.3 40.1L4.4 38.6L5.8 37.3L7.6 36.2L9.6 35.3L11.6 34.5L13.4 33.7L15.0 32.9L16.2 32.0L17.1 31.0L17.6 29.7L17.7 28.2L17.6 26.5L17.3 24.5L17.1 22.4L16.9 20.2L17.0 18.1L17.3 16.2L18.0 14.5L19.1 13.2L20.6 12.4L22.3 11.9L24.3 11.9L26.4 12.2L28.5 12.8L30.5 13.4L32.4 14.0L34.2 14.4L35.7 14.5L37.0 14.3L38.2 13.6L39.3 12.6L40.3 11.1L41.4 9.5L42.5 7.7L43.8 5.9L45.2 4.3L46.7 3.1L48.3 2.3Z"/></svg><svg class="face" viewBox="140 190 744 660" aria-hidden="true"><g class="eyes"><path d="M348 280V434"/><path d="M676 280V434"/></g><path class="mouth" d="M236 600Q512 860 788 600"/></svg></span><div class="reply-body">
+          <h2 data-i18n="talk.color.t">Choisissez, je m’adapte</h2>
+          <p data-i18n="talk.color.p">Ce sont les couleurs et les styles de l’app. Touchez-en une : tout le site change.</p><div class="pick" id="pick"></div>
+        </div></div>
+      </article>
+
+    </section>
+
+    <section class="gallery">
+      <h2 data-i18n="index.gallery">Galerie</h2>
+      <div class="m3-carousel" id="m3-carousel" role="region" aria-roledescription="carousel" aria-label="Galerie de captures d’écran" data-i18n-aria="index.gallery_label">
+        <div class="m3-carousel-track" tabindex="0"><figure class="m3-carousel-item lightbox-trigger"><img src="assets/img/home.webp" alt="Accueil de PicoChat" data-i18n-alt="shot.home" loading="lazy" decoding="async" draggable="false" width="800" height="1736"></figure><figure class="m3-carousel-item lightbox-trigger"><img src="assets/img/chat.webp" alt="Réponse de PicoChat avec un tableau" data-i18n-alt="shot.chat" loading="lazy" decoding="async" draggable="false" width="800" height="1736"></figure><figure class="m3-carousel-item lightbox-trigger"><img src="assets/img/code.webp" alt="Réponse de PicoChat avec du code" data-i18n-alt="shot.code" loading="lazy" decoding="async" draggable="false" width="800" height="1736"></figure><figure class="m3-carousel-item lightbox-trigger"><img src="assets/img/library.webp" alt="Bibliothèque de prompts" data-i18n-alt="shot.library" loading="lazy" decoding="async" draggable="false" width="800" height="1736"></figure><figure class="m3-carousel-item lightbox-trigger"><img src="assets/img/chats.webp" alt="Liste des discussions" data-i18n-alt="shot.chats" loading="lazy" decoding="async" draggable="false" width="800" height="1736"></figure><figure class="m3-carousel-item lightbox-trigger"><img src="assets/img/model.webp" alt="Fiche d’un modèle" data-i18n-alt="shot.model" loading="lazy" decoding="async" draggable="false" width="800" height="1736"></figure><figure class="m3-carousel-item lightbox-trigger"><img src="assets/img/memory.webp" alt="Page Mémoire" data-i18n-alt="shot.memory" loading="lazy" decoding="async" draggable="false" width="800" height="1736"></figure><figure class="m3-carousel-item lightbox-trigger"><img src="assets/img/sync.webp" alt="Page Synchronisation" data-i18n-alt="shot.sync" loading="lazy" decoding="async" draggable="false" width="800" height="1736"></figure><figure class="m3-carousel-item lightbox-trigger"><img src="assets/img/look.webp" alt="Page Apparence" data-i18n-alt="shot.look" loading="lazy" decoding="async" draggable="false" width="800" height="1736"></figure><figure class="m3-carousel-item lightbox-trigger"><img src="assets/img/light.webp" alt="PicoChat en thème clair" data-i18n-alt="shot.light" loading="lazy" decoding="async" draggable="false" width="800" height="1736"></figure><figure class="m3-carousel-item lightbox-trigger"><img src="assets/img/settings.webp" alt="Paramètres de PicoChat" data-i18n-alt="shot.settings" loading="lazy" decoding="async" draggable="false" width="800" height="1736"></figure></div>
+        <div class="m3-carousel-controls">
+          <button type="button" class="m3-carousel-btn" data-carousel="prev" aria-label="Image précédente" data-i18n-aria="index.gallery_prev"><span class="ms" aria-hidden="true">chevron_left</span></button>
+          <div class="m3-carousel-dots"></div>
+          <button type="button" class="m3-carousel-btn" data-carousel="next" aria-label="Image suivante" data-i18n-aria="index.gallery_next"><span class="ms" aria-hidden="true">chevron_right</span></button>
+        </div>
+      </div>
+      <p class="m3-carousel-hint" data-i18n="index.gallery_hint">Faites glisser la galerie ou utilisez les flèches. Touchez une image pour l’agrandir.</p>
+    </section>
+
+    <section class="end">
+      <span class="bot" aria-hidden="true"><svg viewBox="0 0 100 100"><path class="cookie" d="M50.0 2.0L51.7 2.3L53.3 3.1L54.8 4.3L56.2 5.9L57.5 7.7L58.6 9.5L59.7 11.1L60.7 12.6L61.8 13.6L63.0 14.3L64.3 14.5L65.8 14.4L67.6 14.0L69.5 13.4L71.5 12.8L73.6 12.2L75.7 11.9L77.7 11.9L79.4 12.4L80.9 13.2L82.0 14.5L82.7 16.2L83.0 18.1L83.1 20.2L82.9 22.4L82.7 24.5L82.4 26.5L82.3 28.2L82.4 29.7L82.9 31.0L83.8 32.0L85.0 32.9L86.6 33.7L88.4 34.5L90.4 35.3L92.4 36.2L94.2 37.3L95.6 38.6L96.7 40.1L97.3 41.7L97.3 43.4L96.8 45.1L95.8 46.8L94.5 48.4L93.0 50.0L91.4 51.4L90.0 52.8L88.7 54.1L87.9 55.3L87.4 56.6L87.4 58.0L87.8 59.4L88.5 61.0L89.4 62.8L90.4 64.7L91.3 66.7L92.0 68.7L92.3 70.6L92.2 72.4L91.6 74.0L90.5 75.3L89.0 76.3L87.2 77.0L85.1 77.4L82.9 77.6L80.8 77.7L78.8 77.8L77.1 78.0L75.6 78.4L74.4 79.1L73.5 80.1L72.9 81.5L72.4 83.2L72.0 85.2L71.5 87.2L70.9 89.3L70.1 91.3L69.1 93.0L67.9 94.3L66.4 95.1L64.8 95.4L63.0 95.2L61.1 94.6L59.3 93.6L57.5 92.3L55.8 91.1L54.2 89.8L52.7 88.9L51.3 88.2L50.0 88.0L48.7 88.2L47.3 88.9L45.8 89.8L44.2 91.1L42.5 92.3L40.7 93.6L38.9 94.6L37.0 95.2L35.2 95.4L33.6 95.1L32.1 94.3L30.9 93.0L29.9 91.3L29.1 89.3L28.5 87.2L28.0 85.2L27.6 83.2L27.1 81.5L26.5 80.1L25.6 79.1L24.4 78.4L22.9 78.0L21.2 77.8L19.2 77.7L17.1 77.6L14.9 77.4L12.8 77.0L11.0 76.3L9.5 75.3L8.4 74.0L7.8 72.4L7.7 70.6L8.0 68.7L8.7 66.7L9.6 64.7L10.6 62.8L11.5 61.0L12.2 59.4L12.6 58.0L12.6 56.6L12.1 55.3L11.3 54.1L10.0 52.8L8.6 51.4L7.0 50.0L5.5 48.4L4.2 46.8L3.2 45.1L2.7 43.4L2.7 41.7L3.3 40.1L4.4 38.6L5.8 37.3L7.6 36.2L9.6 35.3L11.6 34.5L13.4 33.7L15.0 32.9L16.2 32.0L17.1 31.0L17.6 29.7L17.7 28.2L17.6 26.5L17.3 24.5L17.1 22.4L16.9 20.2L17.0 18.1L17.3 16.2L18.0 14.5L19.1 13.2L20.6 12.4L22.3 11.9L24.3 11.9L26.4 12.2L28.5 12.8L30.5 13.4L32.4 14.0L34.2 14.4L35.7 14.5L37.0 14.3L38.2 13.6L39.3 12.6L40.3 11.1L41.4 9.5L42.5 7.7L43.8 5.9L45.2 4.3L46.7 3.1L48.3 2.3Z"/></svg><svg class="face" viewBox="140 190 744 660" aria-hidden="true"><g class="eyes"><path d="M348 280V434"/><path d="M676 280V434"/></g><path class="mouth" d="M236 600Q512 860 788 600"/></svg></span>
+      <h2 data-i18n="end.title">Prêt à essayer ?</h2>
+      <p id="end-text" data-i18n="end.text">Le site reconnaît votre appareil et vous propose le bon fichier.</p>
+      <button type="button" class="download-trigger big-button md-ripple"><span class="ms" aria-hidden="true">download</span><span data-i18n="common.download">Télécharger</span></button>
+    </section>
+    </main>
+
+    <footer class="footer">
+      <nav class="foot-links">
+        <a href="releases.html" data-i18n="releases.nav">Versions</a>
+        <a href="commits.html" data-i18n="commits.nav">Pushs</a>
+        <a href="help.html" data-i18n="common.help">Aide</a>
+        <a href="about.html" data-i18n="common.project_description">Description du projet</a>
+        <a href="https://github.com/SanoBld/PicoChat" target="_blank" rel="noopener">GitHub</a>
+        <a href="legal.html" data-i18n="common.legal_notice">Mentions légales</a>
+      </nav>
+      <p>© 2026 Sano Bld</p>
+    </footer>
+  </div>
+
+  <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-hidden="true">
+    <div class="lightbox-bar" id="lightbox-bar">
+      <button type="button" class="lightbox-btn md-ripple" id="lightbox-zoom" aria-label="Zoomer" data-i18n-aria="lightboxZoomInLabel" aria-pressed="false"><span class="ms" aria-hidden="true">add</span></button>
+      <a class="lightbox-btn md-ripple" id="lightbox-open" href="#" target="_blank" rel="noopener" aria-label="Ouvrir l&#x27;original" data-i18n-aria="lightboxOpen"><span class="ms" aria-hidden="true">open_in_new</span></a>
+      <button type="button" class="lightbox-btn is-close md-ripple" id="lightbox-close" aria-label="Fermer" data-i18n-aria="lightboxClose"><span class="ms" aria-hidden="true">close</span></button>
+    </div>
+    <div class="lightbox-stage" id="lightbox-stage"><img decoding="async" id="lightbox-img" src="" alt=""></div>
+    <span class="lightbox-hint" id="lightbox-hint" data-i18n="lightboxZoomIn">Cliquez pour zoomer</span>
+  </div>
+
+  <script src="js/theme.js"></script>
+  <script src="js/i18n-load.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/ripple.js"></script>
+  <script src="js/smooth.js"></script>
+  <script src="js/expressive.js"></script>
+  <script src="js/pico.js"></script>
+  <script src="js/gh-data.js"></script>
+  <script src="js/home.js"></script>
+  <script src="js/showcase-video.js"></script>
+  <script src="js/lightbox.js"></script>
+  <script src="js/carousel.js"></script>
+  <script src="js/download-modal.js"></script>
+  <script src="js/github-stats.js" data-repo="SanoBld/PicoChat"></script>
+  <script src="js/page-ready.js"></script>
+  <i id="page-end" hidden></i>
+</body>
+</html>
