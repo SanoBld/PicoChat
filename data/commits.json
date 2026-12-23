@@ -1,6 +1,15 @@
 {
-  "updated": "2026-12-23T19:38:57Z",
+  "updated": "2026-12-23T23:23:19Z",
   "commits": [
+    {
+      "sha": "af1fc95d328973032a4c3cf459ceece918ea599c",
+      "message": "fix: blue logo on the website, as in the app (#42)\n\nThe animated face, the icons and the sharing picture lose their red and orange.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMt458amKxP2V3n8sA",
+      "date": "2026-12-23T23:22:47Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/af1fc95d328973032a4c3cf459ceece918ea599c",
+      "tags": []
+    },
     {
       "sha": "40ea7cce8dc578d2406a610c59d69a6e915ea2f2",
       "message": "feat: take the red out of the logo (#41)\n\nThe app icon uses the blue of LastStats' Google set instead of the\nmulticolour one, and the two red logos are no longer shown in the app.\n\n\nClaude-Session: https://claude.ai/code/session_01X5ivpRGM6s48y2MafJ3rBw\n\nCo-authored-by: Claude <noreply@anthropic.com>",
