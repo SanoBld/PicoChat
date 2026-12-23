@@ -52,13 +52,7 @@ fun ChatToolsSheet(onDismiss: () -> Unit, onLocation: (Boolean) -> Unit) {
         ) {
             Column {
                 Text(tr("power_title"), Modifier.padding(bottom = 14.dp), style = t.headlineSmall, fontWeight = FontWeight.ExtraBold)
-                M3FilterGroup(
-                    options = listOf<Effort?>(null) + Effort.entries,
-                    selected = Effort.chosen(),
-                    onSelected = { it?.apply() ?: Effort.automatic() },
-                    label = { if (it == null) tr("auto_short") else effortName(it) },
-                    contentPadding = PaddingValues(),
-                )
+                EffortPicker()
                 Text(
                     tr(if (Effort.chosen() == Effort.ULTRA) "ultra_hint" else "power_sub"),
                     Modifier.padding(top = 10.dp), style = t.bodySmall, color = s.onSurfaceVariant,
@@ -106,3 +100,13 @@ private fun <T> ToolChoice(title: String, options: List<T>, value: T, onChanged:
         M3FilterGroup(options, value, onChanged, label, contentPadding = PaddingValues())
     }
 }
+
+/** Automatic, or an effort chosen by hand. */
+@Composable
+internal fun EffortPicker() = M3FilterGroup(
+    options = listOf<Effort?>(null) + Effort.entries,
+    selected = Effort.chosen(),
+    onSelected = { it?.apply() ?: Effort.automatic() },
+    label = { if (it == null) tr("auto_short") else effortName(it) },
+    contentPadding = PaddingValues(),
+)
