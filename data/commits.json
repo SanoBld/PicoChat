@@ -1,6 +1,15 @@
 {
-  "updated": "2026-12-23T18:22:14Z",
+  "updated": "2026-12-23T19:33:36Z",
   "commits": [
+    {
+      "sha": "63f70ddba3bc795d66372e1851c41fb68021474e",
+      "message": "fix: remove the typing bar from the website's home page (#40)\n\nIts answers were written in advance, so it looked like a chat that is not there. The questions to tap stay.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMt458amKxP2V3n8sA",
+      "date": "2026-12-23T19:33:18Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/63f70ddba3bc795d66372e1851c41fb68021474e",
+      "tags": []
+    },
     {
       "sha": "3d1ce1d0d8ec6c3e4b26692563141bf1947ff478",
       "message": "feat: website for PicoChat (#34)\n\nHome, versions, help, pushes, about and legal pages in four languages, with pictures and videos of the real app. deploy-site.yml publishes site/ to gh-pages.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMt458amKxP2V3n8sA",
