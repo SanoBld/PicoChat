@@ -247,11 +247,12 @@ object MarkdownParser {
     private val plainHeader = Regex("^#{1,3}\\s+")
     private val plainQuote = Regex("^>\\s?")
     private val plainLink = Regex("\\[([^\\]]+)\\]\\(https?://[^)\\s]+\\)")
+    private val plainFence = Regex("^```(?:file:\\s*([^`]*))?.*$")
     private val plainBullet = Regex("^[-*]\\s+")
 
     /**
      * Removes the markdown signs so the text can be a short plain preview
-     * (news list, system notification): no **, no table bars, no #.
+     * (news list, system notification): no **, no table bars, no #, no ```.
      */
     fun plain(md: String): String {
         val out = ArrayList<String>()
@@ -260,6 +261,11 @@ object MarkdownParser {
             if (t.isEmpty()) continue
             if (plainSeparator.matches(t) && t.contains('-')) continue
             if (plainImage.matches(t)) continue
+            plainFence.find(t)?.let { fence ->
+                // Of a code block only the code is kept, and the name when it is a file.
+                fence.groupValues[1].trim().takeIf { it.isNotEmpty() }?.let(out::add)
+                continue
+            }
             var line = t
                 .replaceFirst(plainHeader, "")
                 .replaceFirst(plainQuote, "")
