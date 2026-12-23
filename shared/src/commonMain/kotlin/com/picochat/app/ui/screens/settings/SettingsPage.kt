@@ -199,6 +199,7 @@ private fun cloudSummary(): String =
 private fun syncSummary(): String = when {
     !SyncService.configured -> tr("sync_sub")
     SyncService.connectedCount > 0 -> tr("sync_status_on", mapOf("n" to "${SyncService.connectedCount}"))
+    !SyncService.config.value.open -> tr("sync_status_closed")
     else -> tr("sync_status_wait")
 }
 
