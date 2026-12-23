@@ -92,8 +92,12 @@ std::string build_prompt(const llama_model *model, const std::vector<llama_chat_
     }
     if (len < 0) return "";
     std::string prompt(buf.data(), static_cast<size_t>(len));
-    // "Thinking" models (Qwen 3...): an empty reasoning block makes them answer directly.
-    if (tmpl.find("enable_thinking") != std::string::npos && tmpl.find("<think>") != std::string::npos) {
+    // "Thinking" models: an empty reasoning block makes them answer directly.
+    if (tmpl.find("<|start|>assistant<|channel|>") != std::string::npos) {
+        prompt += "<|channel|>final<|message|>";  // gpt-oss: straight to the channel of the answer
+    } else if (tmpl.find("'<think>' + reasoning + '</think>'") != std::string::npos) {
+        prompt += "<think></think>";  // Qwen 4 writes it without line breaks
+    } else if (tmpl.find("enable_thinking") != std::string::npos && tmpl.find("<think>") != std::string::npos) {
         prompt += "<think>\n\n</think>\n\n";
     }
     return prompt;
@@ -102,6 +106,25 @@ std::string build_prompt(const llama_model *model, const std::vector<llama_chat_
 struct SamplerDeleter {
     void operator()(llama_sampler *s) const { llama_sampler_free(s); }
 };
+
+std::unique_ptr<llama_sampler, SamplerDeleter> make_sampler(const llama_model *model, const pico_sampling &s) {
+    std::unique_ptr<llama_sampler, SamplerDeleter> chain(llama_sampler_chain_init(llama_sampler_chain_default_params()));
+    const auto add = [&chain](llama_sampler *step) { llama_sampler_chain_add(chain.get(), step); };
+    if (s.repeat_penalty > 1.0f) {
+        add(llama_sampler_init_penalties(llama_vocab_n_tokens(llama_model_get_vocab(model)), 128, s.repeat_penalty, 0.0f, 0.0f));
+    }
+    if (s.temperature <= 0.01f) {
+        add(llama_sampler_init_greedy());
+        return chain;
+    }
+    if (s.top_k > 0) add(llama_sampler_init_top_k(s.top_k));
+    if (s.top_p < 1.0f) add(llama_sampler_init_top_p(s.top_p, 1));
+    if (s.min_p > 0.0f) add(llama_sampler_init_min_p(s.min_p, 1));
+    add(llama_sampler_init_temp(s.temperature));
+    add(llama_sampler_init_dist(s.seed < 0 ? LLAMA_DEFAULT_SEED : static_cast<uint32_t>(s.seed)));
+    return chain;
+}
+
 struct ChunksDeleter {
     void operator()(mtmd_input_chunks *c) const { mtmd_input_chunks_free(c); }
 };
@@ -206,7 +229,7 @@ void pico_llama_free(pico_llama *h) {
 }
 
 bool pico_llama_generate(pico_llama *h, const char *const *roles, const char *const *contents, int message_count,
-                         const char *const *images, int image_count, float temperature, int max_tokens,
+                         const char *const *images, int image_count, const pico_sampling *sampling, int max_tokens,
                          pico_token_callback callback, void *user, char *error, int error_size) {
     if (!h) return set_error(error, error_size, "No model loaded"), false;
     h->stop = false;
@@ -235,15 +258,7 @@ bool pico_llama_generate(pico_llama *h, const char *const *roles, const char *co
     if (n_past < 0) return set_error(error, error_size, problem), false;
 
     // ---- sampler
-    std::unique_ptr<llama_sampler, SamplerDeleter> sampler(llama_sampler_chain_init(llama_sampler_chain_default_params()));
-    if (temperature <= 0.01f) {
-        llama_sampler_chain_add(sampler.get(), llama_sampler_init_greedy());
-    } else {
-        llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_k(40));
-        llama_sampler_chain_add(sampler.get(), llama_sampler_init_top_p(0.95f, 1));
-        llama_sampler_chain_add(sampler.get(), llama_sampler_init_temp(temperature));
-        llama_sampler_chain_add(sampler.get(), llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
-    }
+    auto sampler = make_sampler(h->model, *sampling);
 
     // ---- answer
     const llama_vocab *vocab = llama_model_get_vocab(h->model);

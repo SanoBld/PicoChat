@@ -15,7 +15,8 @@ private object JniLlama : LlamaNative {
 
     override fun generate(handle: Long, prompt: LlamaPrompt, options: GenerationOptions, onText: (String) -> Boolean) =
         LlamaBridge.nativeGenerate(
-            handle, prompt.roles.toBytes(), prompt.contents.toBytes(), prompt.images.toBytes(), options.temperature, options.maxTokens,
+            handle, prompt.roles.toBytes(), prompt.contents.toBytes(), prompt.images.toBytes(), options.temperature,
+            options.sampling.topK, options.sampling.topP, options.sampling.minP, options.sampling.repeatPenalty, options.sampling.seed, options.maxTokens,
             TokenCallback { onText(it.decodeToString()) },
         )
 

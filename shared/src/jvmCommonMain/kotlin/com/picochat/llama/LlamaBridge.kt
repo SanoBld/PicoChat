@@ -44,6 +44,11 @@ object LlamaBridge {
         contents: Array<ByteArray>,
         images: Array<ByteArray>,
         temperature: Float,
+        topK: Int,
+        topP: Float,
+        minP: Float,
+        repeatPenalty: Float,
+        seed: Int,
         maxTokens: Int,
         callback: TokenCallback,
     )

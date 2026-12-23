@@ -3,12 +3,15 @@ package com.picochat.app
 import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.model.InstalledModel
+import com.picochat.app.data.model.splitFiles
+import com.picochat.app.domain.ModelFit
 import com.picochat.app.domain.CorePrompt
 import com.picochat.app.domain.SherpaModels
 import com.picochat.app.domain.WebPages
 import com.picochat.app.domain.WebResult
 import com.picochat.app.domain.WebSearch
 import com.picochat.app.engine.GenerationOptions
+import com.picochat.app.engine.Sampling
 import com.picochat.app.engine.createEngine
 import com.picochat.app.platform.MIC_SAMPLE_RATE
 import com.picochat.app.platform.SherpaRecognizer
@@ -21,6 +24,7 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -75,6 +79,29 @@ class RealModelsTest {
         assertTrue(engine.generate(history, GenerationOptions(maxTokens = 8)).toList().isNotEmpty())
         engine.unload()
         assertNull(engine.loadedModelId)
+    }
+
+    /** The advanced settings reach the engine, and the header of the file is understood. */
+    @Test
+    fun localModelFollowsTheSettings() = runBlocking {
+        val path = System.getenv("PICO_TEST_GGUF") ?: return@runBlocking
+        val model = InstalledModel(id = "test", path = path, fileName = File(path).name, sizeBytes = splitFiles(path).sumOf { File(it).length() })
+        val info = assertNotNull(ModelFit.info(model))
+        println("header: $info, needs ${ModelFit.need(model, 4096) / 1_000_000} MB, context ${ModelFit.context(model, 1 shl 20)}")
+        assertTrue(info.layers > 0 && info.contextLength > 0 && info.cacheBytesPerToken > 0)
+        assertTrue(ModelFit.context(model, 1 shl 20) <= info.contextLength)
+        val engine = createEngine()
+        engine.load(model, 1024)
+        val history = listOf(ChatMessage(role = ChatRole.USER, text = "Invent a name for a blue cat."))
+        suspend fun answer(sampling: Sampling) =
+            engine.generate(history, GenerationOptions(temperature = 1.5f, maxTokens = 40, sampling = sampling)).toList().joinToString("")
+        val first = answer(Sampling(seed = 7))
+        assertEquals(first, answer(Sampling(seed = 7)))
+        assertTrue((1..4).any { answer(Sampling(seed = 7 + it)) != first })
+        // only one word to choose from: the seed no longer matters
+        assertEquals(answer(Sampling(topK = 1, seed = 1)), answer(Sampling(topK = 1, seed = 2)))
+        assertTrue(answer(Sampling(topK = 0, topP = 1f, minP = 0.1f, repeatPenalty = 1.2f)).isNotEmpty())
+        engine.unload()
     }
 
     /** Same model: the answer must come from the web page, not from what the model believes. */

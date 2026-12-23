@@ -51,7 +51,11 @@ import com.picochat.app.data.model.RecommendedModel
 import com.picochat.app.data.model.formatBytes
 import com.picochat.app.data.model.recommendedModels
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.domain.DeviceMemory
 import com.picochat.app.domain.DeviceSpecs
+import com.picochat.app.domain.Fit
+import com.picochat.app.domain.ModelFit
+import com.picochat.app.domain.ModelFit.weights
 import com.picochat.app.domain.DownloadState
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.domain.SherpaModels
@@ -68,7 +72,6 @@ import com.picochat.app.ui.components.M3LoadingIndicator
 import com.picochat.app.ui.components.M3PressCard
 import com.picochat.app.ui.screens.models.TaskProgress
 import com.picochat.app.ui.screens.models.errorText
-import com.picochat.app.ui.screens.models.fitKey
 import com.picochat.app.ui.screens.settings.SettingsSection
 import com.picochat.app.ui.screens.settings.VoiceModelsState
 import com.picochat.app.ui.screens.settings.rememberVoiceModels
@@ -107,19 +110,19 @@ internal fun DownloadsPill() {
 
 /** The lightest model, a balanced one, and the best this device can run. */
 private fun introModels(): List<RecommendedModel> {
-    val ram = DeviceSpecs.ramGb()
-    val balanced = recommendedModels.firstOrNull { it.blurbKey == "rec_balanced" && (ram == null || it.minRamGb <= ram) }
-    return listOfNotNull(recommendedModels.minBy { it.approxMb }, balanced, ram?.let(DeviceSpecs::bestFor)).distinct()
+    val memory = DeviceMemory.ofThisDevice()
+    val balanced = recommendedModels.firstOrNull { it.blurbKey == "rec_balanced" && (memory == null || ModelFit.judge(it.weights, memory) == Fit.GOOD) }
+    return listOfNotNull(recommendedModels.minBy { it.approxMb }, balanced, memory?.let(DeviceSpecs::bestFor)).distinct()
 }
 
 /** Offers a few models so a first chat works right away. */
 @Composable
 internal fun ModelStep() {
     val models = remember { introModels() }
-    val ram = remember { DeviceSpecs.ramGb() }
+    val memory = remember { DeviceMemory.ofThisDevice() }
     Step(Icons.Rounded.CloudDownload, tr("intro3_t"), tr("intro3_s")) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (m in models) ModelCard(m, ram)
+            for (m in models) ModelCard(m, memory)
         }
         Hint(tr("intro3_later"))
         Hint(tr("intro3_cloud"))
@@ -127,7 +130,7 @@ internal fun ModelStep() {
 }
 
 @Composable
-private fun ModelCard(model: RecommendedModel, ram: Double?) {
+private fun ModelCard(model: RecommendedModel, memory: DeviceMemory?) {
     val scheme = MaterialTheme.colorScheme
     val installed by ModelManager.installed.collectAsState()
     val tasks by ModelManager.tasks.collectAsState()
@@ -135,7 +138,7 @@ private fun ModelCard(model: RecommendedModel, ram: Double?) {
     val all = tasks.values.filter { it.repo == model.repo }
     val task = all.firstOrNull { it.state != DownloadState.FAILED }
     val done = installed.any { it.repo == model.repo }
-    val best = ram != null && DeviceSpecs.bestFor(ram) == model
+    val best = memory != null && DeviceSpecs.bestFor(memory) == model
     var error by remember { mutableStateOf<String?>(null) }
     var starting by remember { mutableStateOf(false) }
 
@@ -163,8 +166,9 @@ private fun ModelCard(model: RecommendedModel, ram: Double?) {
                     if (best) Text(tr("store_for_you"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = scheme.primary)
                     Text(model.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     Text(tr(model.blurbKey), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
-                    if (ram != null && ram < model.minRamGb) {
-                        Text(tr(fitKey(ram, model.minRamGb)), style = MaterialTheme.typography.bodySmall, color = scheme.error)
+                    val fit = memory?.let { ModelFit.judge(model.weights, it) } ?: Fit.GOOD
+                    if (fit != Fit.GOOD) {
+                        Text(tr(fit.key), style = MaterialTheme.typography.bodySmall, color = scheme.error)
                     }
                 }
                 Text("~${formatBytes(model.approxMb * 1024L * 1024L)}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)

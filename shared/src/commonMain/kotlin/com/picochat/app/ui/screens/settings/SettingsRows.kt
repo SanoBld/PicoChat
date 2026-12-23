@@ -307,6 +307,7 @@ fun SettingSliderRow(
     onChangeEnd: (Float) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    description: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptic = rememberHaptics()
@@ -323,12 +324,10 @@ fun SettingSliderRow(
                 Icon(icon, null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(20.dp))
             }
             Spacer(Modifier.width(16.dp))
-            Text(
-                title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-            )
+            Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                if (description != null) Text(description, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+            }
             Text(
                 valueLabel,
                 style = MaterialTheme.typography.labelLarge,
