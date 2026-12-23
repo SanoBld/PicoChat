@@ -120,7 +120,7 @@ internal object SpokenText {
     private val paragraphs = Regex("\\n{2,}")
 
     fun clean(s: String): String = withoutEmoji(
-        s.replace(codeBlock, " ").replace(card, " ").replace(image, " ").replace(link) { it.groupValues[1] }.replace(url, " "),
+        Citations.remove(s).replace(codeBlock, " ").replace(card, " ").replace(image, " ").replace(link) { it.groupValues[1] }.replace(url, " "),
     ).replace(marks, "").replace(paragraphs, ". ").trim()
 
     private fun withoutEmoji(s: String) = buildString(s.length) {

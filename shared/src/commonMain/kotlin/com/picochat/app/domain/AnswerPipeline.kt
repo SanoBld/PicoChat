@@ -13,6 +13,7 @@ import com.picochat.app.data.store.Prefs
 import com.picochat.app.engine.GenerationOptions
 import com.picochat.app.engine.InferenceEngine
 import com.picochat.app.l10n.tr
+import com.picochat.app.util.localDateTimeString
 import com.picochat.app.util.nowMillis
 import com.picochat.app.util.text
 import kotlinx.coroutines.CancellationException
@@ -31,12 +32,19 @@ import kotlinx.serialization.json.put
 internal sealed interface AnswerModel {
     val id: String
 
+    /** So small (about 2 billion parameters or less) that it needs short instructions and gets facts wrong. */
+    val isSmall: Boolean get() = this is Local && model.sizeBytes in 1..SMALL_BYTES
+
     data class Local(val model: InstalledModel) : AnswerModel {
         override val id get() = model.id
     }
 
     data class Cloud(val model: CloudModel) : AnswerModel {
         override val id get() = model.id
+    }
+
+    private companion object {
+        const val SMALL_BYTES = 1_400_000_000L
     }
 }
 
@@ -50,6 +58,8 @@ internal class AnswerRequest(
     val command: String? = null,
     /** Memory changes made by the app for this message. */
     val memories: List<String> = emptyList(),
+    /** Web pages of the answer being written again: their text is still with the question. */
+    val sources: List<JsonObject> = emptyList(),
 )
 
 private val thinkBlock = Regex("<think>.*?</think>", RegexOption.DOT_MATCHES_ALL)
@@ -83,7 +93,7 @@ internal class AnswerPipeline(
     private val unlimited = Prefs.unlimited.value
     private val contextTokens = cloud?.let { minOf(it.info.contextTokens, 128_000) } ?: Prefs.contextSize.value
     private val answerTokens = Prefs.maxTokens.value.coerceAtMost((contextTokens / 2).coerceAtLeast(256))
-    private val compact = cloud == null && contextTokens - answerTokens < COMPACT_BELOW
+    private val compact = cloud == null && (model.isSmall || contextTokens - answerTokens < COMPACT_BELOW)
     private val wantsFile = FileOutput.requested(
         question,
         previousHadFile = history.lastOrNull { it.role == ChatRole.ASSISTANT }?.text.orEmpty().contains("```file:"),
@@ -93,6 +103,9 @@ internal class AnswerPipeline(
     private val raw = StringBuilder()
     private val consents = mutableMapOf<String, Boolean>()
     private var hasCard = false
+
+    /** Web pages given to the model, in the order of their numbers. */
+    private var sources = request.sources.map { WebResult(it["title"].text().orEmpty(), "", it["url"].text().orEmpty()) }
 
     private fun edit(change: (ChatMessage) -> ChatMessage) = ChatStore.updateMessage(chatId, answerId, change)
     private fun answer(): ChatMessage? = ChatStore.get(chatId)?.messages?.firstOrNull { it.id == answerId }
@@ -134,6 +147,7 @@ internal class AnswerPipeline(
     private fun systemPrompt(canSearch: Boolean) = CorePrompt.build(
         fileRequested = wantsFile,
         canSearch = canSearch,
+        hasResults = sources.isNotEmpty(),
         cloud = cloud,
         canImage = painter != null,
         compact = compact,
@@ -158,7 +172,8 @@ internal class AnswerPipeline(
         room -= tokens(last.text) + last.context.length / 3
         val kept = ArrayDeque(listOf(last))
         for (m in messages.dropLast(1).asReversed()) {
-            val text = if (m.role == ChatRole.ASSISTANT) withoutThoughts(m.text) else m.text
+            // The numbers of old sources would be mixed up with the new ones.
+            val text = if (m.role == ChatRole.ASSISTANT) Citations.remove(withoutThoughts(m.text)) else m.text
             room -= tokens(text)
             if (room < 0) break
             kept.addFirst(m.copy(text = text))
@@ -321,15 +336,43 @@ internal class AnswerPipeline(
     private suspend fun addWeb(): Boolean {
         val q = request.query
         if (q.isEmpty() || !webAllowed || !(ultra || (request.web && !hasCard))) return false
-        var queries = listOf(WebIntent.augment(q))
+        var queries = listOf(webQuery(q))
         if (ultra) {
             step("step_plan")
             queries = (queries + planQueries(q)).distinct()
             stepDetail(queries.joinToString("\n"))
         }
-        if (allowed("web", webQuestion(queries))) search(queries) else noteWebRefused()
+        if (!allowed("web", webQuestion(queries))) noteWebRefused() else if (!search(queries)) noteNothingFound()
         return true
     }
+
+    /** What to search for [q]. The model only writes it when the message is long or incomplete, and never a small one. */
+    private suspend fun webQuery(q: String): String {
+        val own = WebIntent.query(q, history.dropLast(1))
+        if (model.isSmall || ultra || !WebIntent.isHard(q)) return own
+        val before = history.dropLast(1).takeLast(2).joinToString("\n") {
+            "${if (it.role == ChatRole.USER) "User" else "Assistant"}: ${Citations.remove(withoutThoughts(it.text)).take(300)}"
+        }
+        val written = try {
+            ask(
+                "You only write web search queries.",
+                "Write ONE web search query (max 10 words, keywords, in the language of the message) that finds what the last message " +
+                    "asks. Replace words like \"it\" or \"there\" with the real names. Today is ${localDateTimeString().take(10)}. " +
+                    "Answer with the query only.\n$before\nLast message: ${q.take(1500)}",
+                GenerationOptions(temperature = 0f, maxTokens = if (cloud != null) 400 else 40),
+            )
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            "" // the real answer will show the error, if it lasts
+        }
+        return written.lineSequence().map { it.replace(listMark, "").replace("\"", "").trim() }.firstOrNull { it.length in 3..100 } ?: own
+    }
+
+    private fun noteNothingFound() = note(
+        "Note",
+        "The web search found nothing usable. Say it in one short sentence, then answer with what you know and say it may be outdated.",
+    )
 
     private fun noteWebRefused() =
         note("Note", "The user refused web search. Answer only with what you already know and say it may be outdated.")
@@ -340,19 +383,37 @@ internal class AnswerPipeline(
         val per = if (ultra) 8 else if (unlimited) 0 else Prefs.webMaxSources.value
         val found = searching {
             coroutineScope { queries.map { async { WebSearch.run(it, per) } }.awaitAll() }.flatten().distinctBy { it.url }
-        }.take(if (ultra) 20 else if (per == 0) 40 else per)
+        }.filter { r -> sources.none { it.url == r.url } }.take(if (ultra) 20 else if (per == 0) 40 else per)
         if (found.isEmpty()) return false
-        val sources = found.map {
+        // The question too: the query of a follow-up holds the subject, the question holds the details.
+        val about = (queries + question.take(300)).joinToString(" ")
+        val room = webRoom()
+        val pages = if (ultra) 6 else if (cloud != null) 4 else if (room < 3000) 2 else 3
+        step("step_read", found.map { it.domain }.distinct().take(6).joinToString())
+        val read = searching { WebPages.read(found, about, pages, room * 2 / 3) }
+        val opened = read.filter { it.passages.isNotEmpty() }
+        stepDetail("${opened.size.takeIf { it > 0 } ?: read.size} · ${opened.ifEmpty { read }.map { it.domain }.distinct().take(6).joinToString()}")
+        val first = sources.size + 1
+        sources = sources + read
+        val shownSources = sources.map {
             buildJsonObject {
                 put("title", it.title)
                 put("url", it.url)
                 put("domain", it.domain)
             }
         }
-        edit { it.copy(sources = sources) }
-        step("step_read", "${found.size} · ${found.map { it.domain }.distinct().take(6).joinToString()}")
-        note("Web results (use them and cite the URLs)", WebSearch.format(found, dataBudget() / 2))
+        edit { it.copy(sources = shownSources) }
+        // A small model is lost in ten sources: the first ones hold the answer.
+        val given = if (model.isSmall) read.take(SMALL_SOURCES) else read
+        note("Web results for \"${queries.joinToString("\", \"")}\"", WebSearch.format(given, room, first) + "\n\n" + CorePrompt.webRules(model.isSmall))
         return true
+    }
+
+    /** Characters for the results of one search. Files and other data already have their part. */
+    private fun webRoom(): Int {
+        val free = dataBudget() - context.length
+        val part = if (cloud == null) free * 2 / 3 else free / 2
+        return part.coerceIn(1000, if (model.isSmall) 2600 else if (cloud == null) 14_000 else 24_000)
     }
 
     /** Three short queries written by the model (Ultra mode). */
@@ -401,7 +462,8 @@ internal class AnswerPipeline(
     // ---- The answer
 
     private fun options(): GenerationOptions = GenerationOptions(
-        temperature = Prefs.temperature.value.toFloat(),
+        // Facts are copied from the pages: a small model that is free to invent changes the figures.
+        temperature = Prefs.temperature.value.toFloat().let { if (model.isSmall && sources.isNotEmpty()) minOf(it, 0.2f) else it },
         maxTokens = when {
             unlimited -> maxOf(answerTokens, (contextTokens - 800).coerceIn(1024, 32_768).coerceAtMost(contextTokens / 2))
             Prefs.answerLength.value == "short" -> minOf(answerTokens, 400)
@@ -411,7 +473,7 @@ internal class AnswerPipeline(
     )
 
     private fun shown(): String {
-        val text = MemoryTags.hide(withoutThoughts(raw.toString()))
+        val text = Citations.link(MemoryTags.hide(withoutThoughts(raw.toString())), sources.map { it.url to it.domain })
         return if (wantsFile) text else FileOutput.strip(text)
     }
 
@@ -420,8 +482,10 @@ internal class AnswerPipeline(
         var firstMs = -1L
         var pieces = 0
         var sentText = ""
-        // The model may decide by itself to search the web ("[[search: ...]]"), once.
-        val canSearch = (Prefs.webAuto.value || Prefs.webSearch.value) && webAllowed && !webUsed && !hasCard && question.isNotBlank()
+        // The model may decide by itself to search the web ("[[search: ...]]"), once. After a first search only a model
+        // big enough to judge the results may ask for another one.
+        val canSearch = (Prefs.webAuto.value || Prefs.webSearch.value) && webAllowed && !hasCard && question.isNotBlank() &&
+            if (webUsed || sources.isNotEmpty()) sources.isNotEmpty() && !model.isSmall else true
         for (pass in 0..1) {
             val searchNow = pass == 0 && canSearch
             val options = options()
@@ -455,7 +519,7 @@ internal class AnswerPipeline(
                 if (!allowed("web", webQuestion(queries))) {
                     noteWebRefused()
                 } else if (!search(queries)) {
-                    note("Note", "The web search found nothing usable. Answer with what you know and say it may be outdated.")
+                    noteNothingFound()
                 }
             }
             publishContext()
@@ -524,6 +588,7 @@ internal class AnswerPipeline(
     private companion object {
         /** Tokens left for the prompt under which the short instructions are used. */
         const val COMPACT_BELOW = 2560
+        const val SMALL_SOURCES = 4
         val listMark = Regex("^[\\s\\-*\\d.)]+")
     }
 }

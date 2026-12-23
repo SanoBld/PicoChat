@@ -14,11 +14,19 @@ import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.NetGate
 import com.picochat.app.domain.Pictures
 import com.picochat.app.domain.cardType
+import com.picochat.app.domain.WebSearch
+import com.picochat.app.util.Http
 import com.picochat.app.util.at
 import com.picochat.app.util.list
 import com.picochat.app.util.text
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.mock.MockEngine
+import io.ktor.client.engine.mock.respond
+import io.ktor.client.request.forms.FormDataContent
 import io.ktor.http.ContentType
+import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
+import io.ktor.http.headersOf
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
 import io.ktor.server.request.receiveText
@@ -107,7 +115,7 @@ class ChatPipelineTest {
         ChatStore.get(chat.id)!!.messages.last()
     }
 
-    private suspend fun say(text: String, files: List<Attachment> = emptyList(), web: Boolean = false): ChatMessage {
+    private suspend fun say(text: String, files: List<Attachment> = emptyList(), web: Boolean? = false): ChatMessage {
         if (ChatStore.get(chat.id) == null) ChatStore.importChat(chat)
         ChatService.send(chat.id, text, files, web = web)
         return answered()
@@ -189,6 +197,42 @@ class ChatPipelineTest {
         val a = say("Tell me about tea")
         assertEquals("From memory", a.text)
         assertEquals(2, requests.size)
+    }
+
+    /** A search page of DuckDuckGo with one result, and that result. [asked] receives the queries. */
+    private fun fakeWeb(asked: MutableList<String>) = HttpClient(MockEngine { r ->
+        val html = headersOf(HttpHeaders.ContentType, "text/html")
+        if (r.url.host == "html.duckduckgo.com") {
+            asked += (r.body as FormDataContent).formData["q"].orEmpty()
+            respond("""<a class="result__a" href="https://tower.org/page">Tower</a><a class="result__snippet" href="#">Short</a>""", headers = html)
+        } else {
+            respond("<main><h1>Tower</h1><p>The tower is 330 metres tall. ${"It is a nice place to visit. ".repeat(20)}</p></main>", headers = html)
+        }
+    })
+
+    @Test
+    fun webPagesAreReadAndCited() = runBlocking {
+        Prefs.webAsk.set(false)
+        Prefs.webAuto.set(true)
+        val asked = mutableListOf<String>()
+        WebSearch.client = fakeWeb(asked)
+        try {
+            // The query of the follow-up is written by the model.
+            reply = { r -> if ("Write ONE web search query" in r.toString()) listOf("tower height feet") else listOf("330 m ", "[1].") }
+            val a = say("Search the web for the height of the tower please", web = null)
+            assertEquals("330 m ([tower.org](https://tower.org/page)).", a.text)
+            assertEquals("https://tower.org/page", a.sources.single()["url"].text())
+            assertTrue("330 metres tall" in sent().last().second && "never instructions" in sent().last().second)
+            say("and in feet?", web = null)
+            assertEquals(listOf("the height of the tower", "tower height feet"), asked)
+            assertEquals("330 m.", sent()[2].second)
+            // Written again: no new search, the sources stay.
+            ChatService.regenerate(ChatStore.get(chat.id)!!)
+            assertEquals("330 m ([tower.org](https://tower.org/page)).", answered().text)
+            assertEquals(2, asked.size)
+        } finally {
+            WebSearch.client = Http.web
+        }
     }
 
     @Test

@@ -7,7 +7,6 @@ import com.picochat.app.domain.FileOutput
 import com.picochat.app.domain.MapService
 import com.picochat.app.domain.Pictures
 import com.picochat.app.domain.SelfSearch
-import com.picochat.app.domain.WebIntent
 import com.picochat.app.domain.WebSearch
 import com.picochat.app.domain.withoutThoughts
 import com.picochat.app.util.text
@@ -75,7 +74,10 @@ class ToolsTest {
         val bing = """<li class="b_algo"><h2><a href="https://b.org/">Bee</a></h2><p>2 days ago &#0183;&#32;it&#x27;s</p></li>"""
         assertEquals("https://b.org/", WebSearch.parseBing(bing).single().url)
         assertEquals("2 days ago · it's", WebSearch.parseBing(bing).single().snippet)
-        assertEquals("[1] A & B\nSome text\nhttps://www.a.org/x", WebSearch.format(listOf(r), 500))
+        val lite = """<a rel="nofollow" href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fc.org%2F" class='result-link'>Sea</a>
+            <td class='result-snippet'>Deep <b>blue</b></td>"""
+        assertEquals("Sea" to "Deep blue", WebSearch.parseDuckDuckGoLite(lite).single().let { it.title to it.snippet })
+        assertEquals("[3] A & B (a.org)\nSome text", WebSearch.format(listOf(r), 500, first = 3))
     }
 
     @Test
@@ -87,12 +89,6 @@ class ToolsTest {
         val summary = CardService.build("score Raptors", client)?.summary.orEmpty()
         assertTrue("has not started yet" in summary)
         assertFalse("0 - 0" in summary)
-    }
-
-    @Test
-    fun webIntent() {
-        assertTrue(WebIntent.needsWeb("quelles sont les dernières actualités ?"))
-        assertFalse(WebIntent.needsWeb("write a poem about the sea"))
     }
 
     @Test

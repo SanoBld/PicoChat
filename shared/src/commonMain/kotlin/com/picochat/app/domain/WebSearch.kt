@@ -7,19 +7,24 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.forms.submitForm
 import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.request.prepareGet
-import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.decodeURLQueryComponent
 import io.ktor.http.encodeURLParameter
 import io.ktor.http.parameters
-import io.ktor.utils.io.readAvailable
 import kotlinx.coroutines.CancellationException
 import kotlin.io.encoding.Base64
 
-data class WebResult(val title: String, val snippet: String, val url: String) {
+data class WebResult(
+    val title: String,
+    val snippet: String,
+    val url: String,
+    /** What the page itself says about the question, "" when it was not opened. */
+    val passages: String = "",
+    /** Day the page was published or changed ("2026-12-20"), "" when unknown. */
+    val date: String = "",
+) {
     val domain: String get() = runCatching { Url(url).host.removePrefix("www.") }.getOrDefault(url)
 }
 
@@ -32,20 +37,30 @@ object WebSearch {
         "google" to "Google",
         "mojeek" to "Mojeek",
     )
-    private const val BROWSER =
+    /** The other plain page of DuckDuckGo. */
+    private const val DDG_LITE = "duckduckgo-lite"
+    internal const val BROWSER =
         "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
     private const val TEXT_BROWSER = "Lynx/2.8.9rel.1 libwww-FM/2.14"
 
+    /** Replaced in tests. */
+    internal var client: HttpClient = Http.web
+
     /** [max] 0 = every result of the page. */
-    suspend fun run(query: String, max: Int = 8, client: HttpClient = Http.web): List<WebResult> {
+    suspend fun run(query: String, max: Int = 8, client: HttpClient = WebSearch.client): List<WebResult> {
         val chosen = Prefs.searchEngine.value
-        val out = (listOf(chosen) + fallbacks(chosen)).firstNotNullOfOrNull { e -> one(e, query, client).ifEmpty { null } }.orEmpty()
+        val engines = listOf(chosen) + fallbacks(chosen)
+        // Nothing for a long sentence: the words that matter may find something.
+        val short = WebWords.keywords(query).take(6).joinToString(" ").takeIf { it.length > 2 && query.count { c -> c == ' ' } > 6 }
+        val out = listOfNotNull(query, short).firstNotNullOfOrNull { q ->
+            engines.firstNotNullOfOrNull { e -> one(e, q, client).ifEmpty { null } }
+        }.orEmpty().distinctBy { it.url }
         return if (max > 0) out.take(max) else out
     }
 
     /** Google often refuses simple page requests: Bing takes over. A person who chose DuckDuckGo is never sent elsewhere. */
     private fun fallbacks(chosen: String): List<String> = when (chosen) {
-        "duckduckgo" -> emptyList()
+        "duckduckgo" -> listOf(DDG_LITE)
         "google" -> listOf("bing", "duckduckgo")
         else -> listOf("duckduckgo")
     }
@@ -56,17 +71,33 @@ object WebSearch {
             "bing" -> parseBing(page(client, "https://www.bing.com/search?q=$q&setlang=${Strings.lang}", BROWSER))
             "google" -> parseGoogle(page(client, "https://www.google.com/search?q=$q&hl=${Strings.lang}&num=10", TEXT_BROWSER))
             "mojeek" -> parseMojeek(page(client, "https://www.mojeek.com/search?q=$q", BROWSER))
-            else -> {
-                val resp = client.submitForm("https://html.duckduckgo.com/html/", parameters { append("q", query) }) {
-                    header(HttpHeaders.UserAgent, BROWSER)
-                }
-                if (resp.status.value == 200) parseDuckDuckGo(resp.bodyAsText()) else emptyList()
-            }
+            DDG_LITE -> parseDuckDuckGoLite(duckDuckGo("https://lite.duckduckgo.com/lite/", query, client))
+            else -> parseDuckDuckGo(duckDuckGo("https://html.duckduckgo.com/html/", query, client))
         }
     } catch (e: CancellationException) {
         throw e
     } catch (_: Exception) {
         emptyList()
+    }
+
+    private suspend fun duckDuckGo(address: String, query: String, client: HttpClient): String {
+        val form = parameters {
+            append("q", query)
+            region()?.let { append("kl", it) }
+        }
+        val resp = client.submitForm(address, form) {
+            header(HttpHeaders.UserAgent, BROWSER)
+            header(HttpHeaders.AcceptLanguage, Strings.lang)
+        }
+        return if (resp.status.value == 200) resp.bodyAsText() else ""
+    }
+
+    /** Results of the person's country first. English is spoken in too many places to choose one. */
+    private fun region(): String? = when (Strings.lang) {
+        "fr" -> "fr-fr"
+        "de" -> "de-de"
+        "es" -> "es-es"
+        else -> null
     }
 
     private suspend fun page(client: HttpClient, url: String, userAgent: String): String {
@@ -80,21 +111,9 @@ object WebSearch {
     // ---- Result pages. The start tag of each result is found first, then the text up to the next one is read:
     // no long lazy regex over a whole page (they are slow and can overflow the stack on some engines).
 
-    private val numericEntity = Regex("&#([xX][0-9a-fA-F]+|[0-9]+);")
+    private fun clean(s: String): String = WebPages.unescape(s.replace(Regex("<[^>]*>"), "")).trim()
 
-    private fun clean(s: String): String = s
-        .replace(Regex("<[^>]*>"), "")
-        .replace(numericEntity) { m ->
-            val code = m.groupValues[1].let { if (it[0] in "xX") it.drop(1).toIntOrNull(16) else it.toIntOrNull() }
-            // Above 0xFFFF: emoji, not worth a pair of surrogates here.
-            if (code != null && code in 1..0xFFFF) code.toChar().toString() else ""
-        }
-        .replace("&quot;", "\"").replace("&apos;", "'")
-        .replace("&lt;", "<").replace("&gt;", ">").replace("&nbsp;", " ")
-        .replace("&amp;", "&")
-        .trim()
-
-    private fun attr(tag: String, name: String): String? = Regex("\\b$name=\"([^\"]*)\"").find(tag)?.groupValues?.get(1)?.replace("&amp;", "&")
+    private fun attr(tag: String, name: String): String? = Regex("\\b$name=(?:\"([^\"]*)\"|'([^']*)')").find(tag)?.groupValues?.let { it[1] + it[2] }?.replace("&amp;", "&")
 
     /** Splits a page into blocks that each begin with a match of [start]. */
     private fun blocks(html: String, start: Regex): List<String> {
@@ -112,8 +131,12 @@ object WebSearch {
 
     private fun queryParam(url: String, name: String): String? = runCatching { Url(url).parameters[name] }.getOrNull()
 
-    internal fun parseDuckDuckGo(html: String): List<WebResult> =
-        blocks(html, Regex("<a[^>]*class=\"result__a\"")).mapNotNull { b ->
+    internal fun parseDuckDuckGo(html: String): List<WebResult> = parseDuck(html, "result__a", "result__snippet", "</a>")
+
+    internal fun parseDuckDuckGoLite(html: String): List<WebResult> = parseDuck(html, "result-link", "result-snippet", "</td>")
+
+    private fun parseDuck(html: String, link: String, snippet: String, snippetEnd: String): List<WebResult> =
+        blocks(html, Regex("<a[^>]*class=[\"']$link[\"']")).mapNotNull { b ->
             val tag = b.substringBefore('>')
             var url = attr(tag, "href") ?: return@mapNotNull null
             if (url.startsWith("//")) url = "https:$url"
@@ -121,7 +144,7 @@ object WebSearch {
             // Ads go through duckduckgo.com/y.js
             if (!url.startsWith("http") || "duckduckgo.com/y.js" in url) return@mapNotNull null
             val title = clean(b.substringAfter('>').substringBefore("</a>"))
-            WebResult(title, inner(b, Regex("class=\"result__snippet\"[^>]*>"), "</a>").orEmpty(), url)
+            WebResult(title, inner(b, Regex("class=[\"']$snippet[\"'][^>]*>"), snippetEnd).orEmpty(), url)
         }
 
     internal fun parseBing(html: String): List<WebResult> =
@@ -155,12 +178,23 @@ object WebSearch {
             WebResult(clean(b.substringAfter('>').substringBefore("</a>")), inner(b, Regex("<p class=\"s\">"), "</p>").orEmpty(), url)
         }
 
-    /** Text for the AI, cut to [maxChars] so it fits the context. */
-    fun format(list: List<WebResult>, maxChars: Int): String {
+    /**
+     * Text for the AI, at most [maxChars]. The number of a source is its place in [list] + [first]: the AI writes it
+     * after a fact, and the app turns it into a link.
+     */
+    fun format(list: List<WebResult>, maxChars: Int, first: Int = 1): String {
         val b = StringBuilder()
         for ((i, r) in list.withIndex()) {
-            val e = "[${i + 1}] ${r.title}\n${r.snippet}\n${r.url}\n\n"
-            if (b.length + e.length > maxChars) break
+            val about = listOf(r.domain, r.date).filter { it.isNotEmpty() }.joinToString(", ")
+            // The extract chosen by the search engine is often the answer itself.
+            val extract = r.snippet.take(240).takeIf { it.isNotEmpty() && it.take(40) !in r.passages }
+            val text = listOfNotNull(extract, r.passages.ifEmpty { null }).joinToString("\n…\n")
+            val e = "[${first + i}] ${WebPages.safe(r.title)} ($about)\n${WebPages.safe(text)}".trim() + "\n\n"
+            if (b.length + e.length > maxChars) {
+                // The first source is never lost, only cut.
+                if (b.isEmpty()) b.append(e.take(maxChars))
+                break
+            }
             b.append(e)
         }
         return b.toString().trim()
@@ -175,18 +209,8 @@ object WebSearch {
 
     /** og:image of a page, cached. Null when there is none. */
     suspend fun thumb(url: String): String? = thumbs.get(url) {
-        val html = Http.web.prepareGet(url) { header(HttpHeaders.UserAgent, BROWSER) }.execute { resp ->
-            // The tag is in the <head>: the start of the page is enough.
-            val ch = resp.bodyAsChannel()
-            val buf = ByteArray(200_000)
-            var n = 0
-            while (n < buf.size) {
-                val r = ch.readAvailable(buf, n, buf.size - n)
-                if (r < 0) break
-                n += r
-            }
-            buf.decodeToString(0, n)
-        }
+        // The tag is in the <head>: the start of the page is enough.
+        val html = WebPages.download(url, 200_000) ?: return@get null
         previewImage(html, url)
     }
 
@@ -201,41 +225,4 @@ object WebSearch {
             else -> null
         }
     }
-}
-
-/** Decides when a message needs the web, and makes local questions precise. */
-object WebIntent {
-    private const val LOCAL =
-        "m[ée]t[ée]o|weather|wetter|\\bclima\\b|quel temps|temps qu'il|near me|nearby|pr[èe]s de (?:moi|chez)|autour de moi|" +
-            "in der n[äa]he|cerca de m[ií]|horaires?|ouvert|opening hours"
-    private val local = Regex(LOCAL, RegexOption.IGNORE_CASE)
-    private val needs = Regex(
-        "$LOCAL|temperature|temp[ée]rature|aujourd'hui|ce soir|demain|maintenant|en ce moment|actualit|" +
-            "derni[èe]res? (?:news|nouvelles)|\\bnews\\b|latest|today|tonight|tomorrow|right now|" +
-            "heute|morgen|jetzt|aktuell|noticias|\\bhoy\\b|ma[ñn]ana|ahora|" +
-            "\\bprix\\b|\\bcours\\b|\\bprice\\b|\\bpreis\\b|\\bprecio\\b|bitcoin|\\bscore\\b|r[ée]sultat|\\bmatch\\b|classement|[ée]lection|" +
-            "\\b202[5-9]\\b|qui est (?:le|la) (?:pr[ée]sident|premier)|who is the (?:president|prime)",
-        RegexOption.IGNORE_CASE,
-    )
-
-    fun needsWeb(text: String): Boolean = needs.containsMatchIn(text)
-
-    /** Adds the city to local questions ("météo" -> "météo Mulhouse"). */
-    fun augment(query: String): String {
-        val city = if (Prefs.locationEnabled.value) ChatHooks.place()?.city.orEmpty() else ""
-        if (city.isEmpty() || !local.containsMatchIn(query) || query.contains(city, ignoreCase = true)) return query
-        return "$query $city"
-    }
-}
-
-/** "[[search: query]]" tags written by the model when it decides to look something up. */
-object SelfSearch {
-    private val tag = Regex("\\[\\[search:\\s*([^\\]]*?)\\]\\]")
-
-    fun hasTag(s: String): Boolean = tag.containsMatchIn(s)
-
-    fun queries(s: String): List<String> = tag.findAll(s)
-        .map { it.groupValues[1].replace("\"", "").trim() }
-        .filter { it.length in 3..100 }
-        .distinct().take(3).toList()
 }
