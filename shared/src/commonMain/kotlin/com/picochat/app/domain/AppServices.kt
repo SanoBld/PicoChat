@@ -48,6 +48,7 @@ object AppServices {
         NotifService.attach(scope)
         BackgroundService.attach(scope)
         ModelManager.resumeInterrupted()
+        Updates.attach()
         if (Prefs.locationEnabled.value) scope.launch { LocationService.refresh() }
     }
 
