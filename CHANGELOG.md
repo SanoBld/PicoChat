@@ -13,6 +13,7 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 - Answers show nested lists, task lists and simple formulas.
 - An Updates page, like LastStats: the new version and what it brings, installed from the app (Android, Windows, macOS, Linux packages), automatic check, beta versions, version history.
 - Sync between your devices on the local network, encrypted, without a server. It also works with the Flutter version.
+- Sync access can be closed: no new device can join and nothing is searched for, your devices keep syncing. Devices can be removed, and you choose their icon, which way the data goes and which chats are shared.
 - Native notifications like LastStats on every system: live download progress on Android (status bar chip on Android 16) with pause and cancel buttons, taskbar or Dock progress on Windows and macOS, "model ready", "download failed" and "answer ready" everywhere, buttons and taps that act in the app. Share button for answers and files on phones.
 - PicoChat works on in the background. On computers, a window closed during an answer or a download finishes the work, tells you, then quits, and the computer does not go to sleep meanwhile. On Android, answers and downloads go on with the screen off, with a stop button in the notification. On iPhone, a local answer waits and goes on when you come back.
 - Downloads try again by themselves after a lost connection, and those that were running go on at the next start.
