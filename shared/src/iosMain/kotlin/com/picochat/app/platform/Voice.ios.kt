@@ -26,6 +26,7 @@ import platform.AVFAudio.AVSpeechSynthesisVoice
 import platform.AVFAudio.AVSpeechSynthesizer
 import platform.AVFAudio.AVSpeechSynthesizerDelegateProtocol
 import platform.AVFAudio.AVSpeechUtterance
+import platform.AVFAudio.AVSpeechUtteranceDefaultSpeechRate
 import platform.AVFAudio.setActive
 import platform.Foundation.NSLocale
 import platform.Foundation.preferredLanguages
@@ -86,12 +87,13 @@ actual object SystemTts {
         }
     }
 
-    actual suspend fun speak(text: String, lang: String): Boolean {
+    actual suspend fun speak(text: String, lang: String, speed: Float): Boolean {
         val end = CompletableDeferred<Boolean>()
         withContext(Dispatchers.Main) {
             openAudioSession()
             val u = AVSpeechUtterance(string = text)
             u.voice = bestVoice(lang)
+            u.rate = AVSpeechUtteranceDefaultSpeechRate * (1 + (speed - 1) / 2) // the scale of iOS is twice as steep
             ending = end
             synth.speakUtterance(u)
         }
@@ -204,7 +206,7 @@ actual object SystemStt {
 actual class MicRecorder {
     private var engine: AVAudioEngine? = null
 
-    actual suspend fun start(onAudio: (FloatArray) -> Unit): Boolean {
+    actual suspend fun start(cancelEcho: Boolean, onAudio: (FloatArray) -> Unit): Boolean {
         if (!microphoneAllowed()) return false
         openAudioSession()
         val e = AVAudioEngine()

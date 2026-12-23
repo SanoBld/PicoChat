@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Pause
@@ -56,6 +57,7 @@ import com.picochat.app.data.hf.HfException
 import com.picochat.app.data.model.InstalledModel
 import com.picochat.app.data.model.formatBytes
 import com.picochat.app.data.model.quantOf
+import com.picochat.app.data.model.withoutSplit
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.DownloadState
 import com.picochat.app.domain.DownloadTask
@@ -174,6 +176,7 @@ private fun InstalledTab(onDiscover: () -> Unit) {
     val activeCloud = CloudStore.active()?.id
     var filter by rememberSaveable { mutableStateOf("all") }
     var toDelete by remember { mutableStateOf<InstalledModel?>(null) }
+    var about by remember { mutableStateOf<InstalledModel?>(null) }
 
     @Composable
     fun manageCloud() = M3LabelButton(
@@ -210,6 +213,9 @@ private fun InstalledTab(onDiscover: () -> Unit) {
                 onClick = { ModelManager.setActive(m.id) },
                 badge = { Icon(Icons.Rounded.Smartphone, null, tint = it) },
             ) {
+                IconButton(onClick = { about = m }) {
+                    Icon(Icons.Rounded.Info, tr("det_about"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 IconButton(onClick = { toDelete = m }) {
                     Icon(Icons.Rounded.DeleteOutline, tr("delete"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -236,6 +242,7 @@ private fun InstalledTab(onDiscover: () -> Unit) {
             item(key = "none") { M3EmptyState(Icons.Rounded.Palette, tr("no_results")) }
         }
     }
+    about?.let { m -> InstalledModelSheet(m) { about = null } }
     toDelete?.let { m ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
@@ -320,6 +327,7 @@ internal fun TaskProgress(t: DownloadTask) {
             formatBytes(t.doneBytes) + if (t.totalBytes > 0) " / ${formatBytes(t.totalBytes)}" else "",
             when {
                 t.state == DownloadState.PAUSED -> tr("paused")
+                t.waiting -> tr("n_reconnecting")
                 t.bytesPerSec > 0 -> "${formatBytes(t.bytesPerSec)}/s"
                 else -> ""
             },
@@ -347,7 +355,7 @@ private fun DownloadsTab() {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            t.fileName.substringAfterLast('/').removeSuffix(".gguf"),
+                            withoutSplit(t.fileName.substringAfterLast('/')).removeSuffix(".gguf"),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2,

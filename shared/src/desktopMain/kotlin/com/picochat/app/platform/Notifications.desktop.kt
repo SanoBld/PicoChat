@@ -86,6 +86,7 @@ actual object SystemNotifications {
         NotifAction.Resume -> tr("resume")
         NotifAction.Retry -> tr("retry")
         NotifAction.Cancel -> tr("cancel")
+        NotifAction.Stop -> tr("stop")
         NotifAction.Chat, NotifAction.OpenChat -> tr("n_act_chat")
     }
 

@@ -2,5 +2,4 @@
 <resources>
     <color name="pico_window_bg">#101413</color>
     <color name="pico_splash_bg">#000000</color>
-    <color name="pico_splash_eyes">#F5F5F5</color>
 </resources>

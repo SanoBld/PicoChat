@@ -25,7 +25,11 @@ object Pictures {
     private const val MAX_MODELS = 3
     private val tag = Regex("\\[\\[imagine:\\s*([^\\]]+)\\]\\]", RegexOption.IGNORE_CASE)
 
-    private fun dir() = Disk.dir("generated")
+    const val FOLDER = "generated"
+    private fun dir() = Disk.dir(FOLDER)
+
+    /** Name of the file of a card, or null. */
+    fun nameOf(card: JsonObject): String? = card["path"].text()?.replace('\\', '/')?.substringAfterLast('/')
 
     internal fun prompts(raw: String): List<String> =
         tag.findAll(raw).map { it.groupValues[1].trim() }.filter { it.length >= 3 }.distinct().take(MAX_PER_ANSWER).toList()

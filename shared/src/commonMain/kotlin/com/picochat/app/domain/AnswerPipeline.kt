@@ -12,6 +12,7 @@ import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.engine.GenerationOptions
 import com.picochat.app.engine.InferenceEngine
+import com.picochat.app.engine.Sampling
 import com.picochat.app.l10n.tr
 import com.picochat.app.util.localDateTimeString
 import com.picochat.app.util.nowMillis
@@ -60,6 +61,15 @@ internal class AnswerRequest(
     val memories: List<String> = emptyList(),
     /** Web pages of the answer being written again: their text is still with the question. */
     val sources: List<JsonObject> = emptyList(),
+    /** How to write the answer again ("much shorter"), "" = as usual. [previous]: the answer to rework. */
+    val style: String = "",
+    val previous: String = "",
+    /** The other answers to this question, kept with the new one. */
+    val versions: List<ChatMessage> = emptyList(),
+    /** Goes on with this answer instead of writing a new one. */
+    val continued: ChatMessage? = null,
+    /** Said in a voice conversation: the answer is read out loud while it is written. */
+    val spoken: Boolean = false,
 )
 
 private val thinkBlock = Regex("<think>.*?</think>", RegexOption.DOT_MATCHES_ALL)
@@ -89,9 +99,14 @@ internal class AnswerPipeline(
     private val userMessage = history.last { it.role == ChatRole.USER }
     private val question = userMessage.text
 
+    /** Files of an earlier question: "and the second paragraph?" is about them too. */
+    private val earlier = history.lastOrNull { it.role == ChatRole.USER && FileContext.read(it.context).isNotEmpty() }
+        ?.takeIf { it.id != userMessage.id && request.files.isEmpty() && (cloud == null || Prefs.cloudCtxFiles.value) }
+    private val base = request.continued?.let { Continuation.base(it.text) }
+
     private val ultra = Prefs.ultraMode.value
     private val unlimited = Prefs.unlimited.value
-    private val contextTokens = cloud?.let { minOf(it.info.contextTokens, 128_000) } ?: Prefs.contextSize.value
+    private val contextTokens = cloud?.let { minOf(it.info.contextTokens, 128_000) } ?: (model as AnswerModel.Local).model.let(ModelFit::context)
     private val answerTokens = Prefs.maxTokens.value.coerceAtMost((contextTokens / 2).coerceAtLeast(256))
     private val compact = cloud == null && (model.isSmall || contextTokens - answerTokens < COMPACT_BELOW)
     private val wantsFile = FileOutput.requested(
@@ -103,6 +118,11 @@ internal class AnswerPipeline(
     private val raw = StringBuilder()
     private val consents = mutableMapOf<String, Boolean>()
     private var hasCard = false
+
+    init {
+        // A question asked again in full gets new data.
+        if (request.query.isNotEmpty()) setContext("")
+    }
 
     /** Web pages given to the model, in the order of their numbers. */
     private var sources = request.sources.map { WebResult(it["title"].text().orEmpty(), "", it["url"].text().orEmpty()) }
@@ -145,12 +165,13 @@ internal class AnswerPipeline(
     // ---- Room in the context window
 
     private fun systemPrompt(canSearch: Boolean) = CorePrompt.build(
-        fileRequested = wantsFile,
         canSearch = canSearch,
         hasResults = sources.isNotEmpty(),
         cloud = cloud,
         canImage = painter != null,
         compact = compact,
+        small = model.isSmall,
+        chatInstructions = ChatStore.get(chatId)?.instructions.orEmpty(),
         localRepo = (model as? AnswerModel.Local)?.model?.repo.orEmpty(),
     )
 
@@ -162,24 +183,54 @@ internal class AnswerPipeline(
         return (free * 3).coerceIn(1200, if (cloud != null) 240_000 else 60_000)
     }
 
-    /** System message + the most recent messages that fit. The last one is always there, its data cut if needed. */
-    private fun prompt(system: String, messages: List<ChatMessage>, maxTokens: Int): List<ChatMessage> {
-        var room = contextTokens - maxTokens - system.length / 4 - 100
+    /** What is said to the model next to the question, for this answer only. */
+    private fun turnNote(): String = listOf(
+        if (request.style.isEmpty()) "" else "Your previous answer:\n${request.previous.take(dataBudget() / 2)}\n\nWrite this answer again, with this change: ${request.style}",
+        CorePrompt.turnNote(question, model.isSmall, wantsFile, sources.isNotEmpty(), cloud, request.spoken),
+    ).filter { it.isNotEmpty() }.joinToString("\n")
+
+    /**
+     * System message + the most recent messages that fit. The last one is always there, its data cut if needed, and so are
+     * the files of an earlier question.
+     */
+    private fun prompt(system: String, messages: List<ChatMessage>, maxTokens: Int, note: String = ""): List<ChatMessage> {
+        var room = contextTokens - maxTokens - system.length / 4 - note.length / 3 - 100
         val last = messages.last().let { m ->
             val space = (room - tokens(m.text)) * 3
-            if (m.context.length > space) m.copy(context = m.context.take(space.coerceAtLeast(0))) else m
+            val data = if (m.context.length > space) m.context.take(space.coerceAtLeast(0)) else m.context
+            m.copy(context = listOf(data, note).filter { it.isNotEmpty() }.joinToString("\n\n"))
         }
-        room -= tokens(last.text) + last.context.length / 3
-        val kept = ArrayDeque(listOf(last))
-        for (m in messages.dropLast(1).asReversed()) {
-            // The numbers of old sources would be mixed up with the new ones.
-            val text = if (m.role == ChatRole.ASSISTANT) Citations.remove(withoutThoughts(m.text)) else m.text
-            room -= tokens(text)
-            if (room < 0) break
-            kept.addFirst(m.copy(text = text))
+        room -= tokens(last.text) + (last.context.length - note.length) / 3
+        val files = earlier?.let { FileContext.write(FileContext.read(it.context), room / 2 * 3) }.orEmpty()
+        room -= files.length / 3
+        fun withFiles(m: ChatMessage, text: String) = m.copy(text = if (m.id == earlier?.id && files.isNotEmpty()) "$files\n\n$text" else text)
+        // The numbers of old sources would be mixed up with the new ones.
+        val older = messages.dropLast(1).map { if (it.role == ChatRole.ASSISTANT) it.copy(text = Citations.remove(withoutThoughts(it.text))) else it }
+        val dropped = messagesToDrop(older.map { tokens(it.text) }, room)
+        val kept = older.drop(dropped).dropWhile { it.role == ChatRole.ASSISTANT }.map { withFiles(it, it.text) }.toMutableList()
+        if (files.isNotEmpty() && kept.none { it.id == earlier?.id }) earlier?.let { kept.add(0, withFiles(it, it.text.take(300))) }
+        return listOf(ChatMessage(role = ChatRole.SYSTEM, text = system)) + alternate(kept + last)
+    }
+
+    /** Questions without an answer (error, stopped at once) join the next one: many models only accept question, answer, question... */
+    private fun alternate(messages: List<ChatMessage>): List<ChatMessage> {
+        val out = mutableListOf<ChatMessage>()
+        for (m in messages) {
+            val before = out.lastOrNull()
+            if (before?.role != ChatRole.USER || m.role != ChatRole.USER) {
+                out += m
+            } else {
+                out[out.lastIndex] = if (before.text.trim() == m.text.trim()) m else m.copy(text = "${before.text}\n\n${m.text}")
+            }
         }
-        while (kept.size > 1 && kept.first().role == ChatRole.ASSISTANT) kept.removeFirst()
-        return listOf(ChatMessage(role = ChatRole.SYSTEM, text = system)) + kept
+        return out
+    }
+
+    /** The conversation as the model reads it. To go on with an answer, the start of that answer and the request to continue. */
+    private fun turns(): List<ChatMessage> {
+        val done = base ?: return history
+        return history + ChatMessage(role = ChatRole.ASSISTANT, text = done) +
+            ChatMessage(role = ChatRole.USER, text = Continuation.request(done), context = history.first { it.id == userMessage.id }.context)
     }
 
     private fun setContext(text: String) {
@@ -191,7 +242,18 @@ internal class AnswerPipeline(
         val text = context.toString()
         if (text.isEmpty()) return
         setContext(text)
-        ChatStore.updateMessage(chatId, userMessage.id) { it.copy(context = text) }
+        // Only the last question can be answered again: the web pages of the older ones would stay on the disk for nothing.
+        ChatStore.update(chatId) { c ->
+            c.copy(
+                messages = c.messages.map {
+                    when {
+                        it.id == userMessage.id -> it.copy(context = text)
+                        it.context.isEmpty() || "--- File: " in it.context -> it
+                        else -> it.copy(context = "")
+                    }
+                },
+            )
+        }
     }
 
     // ---- Run
@@ -220,6 +282,8 @@ internal class AnswerPipeline(
                 m.copy(
                     steps = m.steps.map { it.with("state", "done") },
                     cards = m.cards.map { if (it.cardType == Pictures.TYPE && it["state"].text() == "loading") it.with("state", "error") else it },
+                    versions = if (request.continued != null) m.versions else request.versions,
+                    versionAt = if (request.continued != null) m.versionAt else request.versions.size,
                 )
             }
             ChatStore.flush()
@@ -227,6 +291,11 @@ internal class AnswerPipeline(
     }
 
     private suspend fun write(scope: CoroutineScope) {
+        if (base != null) {
+            loadModel()
+            step("step_write")
+            return stream(scope, webUsed = true).also { finish() }
+        }
         step("step_analyze", if (question.length > 120) question.take(120) + "…" else question)
         request.command?.let {
             step("step_command", it)
@@ -237,7 +306,7 @@ internal class AnswerPipeline(
             )
         }
         addFiles()
-        if (addCard()) return // a single calculation is answered by the calculator only
+        if (addCard() && !request.spoken) return // a single calculation is answered by the calculator only
         addDeviceData()
         loadModel()
         if (userMessage.images.isNotEmpty() && !engine.supportsVision) {
@@ -260,7 +329,7 @@ internal class AnswerPipeline(
         answer()?.let { m ->
             if (m.text.isBlank() && m.cards.isEmpty() && m.memories.isEmpty()) {
                 edit { it.copy(failed = true, errorKind = "empty") }
-            } else if (Prefs.autoSpeak.value && m.text.isNotBlank()) {
+            } else if (Prefs.autoSpeak.value && !request.spoken && m.text.isNotBlank()) {
                 ChatHooks.speak(answerId, m.text)
             }
         }
@@ -281,6 +350,8 @@ internal class AnswerPipeline(
         val share = dataBudget() / request.files.size
         request.files.filterNot { it.isImage }.forEach { note("File: ${it.name}", it.text.take(share)) }
         step("step_files", request.files.joinToString { it.name })
+        // Kept at once: the files are still there if the rest fails and the person tries again.
+        publishContext()
     }
 
     /** Calculator, weather, scores, map. True when the card is the whole answer. */
@@ -320,7 +391,7 @@ internal class AnswerPipeline(
         onLoading(true)
         try {
             // Does nothing when the same model is already loaded with the same settings.
-            engine.load(local, Prefs.contextSize.value, ModelManager.projectorFor(local))
+            engine.load(local, contextTokens, ModelManager.projectorFor(local))
         } finally {
             onLoading(false)
         }
@@ -359,7 +430,7 @@ internal class AnswerPipeline(
                 "Write ONE web search query (max 10 words, keywords, in the language of the message) that finds what the last message " +
                     "asks. Replace words like \"it\" or \"there\" with the real names. Today is ${localDateTimeString().take(10)}. " +
                     "Answer with the query only.\n$before\nLast message: ${q.take(1500)}",
-                GenerationOptions(temperature = 0f, maxTokens = if (cloud != null) 400 else 40),
+                GenerationOptions(temperature = 0f, maxTokens = if (cloud != null) 400 else 40, side = true),
             )
         } catch (e: CancellationException) {
             throw e
@@ -422,7 +493,7 @@ internal class AnswerPipeline(
             "You only write web search queries.",
             "Write 3 different short web search queries (max 8 words each) that together best answer this request. " +
                 "One per line, no numbering, no quotes, no comments.\nRequest: $q",
-            GenerationOptions(temperature = 0.2f, maxTokens = 90),
+            GenerationOptions(temperature = 0.2f, maxTokens = 90, side = true),
         )
         return text.lines().map { it.replace(listMark, "").replace("\"", "").trim() }.filter { it.length in 3..90 }.take(3)
     }
@@ -443,6 +514,7 @@ internal class AnswerPipeline(
     /** A first private pass that analyses the request and the data. */
     private suspend fun reason() {
         val mode = Prefs.reasoningMode.value
+        if (request.spoken) return // nobody waits that long in a conversation
         if (!(unlimited || mode == "on" || (mode == "auto" && (ultra || Prefs.maxTokens.value >= 3072)))) return
         step("step_reason")
         val task = "$question\n\n[Task] Do NOT answer yet. Think step by step: 1) what exactly is asked and every constraint, " +
@@ -470,10 +542,22 @@ internal class AnswerPipeline(
             Prefs.answerLength.value == "medium" -> minOf(answerTokens, 900)
             else -> answerTokens
         },
+        sampling = Sampling(
+            topK = Prefs.topK.value,
+            topP = Prefs.topP.value.toFloat(),
+            minP = Prefs.minP.value.toFloat(),
+            repeatPenalty = Prefs.repeatPenalty.value.toFloat(),
+            seed = Prefs.seed.value,
+        ),
     )
 
     private fun shown(): String {
-        val text = Citations.link(MemoryTags.hide(withoutThoughts(raw.toString())), sources.map { it.url to it.domain })
+        val written = Citations.link(MemoryTags.hide(withoutThoughts(raw.toString())), sources.map { it.url to it.domain })
+        val text = when {
+            base == null -> written
+            written.isBlank() -> request.continued?.text.orEmpty()
+            else -> Continuation.join(base, written)
+        }
         return if (wantsFile) text else FileOutput.strip(text)
     }
 
@@ -484,19 +568,24 @@ internal class AnswerPipeline(
         var sentText = ""
         // The model may decide by itself to search the web ("[[search: ...]]"), once. After a first search only a model
         // big enough to judge the results may ask for another one.
+        // A tiny one never knows the tag: the app decides for it, before.
         val canSearch = (Prefs.webAuto.value || Prefs.webSearch.value) && webAllowed && !hasCard && question.isNotBlank() &&
-            if (webUsed || sources.isNotEmpty()) sources.isNotEmpty() && !model.isSmall else true
+            !model.isSmall && base == null && (!webUsed || sources.isNotEmpty())
         for (pass in 0..1) {
             val searchNow = pass == 0 && canSearch
             val options = options()
-            val messages = prompt(systemPrompt(searchNow), history, options.maxTokens)
+            val messages = prompt(systemPrompt(searchNow), turns(), options.maxTokens, turnNote())
             if (Prefs.devMode.value) {
                 sentText = dump(messages)
                 edit { it.copy(prompt = sentText) }
             }
             var asked = false
+            var looping = false
+            var passPieces = 0
             var lastPush = 0L
-            engine.generate(messages, options).takeWhile { !asked }.collect { piece ->
+            var pushCost = 0L
+            engine.generate(messages, options).takeWhile { !asked && !looping }.collect { piece ->
+                passPieces++
                 pieces++
                 if (firstMs < 0) firstMs = nowMillis() - started
                 raw.append(piece)
@@ -504,14 +593,27 @@ internal class AnswerPipeline(
                 if (']' in piece) runTags(scope)
                 // The rest is not needed: the tag is the whole answer.
                 if (searchNow && ']' in piece && SelfSearch.hasTag(withoutThoughts(raw.toString()))) asked = true
+                if (passPieces % LOOP_CHECK == 0) {
+                    Repetition.cut(raw)?.let {
+                        raw.setLength(it)
+                        looping = true
+                    }
+                }
                 val now = nowMillis()
-                if (!asked && Prefs.streamResponses.value && now - lastPush > 50) {
+                if (!asked && (Prefs.streamResponses.value || request.spoken) && now - lastPush > maxOf(50, pushCost * 5)) {
                     lastPush = now
                     val text = shown()
                     edit { it.copy(text = text) }
+                    // A long answer takes longer to prepare: it is shown less often instead of slowing the model down.
+                    pushCost = nowMillis() - now
                 }
             }
-            if (!asked) break
+            if (!asked) {
+                // One streamed piece of the local engine is about one token.
+                val cut = !looping && (engine.cut ?: (passPieces >= options.maxTokens * 97 / 100))
+                edit { it.copy(cut = cut) }
+                break
+            }
             val queries = SelfSearch.queries(withoutThoughts(raw.toString()))
             raw.clear()
             edit { it.copy(text = "") }
@@ -549,7 +651,7 @@ internal class AnswerPipeline(
 
     /** Final text and memories, also after a stop or an error. */
     private fun finish() {
-        val text = shown()
+        val text = shown().let { if (wantsFile) FileOutput.adopt(it, question) else it }
         val harvested = if (Prefs.memoryEnabled.value) {
             MemoryTags.harvest(withoutThoughts(raw.toString()), question, request.files.isNotEmpty())
         } else {
@@ -589,8 +691,26 @@ internal class AnswerPipeline(
         /** Tokens left for the prompt under which the short instructions are used. */
         const val COMPACT_BELOW = 2560
         const val SMALL_SOURCES = 4
+        const val LOOP_CHECK = 16
         val listMark = Regex("^[\\s\\-*\\d.)]+")
     }
+}
+
+/**
+ * How many of the oldest messages do not fit in [room] ([sizes] in tokens, oldest first). They go by blocks of a third of
+ * the room: dropping one more at each turn would change the start of the prompt every time, and the engine would have to
+ * read all of it again.
+ */
+internal fun messagesToDrop(sizes: List<Int>, room: Int): Int {
+    val excess = sizes.sum() - room
+    if (excess <= 0) return 0
+    val block = (room / 3).coerceAtLeast(1)
+    val goal = (excess + block - 1) / block * block
+    var gone = 0
+    return sizes.indexOfFirst { size ->
+        gone += size
+        gone >= goal
+    }.let { if (it < 0) sizes.size else it + 1 }
 }
 
 /** Engine for [model]: a cloud engine is made for each answer, the local one is shared. */

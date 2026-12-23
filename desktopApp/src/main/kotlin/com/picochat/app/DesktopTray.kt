@@ -6,6 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.ApplicationScope
@@ -16,16 +17,30 @@ import androidx.compose.ui.window.isTraySupported
 import androidx.compose.ui.window.rememberTrayState
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.AppServices
+import com.picochat.app.domain.BackgroundService
 import com.picochat.app.l10n.tr
 import com.picochat.app.platform.DesktopNotificationHost
+import com.picochat.app.platform.NotifChannel
+import com.picochat.app.platform.NotifId
+import com.picochat.app.platform.NotificationSpec
+import com.picochat.app.platform.SystemNotifications
 import java.awt.Frame
 import java.awt.Window
 import javax.imageio.ImageIO
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.dropWhile
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /**
  * What the close button does (Settings, Background). When the person wants PicoChat to keep running, the window
  * hides and an icon stays near the clock. Linux desktops without that icon get a minimised window instead,
  * otherwise nothing could open the app again.
+ *
+ * Without that setting, a window closed during an answer or a download is only hidden too: PicoChat finishes the
+ * work, tells the result, then quits.
  */
 class WindowPresence(val state: WindowState, private val exit: () -> Unit) {
     var visible by mutableStateOf(true)
@@ -34,13 +49,48 @@ class WindowPresence(val state: WindowState, private val exit: () -> Unit) {
     /** Set by the window itself, to bring it to the front. */
     var window: Window? = null
 
+    /** The window was closed during some work: PicoChat quits when it is over. */
+    var finishing by mutableStateOf(false)
+        private set
+
     fun close() = when {
-        !Prefs.bgClose.value -> quit()
-        isTraySupported -> visible = false
-        else -> state.isMinimized = true
+        Prefs.bgClose.value -> hide()
+        // Closed twice: the person does not want to wait
+        finishing || !BackgroundService.working.value -> quit()
+        else -> {
+            finishing = true
+            hide()
+            SystemNotifications.post(
+                NotificationSpec(NotifId.FINISHING, NotifChannel.Background, tr("bg_finishing"), tr("bg_finishing_body")),
+            )
+        }
+    }
+
+    private fun hide() = if (isTraySupported) visible = false else state.isMinimized = true
+
+    /** Runs as long as the app. */
+    suspend fun quitWhenFinished() = snapshotFlow { finishing }.collectLatest { on ->
+        if (!on) return@collectLatest
+        coroutineScope {
+            launch {
+                // Leaves some time to open the app from the notification of the result
+                BackgroundService.working.collectLatest { working ->
+                    if (working) return@collectLatest
+                    delay(QUIT_AFTER_MS)
+                    quit()
+                }
+            }
+            // A window that was only minimised is opened again without us.
+            launch {
+                snapshotFlow { state.isMinimized }.dropWhile { !it }.first { !it }
+                if (visible) finishing = false
+            }
+        }
     }
 
     fun open() {
+        if (finishing) SystemNotifications.cancel(NotifId.FINISHING) // it says that PicoChat will close
+        finishing = false
         visible = true
         state.isMinimized = false
         (window as? Frame)?.toFront()
@@ -50,6 +100,10 @@ class WindowPresence(val state: WindowState, private val exit: () -> Unit) {
     fun quit() {
         visible = false
         exit()
+    }
+
+    private companion object {
+        const val QUIT_AFTER_MS = 5 * 60_000L
     }
 }
 

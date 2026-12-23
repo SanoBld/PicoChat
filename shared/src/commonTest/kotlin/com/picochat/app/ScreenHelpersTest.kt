@@ -13,13 +13,12 @@ import com.picochat.app.ui.components.marksOf
 import com.picochat.app.ui.components.turnedStops
 import com.picochat.app.ui.components.withMarks
 import com.picochat.app.ui.screens.models.compactCount
-import com.picochat.app.ui.screens.models.fitKey
 import com.picochat.app.ui.screens.models.makerLogo
 import com.picochat.app.ui.screens.models.shortName
 import com.picochat.app.ui.screens.settings.maskToken
 import com.picochat.app.ui.screens.settings.shortTokens
-import com.picochat.app.ui.screens.voice.nextSentence
-import com.picochat.app.ui.screens.voice.speakable
+import com.picochat.app.domain.nextSentence
+import com.picochat.app.domain.speakable
 import com.picochat.app.util.localHourMinute
 import com.picochat.app.util.weekdayOf
 import kotlinx.serialization.json.Json
@@ -128,9 +127,6 @@ class ScreenHelpersTest {
         assertEquals("999", compactCount(999))
         assertEquals("1.2k", compactCount(1234))
         assertEquals("3.4M", compactCount(3_400_000))
-        assertEquals("store_fits", fitKey(8.0, 8))
-        assertEquals("store_tight", fitKey(6.0, 8))
-        assertEquals("store_toobig", fitKey(4.0, 8))
     }
 
     @Test

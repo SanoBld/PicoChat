@@ -95,6 +95,31 @@ object Prefs {
     val temperature = reg(DoublePref("temperature", 0.7))
     val maxTokens = reg(IntPref("maxTokens", 1024))
     val contextSize = reg(IntPref("contextSize", 4096))
+
+    // How the local models pick each word, for those who want to tune them.
+    /** Keeps the words that share this part of the chances (1 = all). */
+    val topP = reg(DoublePref("topP", 0.95))
+    /** Keeps this many words (0 = all). */
+    val topK = reg(IntPref("topK", 40))
+    /** Drops the words this much less likely than the best one (0 = off). */
+    val minP = reg(DoublePref("minP", 0.0))
+    /** Above 1: avoids repeating the same words. */
+    val repeatPenalty = reg(DoublePref("repeatPenalty", 1.0))
+    /** The same seed gives the same answer to the same question. -1 = random. */
+    val seed = reg(IntPref("seed", -1))
+    /** Shows the settings above and those of the engine. */
+    val advancedSettings = reg(BoolPref("advancedSettings", false))
+
+    // Local engine, by hand. The default is always "the app chooses".
+    /** Processor threads, 0 = automatic. */
+    val engineThreads = reg(IntPref("engineThreads", 0))
+    /** "auto" (a real graphics card), "on" (also the chip built into the processor) or "off". */
+    val engineGpu = reg(StringPref("engineGpu", "auto"))
+    /** Compresses the memory of the conversation: "auto", "on" or "off". */
+    val engineKvCompress = reg(StringPref("engineKvCompress", "auto"))
+    /** Minutes without a question after which the local model leaves the memory, 0 = never. */
+    val engineIdleMinutes = reg(IntPref("engineIdleMinutes", 10))
+
     /** "auto", "short", "medium" or "long". */
     val answerLength = reg(StringPref("answerLength", "auto"))
     val autoTitle = reg(BoolPref("autoTitle", true))
@@ -164,6 +189,10 @@ object Prefs {
     val ultraMode = reg(BoolPref("ultraMode", false))
     /** No limit on length, reasoning, memories and sources. */
     val unlimited = reg(BoolPref("unlimited", false))
+    /** Proposes three questions after each answer: one more short text to write for the model. */
+    val followUps = reg(BoolPref("followUps", false))
+    /** Prompts written by the person, as JSON (see SavedPrompts). */
+    val savedPrompts = reg(StringPref("savedPrompts", ""))
     /** Tokens per second and prompt viewer. */
     val devMode = reg(BoolPref("devMode", false))
 
@@ -187,9 +216,15 @@ object Prefs {
     /** "tiny", "base" or "small". */
     val voiceModel = reg(StringPref("voiceModel", "base"))
     val voiceNeural = reg(BoolPref("voiceNeural", true))
+    /** "slow", "normal" or "fast". */
+    val voiceSpeed = reg(StringPref("voiceSpeed", "normal"))
+    /** Voice mode: the person can speak over the answer to stop it. */
+    val voiceBargeIn = reg(BoolPref("voiceBargeIn", false))
     val autoSpeak = reg(BoolPref("autoSpeak", false))
     /** Model of the Android assistant, "" = same as the app. */
     val assistModel = reg(StringPref("assistModel", ""))
+    /** The Android assistant says its answers and listens again, like a conversation. */
+    val assistTalk = reg(BoolPref("assistTalk", true))
 
     // Phone access (Android)
     val accContacts = reg(BoolPref("accContacts", false))
@@ -207,6 +242,8 @@ object Prefs {
     val notifBackground = reg(BoolPref("notifBackground", true))
     val bgSync = reg(BoolPref("bgSync", false))
     val bgAnswers = reg(BoolPref("bgAnswers", true))
+    /** Desktop: the computer does not go to sleep during an answer or a download. */
+    val bgAwake = reg(BoolPref("bgAwake", true))
     /** Desktop: the close button hides the window. */
     val bgClose = reg(BoolPref("bgClose", false))
 
@@ -257,10 +294,16 @@ object Prefs {
 
     fun resetChatSettings() {
         listOf(systemPrompt, temperature, maxTokens, contextSize, answerLength).forEach { it.resetToDefault() }
+        resetAdvanced()
         listOf(
-            streamResponses, autoCommands, reasoningMode, ultraMode, unlimited, showSteps, stepsOpen, autoSpeak,
+            streamResponses, followUps, autoCommands, reasoningMode, ultraMode, unlimited, showSteps, stepsOpen, autoSpeak,
             webSearch, webAuto, webAsk, webMaxSources, searchEngine, autoTitle, sendOnEnter, devMode, assistModel,
         ).forEach { it.resetToDefault() }
+    }
+
+    /** The settings of the "Advanced" part of the chat settings, and nothing else. */
+    fun resetAdvanced() {
+        listOf<Pref<*>>(topP, topK, minP, repeatPenalty, seed, engineThreads, engineGpu, engineKvCompress, engineIdleMinutes).forEach { it.resetToDefault() }
     }
 
     fun resetAll() = all.forEach { it.resetToDefault() }

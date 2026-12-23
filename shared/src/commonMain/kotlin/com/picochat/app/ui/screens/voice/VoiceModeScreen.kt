@@ -1,5 +1,5 @@
 // Voice mode: talk with the AI like on the phone. It listens, the AI answers, each sentence is spoken as soon as it is
-// written, then it listens again. A tap on the circle interrupts.
+// written, then it listens again. A tap on the circle interrupts. The conversation itself is in domain/VoiceTalk.kt.
 // Ported from Flutter: lib/screens/voice_mode_screen.dart
 package com.picochat.app.ui.screens.voice
 
@@ -47,16 +47,22 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.keepScreenOn
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import com.picochat.app.data.model.ChatRole
-import com.picochat.app.data.store.ChatStore
+import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.ChatService
+import com.picochat.app.domain.VoiceCommands
 import com.picochat.app.domain.VoiceInput
 import com.picochat.app.domain.VoiceService
+import com.picochat.app.domain.VoiceTalk
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.M3Corners
 import com.picochat.app.ui.components.M3MorphSurface
@@ -69,144 +75,84 @@ import com.picochat.app.ui.theme.M3Motion
 import com.picochat.app.ui.theme.M3Switcher
 import com.picochat.app.ui.theme.m3Clickable
 import com.picochat.app.ui.theme.rememberLoop
-import com.picochat.app.util.nowMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 internal enum class VoiceState { Starting, Listening, Thinking, Speaking, Paused }
 
-private val thinkBlock = Regex("""<think>[\s\S]*?</think>""")
-private val hiddenTag = Regex("""\[\[[\s\S]*?]]""")
-
-// A sentence is complete when something follows its end mark, so "3.5" is not cut.
-private val sentence = Regex("""^[\s\S]*?[.!?…:\n](?=\s)""")
-
-/** What can be said of an answer that is being written: no reasoning, no [[tags]], not even half-written ones. */
-internal fun speakable(raw: String): String =
-    raw.replace(thinkBlock, "").substringBefore("<think>").replace(hiddenTag, "").let { s ->
-        val open = s.lastIndexOf("[[")
-        if (open >= 0) s.substring(0, open) else s
-    }
-
-/** The next piece of [rest] to say, or null while the sentence is not finished. */
-internal fun nextSentence(rest: String, finished: Boolean): String? =
-    (sentence.find(rest)?.value ?: rest.takeIf { finished })?.takeIf { it.isNotBlank() }
+/** The microphone closes by itself when nobody has spoken for this long. */
+private const val PATIENCE_MS = 45_000L
 
 /** One conversation out loud. It lives as long as the screen. */
-private class VoiceCall(private val chatId: String, private val scope: CoroutineScope, private val onFail: () -> Unit) {
-    var state by mutableStateOf(VoiceState.Starting)
-        private set
-    var heard by mutableStateOf("")
-        private set
-    var reply by mutableStateOf("")
+private class VoiceCall(chatId: String, private val scope: CoroutineScope, private val onEnd: () -> Unit) {
+    val talk = VoiceTalk(chatId)
+    var paused by mutableStateOf(false)
         private set
 
     /** Outlives the screen: the microphone must close even when the page is already gone. */
     private val release = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var loop: Job? = null
-    private var interrupted = false
-    private var sendNow = false
-    private var turn = 0
 
     fun start() {
+        paused = false
         loop?.cancel()
         loop = scope.launch {
+            launch { talk.prepare() }
             while (true) {
-                val text = listen() ?: return@launch
-                if (text.isNotEmpty()) answer(text)
-            }
-        }
-    }
-
-    /** Waits for a sentence: the turn ends when the words stop changing for a moment. Null = no microphone. */
-    private suspend fun listen(): String? {
-        state = VoiceState.Listening
-        sendNow = false
-        if (!VoiceInput.start()) {
-            M3Overlay.toast(tr("voice_unavailable"))
-            onFail()
-            return null
-        }
-        var last = ""
-        var changed = nowMillis()
-        while (true) {
-            delay(200)
-            val now = VoiceInput.transcript.value.trim()
-            if (now != last) {
-                last = now
-                changed = nowMillis()
-                heard = now
-            }
-            if (now.isNotEmpty() && (sendNow || nowMillis() - changed > 900)) break
-        }
-        state = VoiceState.Thinking
-        VoiceInput.stop() // the last words arrive while it closes
-        return VoiceInput.transcript.value.trim().ifEmpty { last }
-    }
-
-    private suspend fun answer(text: String) {
-        interrupted = false
-        heard = text
-        reply = ""
-        val before = ChatStore.get(chatId)?.messages?.size ?: 0
-        ChatService.send(chatId, text)
-        fun writing() = ChatService.generatingChatId.value == chatId
-        fun answerText() = ChatStore.get(chatId)?.messages?.drop(before)?.lastOrNull { it.role == ChatRole.ASSISTANT }?.text
-        if (!writing() && answerText() == null) {
-            M3Overlay.toast(tr("no_model_title"))
-            onFail()
-            return
-        }
-        var said = 0
-        while (!interrupted) {
-            val finished = !writing() // read before the text: nothing can be added after it
-            reply = speakable(answerText().orEmpty())
-            said = minOf(said, reply.length)
-            val rest = reply.substring(said)
-            val next = nextSentence(rest, finished)
-            when {
-                next != null -> {
-                    said += next.length
-                    state = VoiceState.Speaking
-                    VoiceService.speak("vm${turn++}", next)
+                when (val said = talk.listen(PATIENCE_MS)) {
+                    VoiceTalk.Heard.Unavailable -> return@launch fail("voice_unavailable")
+                    VoiceTalk.Heard.Silence -> {
+                        paused = true
+                        return@launch
+                    }
+                    is VoiceTalk.Heard.Words -> when {
+                        said.text.isEmpty() -> Unit
+                        VoiceCommands.isGoodbye(said.text) -> return@launch onEnd()
+                        !talk.answer(said.text) -> return@launch fail("no_model_title")
+                    }
                 }
-                finished -> break
-                else -> delay(120)
             }
         }
-        while (writing()) delay(50) // stopped: the engine must be free before the next question
     }
 
-    /** Tap on the circle: interrupt the AI, or send now without waiting for the pause. */
+    private fun fail(message: String) {
+        M3Overlay.toast(tr(message))
+        onEnd()
+    }
+
+    /** Tap on the circle: interrupt the AI, send now without waiting for the pause, or start again. */
     fun tap() {
-        when (state) {
-            VoiceState.Speaking, VoiceState.Thinking -> interrupt()
-            VoiceState.Listening -> sendNow = true
-            else -> Unit
+        when {
+            paused -> start()
+            talk.phase.value == VoiceTalk.Phase.Listening -> talk.finishTurn()
+            talk.phase.value != VoiceTalk.Phase.Idle -> talk.interrupt()
         }
-    }
-
-    private fun interrupt() {
-        interrupted = true
-        ChatService.stop()
-        VoiceService.stop()
     }
 
     fun togglePause() {
-        if (state == VoiceState.Paused) return start()
-        hangUp()
-        state = VoiceState.Paused
+        if (paused) return start()
+        stop()
+        paused = true
+        release.launch { talk.close() }
     }
 
-    fun hangUp() {
+    private fun stop() {
         loop?.cancel()
-        if (state == VoiceState.Thinking || state == VoiceState.Speaking) interrupt()
-        release.launch { VoiceInput.cancel() }
+        if (talk.phase.value == VoiceTalk.Phase.Thinking || talk.phase.value == VoiceTalk.Phase.Speaking) talk.interrupt()
+    }
+
+    /** End of the conversation: the voice models leave the memory. */
+    fun hangUp() {
+        stop()
+        release.launch {
+            talk.close()
+            VoiceInput.release()
+            VoiceService.release()
+        }
     }
 }
 
@@ -222,17 +168,37 @@ fun VoiceModeScreen(chatId: String, onClose: () -> Unit, modifier: Modifier = Mo
         onDispose { call.hangUp() }
     }
     PlatformBackHandler(true, onClose)
-    val label = tr(
-        when (call.state) {
-            VoiceState.Starting -> "vm_starting"
-            VoiceState.Listening -> "vm_listening"
-            VoiceState.Thinking -> "vm_thinking"
-            VoiceState.Speaking -> "vm_speaking"
-            VoiceState.Paused -> "vm_paused"
-        },
-    )
+    val phase by call.talk.phase.collectAsState()
+    val heard by call.talk.heard.collectAsState()
+    val lines by call.talk.lines.collectAsState()
+    val line by call.talk.line.collectAsState()
+    val hasVoice by call.talk.hasVoice.collectAsState()
+    val micOn by VoiceInput.listening.collectAsState()
+    val modelLoading by ChatService.loadingModel.collectAsState()
+    val searching by ChatService.searching.collectAsState()
+    val state = when {
+        call.paused -> VoiceState.Paused
+        phase == VoiceTalk.Phase.Idle || (phase == VoiceTalk.Phase.Listening && !micOn) -> VoiceState.Starting
+        phase == VoiceTalk.Phase.Listening -> VoiceState.Listening
+        phase == VoiceTalk.Phase.Thinking -> VoiceState.Thinking
+        else -> VoiceState.Speaking
+    }
+    val label = when (state) {
+        VoiceState.Starting -> tr("vm_starting")
+        VoiceState.Listening -> tr("vm_listening")
+        VoiceState.Thinking -> if (searching) tr("searching_web") else if (modelLoading) tr("step_load") else tr("vm_thinking")
+        VoiceState.Speaking -> tr("vm_speaking")
+        VoiceState.Paused -> tr("vm_paused")
+    }
+    // What a tap on the circle does right now
+    val help = when (state) {
+        VoiceState.Starting, VoiceState.Thinking -> ""
+        VoiceState.Listening -> if (heard.isEmpty()) tr("vm_hint") else ""
+        VoiceState.Speaking -> if (Prefs.voiceBargeIn.value) tr("vm_help_barge") else tr("vm_help_stop")
+        VoiceState.Paused -> tr("vm_help_resume")
+    }
 
-    Column(modifier.fillMaxSize().background(s.surface).safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(modifier.fillMaxSize().keepScreenOn().background(s.surface).safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             Modifier.fillMaxWidth().padding(start = 8.dp, top = 4.dp, end = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
@@ -246,7 +212,7 @@ fun VoiceModeScreen(chatId: String, onClose: () -> Unit, modifier: Modifier = Mo
             modelPicker()
         }
         Spacer(Modifier.weight(1f))
-        Orb(call.state, call::tap)
+        Orb(state, call::tap)
         M3Switcher(label, Modifier.padding(top = 28.dp, bottom = 14.dp)) {
             Text(it, style = t.titleLarge, fontWeight = FontWeight.ExtraBold)
         }
@@ -254,28 +220,49 @@ fun VoiceModeScreen(chatId: String, onClose: () -> Unit, modifier: Modifier = Mo
             Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 28.dp).animateContentSize(),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AnimatedVisibility(call.heard.isNotEmpty()) {
+            AnimatedVisibility(heard.isNotEmpty()) {
                 Text(
-                    "“${call.heard}”", maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                    "“$heard”", maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
                     style = t.bodyLarge, fontStyle = FontStyle.Italic, color = s.onSurfaceVariant,
                 )
             }
-            if (call.reply.isNotEmpty()) {
-                val scroll = rememberScrollState()
-                var follow by remember { mutableStateOf(true) }
-                // Follow the text, unless the person scrolled up to read.
-                LaunchedEffect(scroll.isScrollInProgress) { if (!scroll.isScrollInProgress) follow = scroll.maxValue - scroll.value < 40 }
-                LaunchedEffect(scroll.maxValue) { if (follow) scroll.scrollTo(scroll.maxValue) }
-                Text(call.reply, Modifier.heightIn(max = 240.dp).verticalScroll(scroll), textAlign = TextAlign.Center, style = t.bodyLarge)
+            if (lines.isNotEmpty()) Captions(lines, line)
+            AnimatedVisibility(help.isNotEmpty()) {
+                Text(help, textAlign = TextAlign.Center, style = t.bodyMedium, color = s.onSurfaceVariant)
             }
+            if (!hasVoice) Text(tr("vm_no_voice"), textAlign = TextAlign.Center, style = t.bodyMedium, color = s.error)
         }
         Spacer(Modifier.weight(1f))
         Row(Modifier.padding(top = 8.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            val paused = call.state == VoiceState.Paused
+            val paused = call.paused
             CallButton(if (paused) Icons.Rounded.MicOff else Icons.Rounded.Mic, tr("vm_mic"), s.secondaryContainer, s.onSecondaryContainer, call::togglePause)
             CallButton(Icons.Rounded.CallEnd, tr("vm_end"), s.error, s.onError, onClose)
         }
     }
+}
+
+/** The answer as it is read: the sentence being said stands out, and stays on screen. */
+@Composable
+private fun Captions(lines: List<String>, current: Int) {
+    val s = MaterialTheme.colorScheme
+    val scroll = rememberScrollState()
+    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    val start = lines.take(current.coerceAtLeast(0)).sumOf { it.length + 1 }
+    val text = buildAnnotatedString {
+        lines.forEachIndexed { i, sentence ->
+            if (i > 0) append(' ')
+            // After the reading the whole answer is as clear as the rest of the page.
+            withStyle(SpanStyle(color = if (current < 0 || i == current) s.onSurface else s.onSurfaceVariant.copy(alpha = 0.6f))) { append(sentence) }
+        }
+    }
+    LaunchedEffect(current, layout) {
+        val at = layout?.takeIf { current >= 0 && start < it.layoutInput.text.length } ?: return@LaunchedEffect
+        scroll.animateScrollTo(at.getLineTop(at.getLineForOffset(start)).toInt())
+    }
+    Text(
+        text, Modifier.heightIn(max = 240.dp).verticalScroll(scroll), textAlign = TextAlign.Center,
+        style = MaterialTheme.typography.titleMedium, onTextLayout = { layout = it },
+    )
 }
 
 /** Round at rest, square while pressed, like every big button. */

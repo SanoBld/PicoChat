@@ -1,5 +1,6 @@
 package com.picochat.app.ui.screens.home
 
+import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -79,7 +80,7 @@ fun ChatListScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var toDelete by remember { mutableStateOf<Conversation?>(null) }
     var toRename by remember { mutableStateOf<Conversation?>(null) }
-    val shown = remember(chats, query) { ChatStore.search(query) }
+    val shown = remember(chats, query) { ChatStore.search(query).sortedByDescending { it.pinned } }
     val barSpace = LocalBottomBarSpace.current
 
     Box(modifier.fillMaxSize()) {
@@ -218,6 +219,7 @@ private fun ChatRow(
     fun menu() = showM3Menu(
         listOf(
             listOf(
+                M3MenuItem(tr(if (chat.pinned) "chat_unpin" else "chat_pin"), icon = Icons.Rounded.PushPin, onTap = { ChatStore.setPinned(chat.id, !chat.pinned) }),
                 M3MenuItem(tr("rename"), icon = Icons.Rounded.Edit, onTap = onRename),
                 M3MenuItem(tr("export"), icon = Icons.Rounded.IosShare, onTap = { scope.launch { BackupManager.exportChat(chat) } }),
                 M3MenuItem(tr("import"), icon = Icons.Rounded.Download, onTap = { scope.launch { importChat() } }),
@@ -262,6 +264,7 @@ private fun ChatRow(
                     )
                 }
             }
+            if (chat.pinned) Icon(Icons.Rounded.PushPin, contentDescription = tr("chat_pin"), tint = scheme.primary, modifier = Modifier.size(18.dp))
             IconButton(onClick = { menu() }, modifier = Modifier.m3MenuAnchor(anchor)) {
                 Icon(Icons.Rounded.MoreVert, contentDescription = tr("more"), tint = scheme.onSurfaceVariant)
             }

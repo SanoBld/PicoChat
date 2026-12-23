@@ -17,18 +17,27 @@ import androidx.compose.ui.window.rememberWindowState
 import com.picochat.app.core.AppVisibility
 import com.picochat.app.platform.DesktopNotificationHost
 import com.picochat.app.ui.App
+import java.awt.Desktop
 import java.awt.Dimension
+import java.awt.desktop.AppReopenedListener
 import kotlinx.coroutines.delay
 
 fun main() {
     // Before any window: Windows then names the app "PicoChat" in the taskbar
     WindowsChrome.setAppId()
+    // Already running, maybe out of sight: its window opens instead of a second PicoChat on the same files
+    if (!SingleInstance.claim { DesktopNotificationHost.open() }) return
     AppBootstrap.start()
     application {
         val icon = BitmapPainter(useResource("icon.png", ::loadImageBitmap))
         val windowState = rememberWindowState(size = DpSize(1180.dp, 800.dp))
         val presence = remember { WindowPresence(windowState, ::exitApplication) }
         PicoTray(presence)
+        LaunchedEffect(presence) { presence.quitWhenFinished() }
+        DisposableEffect(presence) {
+            val stop = onDockClick(presence::open)
+            onDispose(stop)
+        }
         Window(
             onCloseRequest = presence::close,
             visible = presence.visible,
@@ -70,4 +79,12 @@ fun main() {
             )
         }
     }
+}
+
+/** macOS: a click on the Dock icon brings back a hidden window. Returns what undoes it. */
+private fun onDockClick(open: () -> Unit): () -> Unit {
+    if (!Desktop.isDesktopSupported() || !Desktop.getDesktop().isSupported(Desktop.Action.APP_EVENT_REOPENED)) return {}
+    val listener = AppReopenedListener { open() }
+    Desktop.getDesktop().addAppEventListener(listener)
+    return { Desktop.getDesktop().removeAppEventListener(listener) }
 }

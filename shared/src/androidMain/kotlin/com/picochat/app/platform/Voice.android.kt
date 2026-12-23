@@ -9,6 +9,7 @@ import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.AudioTrack
 import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognitionService
@@ -78,9 +79,10 @@ actual object SystemTts {
         voiceLang = lang
     }
 
-    actual suspend fun speak(text: String, lang: String): Boolean {
+    actual suspend fun speak(text: String, lang: String, speed: Float): Boolean {
         val t = open() ?: return false
         pickVoice(t, lang)
+        t.setSpeechRate(speed)
         val end = CompletableDeferred<Boolean>()
         ending = end
         if (t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pico") != TextToSpeech.SUCCESS) return false
@@ -170,20 +172,22 @@ actual class MicRecorder {
     private var running = false
 
     @SuppressLint("MissingPermission")
-    actual suspend fun start(onAudio: (FloatArray) -> Unit): Boolean {
+    actual suspend fun start(cancelEcho: Boolean, onAudio: (FloatArray) -> Unit): Boolean {
         if (!AndroidPlatform.request(Manifest.permission.RECORD_AUDIO)) return false
         val min = AudioRecord.getMinBufferSize(MIC_SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         if (min <= 0) return false
         val rec = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION, MIC_SAMPLE_RATE,
+            if (cancelEcho) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION, MIC_SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(min, MIC_SAMPLE_RATE),
         )
         if (rec.state != AudioRecord.STATE_INITIALIZED) {
             rec.release()
             return false
         }
+        val echo = if (cancelEcho && AcousticEchoCanceler.isAvailable()) AcousticEchoCanceler.create(rec.audioSessionId)?.also { it.enabled = true } else null
         rec.startRecording()
         if (rec.recordingState != AudioRecord.RECORDSTATE_RECORDING) { // taken by a call or another app
+            echo?.release()
             rec.release()
             return false
         }
@@ -196,6 +200,7 @@ actual class MicRecorder {
                 if (n > 0) onAudio(FloatArray(n) { buf[it] / 32768f })
             }
             runCatching { rec.stop() }
+            echo?.release()
             rec.release()
         }
         return true

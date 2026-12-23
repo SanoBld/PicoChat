@@ -8,6 +8,7 @@ import com.picochat.app.data.cloud.CloudProvider
 import com.picochat.app.data.cloud.CloudRequest
 import com.picochat.app.data.cloud.CloudTurn
 import com.picochat.app.data.cloud.buildChatRequest
+import com.picochat.app.data.cloud.buildListRequest
 import com.picochat.app.data.cloud.errorFromResponse
 import com.picochat.app.data.cloud.nextPageToken
 import com.picochat.app.data.cloud.normalizeTurns
@@ -189,6 +190,17 @@ class CloudProtocolTest {
         val custom = parseModelList(CloudProvider.CUSTOM, json("""{"data":[{"id":"llama3","context_length":8192},{"id":"qwen2.5-vl"}]}"""))
         assertEquals(8192, custom.first().contextTokens)
         assertTrue(custom.last().vision)
+    }
+
+    @Test
+    fun groqAndOpenRouterLists() {
+        val groq = """{"data":[{"id":"whisper-large-v3"},{"id":"llama-guard-3-8b"},{"id":"llama-3.1-8b-instant","context_window":131072}]}"""
+        val model = parseModelList(CloudProvider.GROQ, json(groq)).single()
+        assertEquals("llama-3.1-8b-instant" to 131072, model.id to model.contextTokens)
+        // The public list accepts any key: the one of the account proves that the key works.
+        val list = buildListRequest(CloudProvider.OPENROUTER, "", "sk-or-x")
+        assertEquals("https://openrouter.ai/api/v1/models/user", list.url)
+        assertEquals("Bearer sk-or-x", list.headers["authorization"])
     }
 
     @Test

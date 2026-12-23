@@ -209,7 +209,7 @@ fun IntroScreen(onDone: () -> Unit) {
                 label = "onboardingPage",
             ) { index ->
                 when (steps[index]) {
-                    IntroStep.Welcome -> WelcomeStep()
+                    IntroStep.Welcome -> WelcomeStep(onLocal = { page = steps.indexOf(IntroStep.Model) })
                     IntroStep.Features -> FeaturesStep()
                     IntroStep.Privacy -> PrivacyStep()
                     IntroStep.Style -> StyleStep()
@@ -259,11 +259,15 @@ internal fun saveAbout(name: String, work: String, likes: String, instructions: 
 }
 
 @Composable
-private fun WelcomeStep() {
+private fun WelcomeStep(onLocal: () -> Unit) {
     val code by LocaleManager.code.collectFlowAsState()
     Step(Icons.Rounded.Forum, tr("intro1_t"), tr("intro1_s"), badge = { PicoFace(34.dp, it) }) {
         Label(tr("set_language"))
         Chips(SupportedLocales.map { it.code to "${it.flag} ${it.nativeName}" }, code) { LocaleManager.apply(it) }
+        Spacer(Modifier.height(24.dp))
+        Label(tr("intro_ai_first"))
+        ProviderPills(onLocal)
+        Hint(tr("intro_ai_first_s"))
     }
 }
 
@@ -548,7 +552,7 @@ internal fun Step(
 }
 
 @Composable
-private fun Label(text: String) {
+internal fun Label(text: String) {
     Text(
         text,
         style = MaterialTheme.typography.bodyLarge,

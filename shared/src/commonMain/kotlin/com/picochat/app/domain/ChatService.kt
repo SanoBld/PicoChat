@@ -12,6 +12,7 @@ import com.picochat.app.engine.GenerationOptions
 import com.picochat.app.engine.InferenceEngine
 import com.picochat.app.engine.createEngine
 import com.picochat.app.l10n.Strings
+import com.picochat.app.util.newId
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,6 +20,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.takeWhile
@@ -31,6 +33,8 @@ object ChatService {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private var titleJob: Job? = null
+    private var idleJob: Job? = null
+    private var prepareJob: Job? = null
 
     private val _generatingChatId = MutableStateFlow<String?>(null)
     /** Id of the conversation being answered, or null. */
@@ -78,7 +82,7 @@ object ChatService {
     /**
      * Adds the message and starts the answer. Does nothing when another answer is being written or when no model
      * can answer (see [canChat]). [model]: see [canChat]. [web]: search the internet first, null = decided from the
-     * message and the settings.
+     * message and the settings. [spoken]: said in a voice conversation, the answer will be read out loud.
      */
     fun send(
         chatId: String,
@@ -86,6 +90,7 @@ object ChatService {
         files: List<Attachment> = emptyList(),
         model: String = "",
         web: Boolean? = null,
+        spoken: Boolean = false,
     ) {
         val clean = text.trim()
         val conv = ChatStore.get(chatId) ?: return
@@ -112,7 +117,8 @@ object ChatService {
             files = files,
             web = web ?: wantsWeb(clean, conv.messages, with),
             command = AutoCommands.apply(clean),
-            memories = if (Prefs.memoryEnabled.value) memoryCommands(clean) else emptyList(),
+            memories = if (Prefs.memoryEnabled.value) memoryCommands(clean, with) else emptyList(),
+            spoken = spoken,
         )
         start(chatId, with, request, title = first && Prefs.autoTitle.value)
     }
@@ -123,21 +129,96 @@ object ChatService {
     }
 
     /** "Remember that..." and "forget that..." are done by the app: small models are unreliable. */
-    private fun memoryCommands(text: String): List<String> = buildList {
-        MemoryTags.rememberIntent(text)?.let { if (MemoryStore.add(it)) add("+ $it") }
+    private fun memoryCommands(text: String, model: AnswerModel): List<String> = buildList {
+        val asked = MemoryTags.rememberIntent(text)
+        val facts = if (asked != null) listOf(asked) else if (model.isSmall) MemoryTags.personalFacts(text) else emptyList()
+        facts.forEach { if (MemoryStore.add(it)) add("+ $it") }
         MemoryTags.forgetIntent(text)?.let { q -> MemoryStore.forget(q).forEach { add("− $it") } }
     }
 
-    /** Deletes the last answer and writes a new one. */
-    fun regenerate(chat: Conversation, model: String = "") {
+    /**
+     * Writes a new answer to the last question. The old one stays in its versions. [style] says what to change ("much shorter").
+     * [web]: search the internet first, null = as the first time.
+     */
+    fun regenerate(chat: Conversation, model: String = "", style: String = "", web: Boolean? = null) {
         val with = modelFor(model) ?: return
         val messages = ChatStore.get(chat.id)?.messages ?: return
-        val lastUser = messages.indexOfLast { it.role == ChatRole.USER }
-        if (lastUser < 0 || !_generatingChatId.compareAndSet(null, chat.id)) return
+        val at = messages.indexOfLast { it.role == ChatRole.USER }
+        if (at < 0 || !_generatingChatId.compareAndSet(null, chat.id)) return
         ChatHooks.stopSpeaking()
-        val sources = messages.lastOrNull()?.sources.orEmpty()
-        ChatStore.update(chat.id) { it.copy(messages = it.messages.take(lastUser + 1), modelId = with.id) }
-        start(chat.id, with, AnswerRequest(sources = sources), title = false)
+        val user = messages[at]
+        val old = messages.drop(at + 1).lastOrNull()
+        // An error or a stop before the writing: the data was never gathered, everything starts again.
+        val unfinished = old == null || ((old.failed || old.stopped) && old.text.isBlank() && old.sources.isEmpty() && old.cards.isEmpty())
+        val request = if (unfinished || web == true) {
+            AnswerRequest(
+                query = user.text,
+                files = attachmentsOf(user),
+                web = web ?: wantsWeb(user.text, messages.take(at), with),
+                versions = AnswerVersions.before(old),
+            )
+        } else {
+            AnswerRequest(sources = old?.sources.orEmpty(), style = style, previous = old?.text.orEmpty(), versions = AnswerVersions.before(old))
+        }
+        ChatStore.update(chat.id) { it.copy(messages = it.messages.take(at + 1), modelId = with.id) }
+        start(chat.id, with, request, title = false)
+    }
+
+    /** The files of a question already sent. The pictures are only known until the app closes. */
+    private fun attachmentsOf(m: ChatMessage): List<Attachment> =
+        FileContext.read(m.context) + m.images.map { Attachment(it.substringAfterLast('/'), "", it) }
+
+    /** Replaces a question, with its files, and answers it. What came after it is removed. */
+    fun edit(chatId: String, messageId: String, text: String) {
+        val messages = ChatStore.get(chatId)?.messages ?: return
+        val at = messages.indexOfFirst { it.id == messageId && it.role == ChatRole.USER }
+        if (at < 0 || text.isBlank() || _generatingChatId.value != null || !canChat()) return
+        val files = attachmentsOf(messages[at])
+        ChatStore.update(chatId) { it.copy(messages = it.messages.take(at)) }
+        send(chatId, text, files)
+    }
+
+    /** Goes on with the last answer, stopped or too long. */
+    fun continueAnswer(chatId: String) {
+        val messages = ChatStore.get(chatId)?.messages ?: return
+        val old = messages.lastOrNull()?.takeIf { it.role == ChatRole.ASSISTANT && it.text.isNotBlank() } ?: return
+        val with = modelFor("") ?: return
+        if (messages.none { it.role == ChatRole.USER } || !_generatingChatId.compareAndSet(null, chatId)) return
+        ChatHooks.stopSpeaking()
+        ChatStore.updateMessage(chatId, old.id) { it.copy(stopped = false, cut = false, failed = false, error = "", errorKind = "", followUps = emptyList()) }
+        launchAnswer(chatId, old.id, messages.dropLast(1), with, AnswerRequest(memories = old.memories, continued = old), title = false)
+    }
+
+    /** Shows another version of an answer. */
+    fun showVersion(chatId: String, messageId: String, index: Int) {
+        if (_generatingChatId.value == chatId) return
+        ChatStore.updateMessage(chatId, messageId) { AnswerVersions.show(it, index) }
+    }
+
+    /** Removes an answer, or a question with its answer. */
+    fun delete(chatId: String, messageId: String) {
+        if (_generatingChatId.value == chatId) return
+        ChatStore.update(chatId) { c ->
+            val at = c.messages.indexOfFirst { it.id == messageId }
+            if (at < 0) return@update c
+            val next = if (c.messages[at].role != ChatRole.USER) at + 1 else {
+                (at + 1..c.messages.lastIndex).firstOrNull { c.messages[it].role == ChatRole.USER } ?: c.messages.size
+            }
+            c.copy(messages = c.messages.take(at) + c.messages.drop(next))
+        }
+    }
+
+    /** A new chat that starts with the messages up to [messageId]. Returns its id. */
+    fun branch(chatId: String, messageId: String): String? {
+        val from = ChatStore.get(chatId) ?: return null
+        val at = from.messages.indexOfFirst { it.id == messageId }
+        if (at < 0) return null
+        val copy = Conversation(
+            title = from.title, autoTitle = false, modelId = from.modelId, instructions = from.instructions,
+            messages = from.messages.take(at + 1).map { it.copy(id = newId()) },
+        )
+        ChatStore.importChat(copy)
+        return copy.id
     }
 
     /** Stops the answer, whatever it is doing. The text already written stays. */
@@ -147,9 +228,44 @@ object ChatService {
 
     /** Stops the answer and frees the memory used by the local model. */
     suspend fun release() {
+        prepareJob?.cancelAndJoin()
         job?.cancelAndJoin()
         titleJob?.cancelAndJoin()
         localEngine.unload()
+    }
+
+    /** Loads the local model before the question is asked, so that the answer starts sooner. Nothing for a cloud model. */
+    fun prepare(model: String = "") {
+        val local = (modelFor(model) as? AnswerModel.Local)?.model ?: return
+        if (_generatingChatId.value != null || prepareJob?.isActive == true || localEngine.loadedModelId == local.id) return
+        idleJob?.cancel()
+        prepareJob = scope.launch {
+            try {
+                localEngine.load(local, ModelFit.context(local), ModelManager.projectorFor(local))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // the answer itself will show the error
+            }
+            if (_generatingChatId.value == null) unloadWhenIdle()
+        }
+    }
+
+    /** A model takes gigabytes: they go back to the other apps when nobody has asked anything for a while. */
+    private fun unloadWhenIdle() {
+        idleJob?.cancel()
+        val minutes = Prefs.engineIdleMinutes.value
+        if (minutes <= 0) return
+        idleJob = scope.launch {
+            delay(minutes * 60_000L)
+            freeMemory()
+        }
+    }
+
+    /** Frees the memory of the local model, unless it is answering. It is loaded again at the next question. */
+    fun freeMemory() {
+        if (_generatingChatId.value != null || titleJob?.isActive == true) return
+        scope.launch { if (localEngine.loadedModelId != null && _generatingChatId.value == null) localEngine.unload() }
     }
 
     /** The button on a picture that failed: tries again. */
@@ -163,12 +279,18 @@ object ChatService {
         val history = ChatStore.get(chatId)?.messages.orEmpty()
         val answer = ChatMessage(role = ChatRole.ASSISTANT, sources = request.sources)
         ChatStore.addMessages(chatId, answer)
+        launchAnswer(chatId, answer.id, history, model, request, title)
+    }
+
+    private fun launchAnswer(chatId: String, answerId: String, history: List<ChatMessage>, model: AnswerModel, request: AnswerRequest, title: Boolean) {
+        idleJob?.cancel()
         val engine = engineFor(model, localEngine)
         val previousTitle = titleJob
+        val followUps = Prefs.followUps.value && !request.spoken
         val work = scope.launch {
             previousTitle?.cancelAndJoin()
             AnswerPipeline(
-                chatId, answer.id, history, model, engine, request,
+                chatId, answerId, history, model, engine, request,
                 onSearching = { _searching.value = it },
                 onLoading = { _loadingModel.value = it },
             ).run()
@@ -177,7 +299,13 @@ object ChatService {
         // Also runs when the answer was stopped before it started.
         work.invokeOnCompletion { error ->
             _generatingChatId.value = null
-            if (error == null && title) titleJob = scope.launch { writeTitle(chatId, engine) }
+            if (error == null && (title || followUps)) {
+                titleJob = scope.launch {
+                    if (title) writeTitle(chatId, engine)
+                    if (followUps) writeFollowUps(chatId, answerId, engine)
+                }
+            }
+            unloadWhenIdle()
         }
     }
 
@@ -205,7 +333,7 @@ object ChatService {
         )
         try {
             val out = StringBuilder()
-            engine.generate(ask, GenerationOptions(temperature = 0.3f, maxTokens = 60)).takeWhile { out.length <= 160 }.collect { out.append(it) }
+            engine.generate(ask, GenerationOptions(temperature = 0.3f, maxTokens = 60, side = true)).takeWhile { out.length <= 160 }.collect { out.append(it) }
             cleanTitle(out.toString())?.let { ChatStore.setAutoTitle(chatId, it) }
         } catch (e: CancellationException) {
             throw e
@@ -213,6 +341,43 @@ object ChatService {
             // the first words of the question stay
         }
     }
+
+    // ---- What to ask next
+
+    /** Three questions the person could ask next, when the setting is on. */
+    private suspend fun writeFollowUps(chatId: String, answerId: String, engine: InferenceEngine) {
+        val messages = ChatStore.get(chatId)?.messages.orEmpty()
+        val answer = messages.lastOrNull()?.takeIf { it.id == answerId && !it.failed && !it.stopped && it.text.length > 40 } ?: return
+        val question = messages.lastOrNull { it.role == ChatRole.USER }?.text.orEmpty()
+        if (engine.loadedModelId == null) return
+        val language = TextLanguage.of(question) ?: Strings.englishName()
+        val ask = listOf(
+            ChatMessage(role = ChatRole.SYSTEM, text = "You suggest the next questions of a conversation."),
+            ChatMessage(
+                role = ChatRole.USER,
+                text = "User: ${question.take(400)}\nAssistant: ${withoutThoughts(answer.text).take(900)}\n\n" +
+                    "Write 3 short questions (max 10 words each) that the user could ask next, from the user's point of view, in $language. " +
+                    "One per line, without numbers or comments.",
+            ),
+        )
+        try {
+            val out = StringBuilder()
+            engine.generate(ask, GenerationOptions(temperature = 0.5f, maxTokens = 90, side = true)).takeWhile { out.length <= 400 }.collect { out.append(it) }
+            val questions = cleanQuestions(out.toString())
+            // Not saved: they only make sense right after the answer.
+            if (questions.isNotEmpty()) ChatStore.updateMessage(chatId, answerId) { it.copy(followUps = questions) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // no suggestion this time
+        }
+    }
+
+    private val listMark = Regex("^[\\s\\-*•\\d.)]+")
+
+    internal fun cleanQuestions(raw: String): List<String> = withoutThoughts(raw).lines()
+        .map { it.replace(listMark, "").trim().trim('"', '«', '»', '*', ' ') }
+        .filter { it.length in 6..90 && it.endsWith('?') }.distinct().take(3)
 
     private val titlePrefix = Regex("^(title|titre|título|titel)\\s*:\\s*", RegexOption.IGNORE_CASE)
 

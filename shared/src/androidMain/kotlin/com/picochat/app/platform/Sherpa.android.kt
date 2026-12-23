@@ -1,5 +1,6 @@
 package com.picochat.app.platform
 
+import com.k2fsa.sherpa.onnx.OfflineCanaryModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
@@ -33,7 +34,11 @@ actual class SherpaRecognizer actual constructor(files: SttFiles, lang: String) 
     )
     private val recognizer = OfflineRecognizer(
         config = OfflineRecognizerConfig(
-            modelConfig = OfflineModelConfig(
+            modelConfig = if (files.canary) OfflineModelConfig(
+                canary = OfflineCanaryModelConfig(encoder = files.encoder, decoder = files.decoder, srcLang = lang, tgtLang = lang, usePnc = true),
+                tokens = files.tokens,
+                numThreads = 2,
+            ) else OfflineModelConfig(
                 whisper = OfflineWhisperModelConfig(
                     encoder = files.encoder,
                     decoder = files.decoder,
@@ -48,7 +53,12 @@ actual class SherpaRecognizer actual constructor(files: SttFiles, lang: String) 
         ),
     )
 
+    private val frame = SpeechFrame(whisper = !files.canary)
+
+    actual val speaking: Boolean get() = vad.isSpeechDetected()
+
     actual fun accept(samples: FloatArray): List<String> {
+        frame.add(samples)
         vad.acceptWaveform(samples)
         return drain()
     }
@@ -61,10 +71,10 @@ actual class SherpaRecognizer actual constructor(files: SttFiles, lang: String) 
     private fun drain(): List<String> {
         val out = mutableListOf<String>()
         while (!vad.empty()) {
-            val speech = vad.front().samples
+            val speech = vad.front()
             vad.pop()
             val stream = recognizer.createStream()
-            stream.acceptWaveform(speech, MIC_SAMPLE_RATE)
+            stream.acceptWaveform(frame.around(speech.start, speech.samples), MIC_SAMPLE_RATE)
             recognizer.decode(stream)
             out += recognizer.getResult(stream).text.trim()
             stream.release()
@@ -73,6 +83,7 @@ actual class SherpaRecognizer actual constructor(files: SttFiles, lang: String) 
     }
 
     actual fun reset() {
+        frame.reset()
         vad.reset()
         vad.clear()
     }
@@ -93,8 +104,8 @@ actual class SherpaSynth actual constructor(model: String, tokens: String, dataD
         ),
     )
 
-    actual fun generate(text: String): SynthAudio? {
-        val a = tts.generate(text = text, sid = 0, speed = 1f)
+    actual fun generate(text: String, speed: Float): SynthAudio? {
+        val a = tts.generate(text = text, sid = 0, speed = speed)
         return if (a.samples.isEmpty()) null else SynthAudio(a.samples, a.sampleRate)
     }
 

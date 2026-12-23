@@ -2,7 +2,7 @@ package com.picochat.app.ui.screens.settings
 
 /** Words that find a settings entry in the search field (all app languages). */
 object SettingsKeywords {
-    val chat = listOf("prompt", "température", "temperature", "tokens", "contexte", "context", "réponse", "answer", "prénom", "name", "kontext", "antwort", "contexto", "respuesta")
+    val chat = listOf("top-p", "top-k", "min-p", "gpu", "carte graphique", "graphics card", "threads", "puissance", "power", "avancé", "advanced", "prompt", "température", "temperature", "tokens", "contexte", "context", "réponse", "answer", "prénom", "name", "kontext", "antwort", "contexto", "respuesta")
     val memory = listOf("mémoire", "memory", "souvenir", "gedächtnis", "memoria")
     val hf = listOf("hugging face", "token", "jeton", "modèle", "model", "modell", "modelo")
     val cloud = listOf("claude", "gemini", "chatgpt", "openai", "mistral", "deepseek", "grok", "api", "key", "clé", "clave", "schlüssel", "provider", "fournisseur", "proveedor", "anbieter")

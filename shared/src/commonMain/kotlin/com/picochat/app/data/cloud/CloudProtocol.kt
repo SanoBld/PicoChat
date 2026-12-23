@@ -53,6 +53,12 @@ enum class CloudProvider(
     @SerialName("xai")
     XAI("xai", "Grok", "Grok (xAI)", "https://api.x.ai/v1", "https://console.x.ai"),
 
+    @SerialName("groq")
+    GROQ("groq", "Groq", "Groq", "https://api.groq.com/openai/v1", "https://console.groq.com/keys"),
+
+    @SerialName("openrouter")
+    OPENROUTER("openrouter", "OpenRouter", "OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/keys"),
+
     @SerialName("custom")
     CUSTOM("custom", "Compatible", "OpenAI-compatible", "", "");
 
@@ -107,7 +113,7 @@ class CloudException(val kind: CloudErrorKind, val detail: String = "") : Except
 }
 
 /** What one streamed line brings: some text, the end, or nothing. */
-data class StreamPiece(val text: String? = null, val done: Boolean = false)
+data class StreamPiece(val text: String? = null, val done: Boolean = false, /** The answer stops at the length limit. */ val cut: Boolean = false)
 
 // ---- Tolerant JSON access
 
@@ -317,7 +323,10 @@ private fun parseAnthropic(j: JsonObject): StreamPiece {
         "error" -> throw CloudException(kindOfType(j["error"].obj()?.get("type").raw()), errorMessage(j))
         // thinking_delta, input_json_delta... are ignored
         "content_block_delta" -> if (delta?.get("type").str() == "text_delta") return StreamPiece(text = delta?.get("text").str())
-        "message_delta" -> if (delta?.get("stop_reason").str() == "refusal") throw CloudException(CloudErrorKind.BLOCKED, "refusal")
+        "message_delta" -> when (delta?.get("stop_reason").str()) {
+            "refusal" -> throw CloudException(CloudErrorKind.BLOCKED, "refusal")
+            "max_tokens" -> return StreamPiece(cut = true)
+        }
         "message_stop" -> return StreamPiece(done = true)
     }
     return StreamPiece()
@@ -330,8 +339,9 @@ private fun parseGemini(j: JsonObject): StreamPiece {
     val text = cand["content"].obj()?.get("parts").arr().orEmpty()
         .mapNotNull { p -> p.obj()?.takeIf { !it["thought"].isTrue() }?.get("text").str() }
         .joinToString("")
-    if (text.isNotEmpty()) return StreamPiece(text = text)
     val finish = cand["finishReason"].raw()
+    val cut = finish == "MAX_TOKENS"
+    if (text.isNotEmpty() || cut) return StreamPiece(text = text.ifEmpty { null }, cut = cut)
     if (finish in geminiBlocked) throw CloudException(CloudErrorKind.BLOCKED, finish)
     return StreamPiece()
 }
@@ -341,8 +351,11 @@ private fun parseOpenAi(j: JsonObject): StreamPiece {
     if (err is JsonObject || err.str() != null) {
         throw CloudException(kindOfType("${err.obj()?.get("type").raw()} ${err.obj()?.get("code").raw()}"), errorMessage(j))
     }
-    val delta = j["choices"].arr()?.firstOrNull().obj()?.get("delta").obj()
-    return StreamPiece(text = delta?.get("content").str()?.takeIf { it.isNotEmpty() })
+    val choice = j["choices"].arr()?.firstOrNull().obj()
+    return StreamPiece(
+        text = choice?.get("delta").obj()?.get("content").str()?.takeIf { it.isNotEmpty() },
+        cut = choice?.get("finish_reason").str() == "length",
+    )
 }
 
 // ---- HTTP errors
@@ -371,6 +384,7 @@ fun buildListRequest(provider: CloudProvider, baseUrl: String, apiKey: String, p
     val url = when (provider) {
         CloudProvider.ANTHROPIC -> "$base/v1/models?limit=1000" + (page?.let { "&after_id=$it" } ?: "")
         CloudProvider.GEMINI -> "$base/models?pageSize=1000" + (page?.let { "&pageToken=$it" } ?: "")
+        CloudProvider.OPENROUTER -> "$base/models/user" // "/models" is public: a wrong key would look fine
         else -> "$base/models"
     }
     return CloudRequest("GET", url, authHeaders(provider, apiKey))
@@ -394,6 +408,7 @@ private val openAiNot = Regex(
 private val openAiVision = Regex("^(gpt-4o|gpt-4\\.1|gpt-4\\.5|gpt-4-turbo|gpt-5|o3|o4|chatgpt-4o)")
 private val customVision = Regex("vision|-vl|vl-|llava|gpt-4o|gemma-3|pixtral|multimodal|minicpm-v")
 private val customImage = Regex("sd|flux|dall-e|imagen|image-gen")
+private val groqNot = Regex("whisper|guard|tts|orpheus") // speech and moderation, not chats
 private val geminiNot = listOf("tts", "imagen", "veo", "live", "native-audio", "embedding", "aqa")
 
 /** Chat models of one "list models" answer, most useful first. */
@@ -404,6 +419,7 @@ fun parseModelList(provider: CloudProvider, json: JsonElement?): List<CloudModel
         CloudProvider.ANTHROPIC -> rows.mapNotNull(::anthropicModel)
         CloudProvider.GEMINI -> rows.mapNotNull(::geminiModel)
         CloudProvider.OPENAI -> rows.sortedByDescending { it["created"].int() }.mapNotNull(::openAiModel)
+        CloudProvider.GROQ -> rows.mapNotNull(::compatibleModel).filterNot { groqNot.containsMatchIn(it.id.lowercase()) }
         else -> rows.mapNotNull(::compatibleModel)
     }
 }

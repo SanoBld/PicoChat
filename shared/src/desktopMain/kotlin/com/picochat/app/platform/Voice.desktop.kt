@@ -29,9 +29,9 @@ actual object SystemTts {
     @Volatile
     private var stopped = false
 
-    actual suspend fun speak(text: String, lang: String): Boolean = withContext(Dispatchers.IO) {
+    actual suspend fun speak(text: String, lang: String, speed: Float): Boolean = withContext(Dispatchers.IO) {
         stopped = false
-        for (command in commands(lang)) {
+        for (command in commands(lang, speed)) {
             if (runInterruptible { run(command, text) }) return@withContext true
             if (stopped) return@withContext true
         }
@@ -52,21 +52,25 @@ actual object SystemTts {
         }
     }
 
-    private fun commands(lang: String): List<List<String>> = when (desktopOs) {
-        DesktopOs.MAC -> listOf(listOf("say") + macVoice(lang)?.let { listOf("-v", it) }.orEmpty() + listOf("-f", "-"))
-        DesktopOs.WINDOWS -> listOf(windowsCommand(lang))
+    private fun commands(lang: String, speed: Float): List<List<String>> = when (desktopOs) {
+        DesktopOs.MAC -> listOf(listOf("say") + macVoice(lang)?.let { listOf("-v", it) }.orEmpty() + rate(speed, "-r", 175 * speed) + listOf("-f", "-"))
+        DesktopOs.WINDOWS -> listOf(windowsCommand(lang, speed))
         DesktopOs.LINUX -> listOf(
-            listOf("spd-say", "-w", "-e", "-l", lang), // the voice chosen in the system settings
-            listOf("espeak-ng", "-v", lang, "--stdin"),
-            listOf("espeak", "-v", lang, "--stdin"),
+            listOf("spd-say", "-w", "-e", "-l", lang) + rate(speed, "-r", (speed - 1) * 100), // the voice chosen in the system settings
+            listOf("espeak-ng", "-v", lang, "--stdin") + rate(speed, "-s", 175 * speed),
+            listOf("espeak", "-v", lang, "--stdin") + rate(speed, "-s", 175 * speed),
         )
     }
 
-    private fun windowsCommand(lang: String): List<String> {
+    /** At the normal speed, the one chosen in the system settings stays. */
+    private fun rate(speed: Float, option: String, value: Float) = if (speed == 1f) emptyList() else listOf(option, "${value.toInt()}")
+
+    private fun windowsCommand(lang: String, speed: Float): List<String> {
         val script = """
             Add-Type -AssemblyName System.Speech
             ${'$'}s = New-Object System.Speech.Synthesis.SpeechSynthesizer
             try { ${'$'}s.SelectVoiceByHints('NotSet', 'NotSet', 0, [Globalization.CultureInfo]'$lang-${regionFor(lang)}') } catch {}
+            ${'$'}s.Rate = ${((speed - 1) * 10).toInt()}
             ${'$'}r = New-Object IO.StreamReader([Console]::OpenStandardInput(), [Text.Encoding]::UTF8)
             ${'$'}s.Speak(${'$'}r.ReadToEnd())
         """.trimIndent()
@@ -108,7 +112,7 @@ actual class MicRecorder {
     @Volatile
     private var running = false
 
-    actual suspend fun start(onAudio: (FloatArray) -> Unit): Boolean = withContext(Dispatchers.IO) {
+    actual suspend fun start(cancelEcho: Boolean, onAudio: (FloatArray) -> Unit): Boolean = withContext(Dispatchers.IO) {
         // some sound cards only record at 48 or 44.1 kHz
         val line = listOf(MIC_SAMPLE_RATE, 48_000, 44_100).firstNotNullOfOrNull(::openLine) ?: return@withContext false
         val rate = line.format.sampleRate.toDouble()

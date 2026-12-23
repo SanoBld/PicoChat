@@ -13,24 +13,31 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Assistant
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Smartphone
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.picochat.app.core.AppVisibility
 import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.l10n.tr
+import com.picochat.app.platform.AssistantRole
+import com.picochat.app.ui.components.M3ButtonKind
+import com.picochat.app.ui.components.M3LabelButton
 import com.picochat.app.ui.navigation.NavController
 
 @Composable
@@ -41,10 +48,37 @@ fun AssistantPage(nav: NavController) {
     val options = listOf(ChoiceOption("", tr("cs_assist_same"))) +
         installed.map { ChoiceOption(it.id, it.displayName, Icons.Rounded.Smartphone) } +
         cloud.map { ChoiceOption(it.id, it.displayName, Icons.Rounded.Cloud) }
+    val voice = rememberVoiceModels()
     val chosen = Prefs.assistModel.value
+    // Read again when the person comes back from the Android settings
+    val visible by AppVisibility.visible.collectAsState()
+    val held = remember(visible) { AssistantRole.held() }
 
     SettingsPageFrame(nav, tr("set_assistant")) {
+        if (AssistantRole.supported) {
+            SettingsSection(tr("as_role"), footer = tr("as_role_foot")) {
+                row {
+                    SettingTile(
+                        title = tr(if (held) "as_role_on" else "as_role_off"),
+                        icon = if (held) Icons.Rounded.CheckCircle else Icons.Rounded.Assistant,
+                        subtitle = tr(if (held) "as_role_on_sub" else "as_role_off_sub"),
+                        trailing = {
+                            M3LabelButton(
+                                tr(if (held) "as_role_change" else "as_role_choose"), AssistantRole::openSettings,
+                                kind = if (held) M3ButtonKind.Tonal else M3ButtonKind.Filled, height = 40.dp,
+                            )
+                        },
+                    )
+                }
+            }
+        }
         SettingsSection(tr("cs_assistant")) {
+            row {
+                SettingSwitchRow(
+                    Icons.Rounded.RecordVoiceOver, tr("as_talk"), Prefs.assistTalk.value, { Prefs.assistTalk.set(it) },
+                    subtitle = tr("as_talk_sub"),
+                )
+            }
             row {
                 SettingChoiceRow(
                     Icons.Rounded.Assistant, tr("cs_assist_model"), options,
@@ -58,6 +92,7 @@ fun AssistantPage(nav: NavController) {
         SettingsSection(tr("as_howto")) {
             (1..3).forEach { n -> row { Step(n, tr("as_s$n")) } }
         }
+        SettingsSection(tr("voice_section")) { voiceModelsRows(voice) }
         SettingsSection(tr("set_assistant")) {
             row { SettingTile(title = tr("as_lens_t"), icon = Icons.Rounded.Gesture, subtitle = tr("as_lens_s")) }
             row { SettingTile(title = tr("as_lock_t"), icon = Icons.Rounded.Lock, subtitle = tr("as_lock_s")) }

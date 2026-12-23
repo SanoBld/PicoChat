@@ -191,7 +191,7 @@ private fun FrameWindowScope.TitleBar(
                     .padding(start = 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                com.picochat.app.ui.components.AppMark(18.dp, tint = scheme.onSurface, smile = com.picochat.app.ui.components.LogoRed)
+                com.picochat.app.ui.components.AppMark(18.dp)
                 Spacer(Modifier.width(8.dp))
                 Text(
                     "PicoChat",

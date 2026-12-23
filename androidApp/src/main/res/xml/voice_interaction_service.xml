@@ -2,4 +2,6 @@
 <voice-interaction-service xmlns:android="http://schemas.android.com/apk/res/android"
     android:sessionService="com.picochat.app.PicoVoiceInteractionSessionService"
     android:recognitionService="com.picochat.app.PicoRecognitionService"
-    android:supportsAssist="true" />
+    android:settingsActivity="com.picochat.app.MainActivity"
+    android:supportsAssist="true"
+    android:supportsLaunchVoiceAssistFromKeyguard="true" />
