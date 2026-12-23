@@ -141,10 +141,13 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y fakeroot rpm binutils desktop-file-utils cmake build-essential libvulkan-dev
+          if [ "${{ matrix.arch }}" = "arm64" ]; then sudo apt-get install -y gcc-14 g++-14; fi
 
       # The local AI engine (llama.cpp + JNI bridge), packaged with the app.
+      # On ARM it has versions for the newest processors (SME), which GCC 13, the default here, cannot compile.
       - name: Build native llama library
         run: |
+          if [ "${{ matrix.arch }}" = "arm64" ]; then export CC=gcc-14 CXX=g++-14; fi
           OUT="$PWD/desktopApp/native-libs/linux-${{ matrix.arch }}"
           cmake -S native/desktop -B native/build -DCMAKE_BUILD_TYPE=Release -DPICO_OUT="$OUT" -DPICO_VULKAN=ON
           cmake --build native/build --config Release -j 4
