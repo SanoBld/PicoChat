@@ -57,10 +57,12 @@ import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.domain.ResetManager
 import com.picochat.app.l10n.tr
+import com.picochat.app.ui.components.LogoBadge
 import com.picochat.app.ui.components.M3CookieBadge
 import com.picochat.app.ui.components.M3DialogButtons
 import com.picochat.app.ui.components.M3LinearProgress
 import com.picochat.app.ui.components.M3Overlay
+import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.navigation.NavController
 import com.picochat.app.ui.theme.LocalReducedMotion
 import com.picochat.app.ui.theme.M3Motion
@@ -102,7 +104,9 @@ fun StoragePage(nav: NavController) {
                         subtitle = if (m.quant.isEmpty()) m.fileName else "${m.quant} · ${m.fileName}",
                         bytes = m.sizeBytes, biggest = models.first().sizeBytes, color = s.primary,
                         badge = {
-                            M3CookieBadge(s.primaryContainer, size = 40.dp) { Icon(Icons.Rounded.Memory, null, Modifier.size(20.dp), tint = s.onPrimaryContainer) }
+                            val logo = makerLogo(m.displayName)
+                            if (logo != null) LogoBadge(logo, Icons.Rounded.Memory, 40.dp)
+                            else M3CookieBadge(s.primaryContainer, size = 40.dp) { Icon(Icons.Rounded.Memory, null, Modifier.size(20.dp), tint = s.onPrimaryContainer) }
                         },
                         onDelete = { confirm = Confirm(m.displayName, tr("st_delete_model_q")) { ModelManager.delete(m) } },
                     )

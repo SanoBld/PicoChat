@@ -55,8 +55,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.picochat.app.data.hf.HfService
 import com.picochat.app.data.model.HfFileInfo
-import com.picochat.app.data.model.RecommendedModel
 import com.picochat.app.data.model.InstalledModel
+import com.picochat.app.data.model.RecommendedModel
 import com.picochat.app.data.model.formatBytes
 import com.picochat.app.data.model.withoutSplit
 import com.picochat.app.data.store.Prefs
@@ -74,6 +74,7 @@ import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3LabelButton
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.WavyLoader
+import com.picochat.app.ui.components.brandVector
 import com.picochat.app.ui.components.staggerDelay
 import com.picochat.app.ui.screens.settings.SettingSwitchRow
 import kotlinx.coroutines.CancellationException
@@ -225,7 +226,7 @@ internal fun ModelFilesSheet(repo: String, onDismiss: () -> Unit) {
         Column(Modifier.fillMaxWidth().heightIn(min = 320.dp)) {
             Row(Modifier.padding(start = 20.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(repo, Modifier.weight(1f), style = t.titleMedium, fontWeight = FontWeight.ExtraBold)
-                M3BarAction(Icons.AutoMirrored.Rounded.OpenInNew, tr("open_hf"), onClick = { M3Overlay.openUrl("${HfService.endpoint()}/$repo") }, index = 0, groupSize = 1)
+                M3BarAction(remember { brandVector("huggingface") } ?: Icons.AutoMirrored.Rounded.OpenInNew, tr("open_hf"), onClick = { M3Overlay.openUrl("${HfService.endpoint()}/$repo") }, index = 0, groupSize = 1)
             }
             Text(tr("files_hint"), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = t.bodySmall, color = s.onSurfaceVariant)
             val files = all?.filterNot { it.isExtra }

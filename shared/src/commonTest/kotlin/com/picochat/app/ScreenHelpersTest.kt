@@ -5,15 +5,18 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import com.picochat.app.data.model.HfModelSummary
 import com.picochat.app.ui.components.ImageTools
+import com.picochat.app.ui.components.BrandPaths
+import com.picochat.app.ui.components.brandVector
 import com.picochat.app.ui.components.circledArea
 import com.picochat.app.ui.components.factsOf
 import com.picochat.app.ui.components.fitView
 import com.picochat.app.ui.components.lineOf
+import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.components.marksOf
+import com.picochat.app.ui.components.showsItsColors
 import com.picochat.app.ui.components.turnedStops
 import com.picochat.app.ui.components.withMarks
 import com.picochat.app.ui.screens.models.compactCount
-import com.picochat.app.ui.screens.models.makerLogo
 import com.picochat.app.ui.screens.models.shortName
 import com.picochat.app.ui.screens.settings.maskToken
 import com.picochat.app.ui.screens.settings.shortTokens
@@ -35,12 +38,31 @@ class ScreenHelpersTest {
 
     @Test
     fun storeCoversShowTheMakerAndAShortName() {
-        assertEquals("google", makerLogo("Gemma 3 1B"))
+        assertEquals("gemma", makerLogo("Gemma 3 1B"))
         assertEquals("mistral", makerLogo("Devstral-Small-GGUF"))
-        assertNull(makerLogo("Qwen3-8B"))
+        assertEquals("qwen", makerLogo("Qwen3-8B"))
+        assertEquals("deepseek", makerLogo("DeepSeek-R1-Distill-Qwen-8B"))
+        assertEquals("nvidia", makerLogo("Llama-3.1-Nemotron-70B"))
+        assertEquals("chatgpt", makerLogo("openai/o3"))
+        assertEquals("microsoft", makerLogo("Phi-4-mini-instruct"))
+        assertNull(makerLogo("gpt4all-falc"))
+        assertNull(makerLogo("Dolphin 3"))
         fun shown(id: String) = HfModelSummary(id, 0, 0, "").shortName
         assertEquals("Qwen3-8B", shown("unsloth/Qwen3-8B-GGUF"))
         assertEquals("gguf-tools", shown("someone/gguf-tools"))
+    }
+
+    @Test
+    fun everyLogoCanBeDrawnAndRead() {
+        for (name in BrandPaths.all.keys) assertNotNull(brandVector(name), name)
+        for (model in listOf("claude", "gemini", "mistral", "deepseek", "google", "huggingface")) {
+            assertTrue(showsItsColors(model, Color.White), model)
+            assertTrue(showsItsColors(model, Color(0xFF141218)), model)
+        }
+        // Lime on white and deep blue on black cannot be read: these take the colour of the text
+        assertTrue(!showsItsColors("openrouter", Color.White) && showsItsColors("openrouter", Color(0xFF141218)))
+        assertTrue(showsItsColors("qwen", Color.White) && !showsItsColors("qwen", Color(0xFF141218)))
+        assertTrue(!showsItsColors("chatgpt", Color.White)) // black: always the colour of the text
     }
 
     @Test

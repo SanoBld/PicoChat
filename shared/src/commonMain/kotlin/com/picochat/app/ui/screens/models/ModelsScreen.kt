@@ -64,6 +64,7 @@ import com.picochat.app.domain.DownloadTask
 import com.picochat.app.domain.ImportResult
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.l10n.tr
+import com.picochat.app.ui.components.LogoBadge
 import com.picochat.app.ui.components.M3BarAction
 import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3CookieBadge
@@ -71,15 +72,17 @@ import com.picochat.app.ui.components.M3DialogButtons
 import com.picochat.app.ui.components.M3EmptyState
 import com.picochat.app.ui.components.M3FilterGroup
 import com.picochat.app.ui.components.M3LabelButton
-import com.picochat.app.ui.components.M3WavyProgress
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.M3PressCard
 import com.picochat.app.ui.components.M3SegmentTile
 import com.picochat.app.ui.components.M3TabSwitch
+import com.picochat.app.ui.components.M3WavyProgress
+import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.navigation.LocalBottomBarSpace
 import com.picochat.app.ui.navigation.currentNav
 import com.picochat.app.ui.screens.settings.CloudPage
 import com.picochat.app.ui.screens.settings.CloudProviderLogo
+import com.picochat.app.ui.screens.settings.logo
 import com.picochat.app.ui.theme.M3Switcher
 import com.picochat.app.ui.theme.m3Clickable
 import kotlinx.coroutines.CancellationException
@@ -211,6 +214,7 @@ private fun InstalledTab(onDiscover: () -> Unit) {
                 title = m.displayName,
                 details = listOf(m.quant, formatBytes(m.sizeBytes)),
                 onClick = { ModelManager.setActive(m.id) },
+                logo = makerLogo(m.displayName),
                 badge = { Icon(Icons.Rounded.Smartphone, null, tint = it) },
             ) {
                 IconButton(onClick = { about = m }) {
@@ -231,7 +235,8 @@ private fun InstalledTab(onDiscover: () -> Unit) {
                     details = listOf(m.subtitle, if (m.info.image) tr("cloud_imagegen") else ""),
                     // A model that only makes pictures cannot hold a chat: it is picked by itself when one is asked for.
                     onClick = { if (m.info.imageOnly) M3Overlay.toast(tr("cloud_image_only")) else CloudStore.select(m.id) },
-                    badge = { if (m.info.imageOnly) Icon(Icons.Rounded.Palette, null, tint = it) else CloudProviderLogo(m.provider, color = it) },
+                    logo = makerLogo(m.info.id) ?: m.provider.logo,
+                    badge = { CloudProviderLogo(m.provider, color = it) },
                 ) {
                     Icon(Icons.Rounded.Cloud, null, Modifier.padding(horizontal = 12.dp).size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -274,6 +279,7 @@ private fun ModelTile(
     title: String,
     details: List<String>,
     onClick: () -> Unit,
+    logo: String?,
     badge: @Composable (tint: androidx.compose.ui.graphics.Color) -> Unit,
     trailing: @Composable () -> Unit,
 ) {
@@ -284,7 +290,8 @@ private fun ModelTile(
                 .padding(start = 14.dp, end = 4.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            M3CookieBadge(color = if (active) s.primary else s.secondaryContainer, size = 44.dp) {
+            if (logo != null && !active) LogoBadge(logo, Icons.Rounded.Memory)
+            else M3CookieBadge(color = if (active) s.primary else s.secondaryContainer, size = 44.dp) {
                 if (active) Icon(Icons.Rounded.Check, null, tint = s.onPrimary) else badge(s.onSecondaryContainer)
             }
             Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {

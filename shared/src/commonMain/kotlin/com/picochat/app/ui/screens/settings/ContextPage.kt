@@ -37,7 +37,7 @@ fun ContextPage(nav: NavController) {
             row {
                 SettingChoiceRow(
                     Icons.Rounded.Search, tr("engine_title"),
-                    options = engines.map { (id, name) -> ChoiceOption(id, name) },
+                    options = engines.map { (id, name) -> ChoiceOption(id, name, logo = id) },
                     value = Prefs.searchEngine.value,
                     onChanged = { Prefs.searchEngine.set(it) },
                     description = tr("engine_sub"),

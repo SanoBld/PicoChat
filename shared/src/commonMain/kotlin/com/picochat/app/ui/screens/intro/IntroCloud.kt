@@ -75,7 +75,7 @@ internal fun ProviderPills(onLocal: (() -> Unit)? = null) {
         for (p in CloudProvider.entries) {
             val connected = accounts.any { it.provider == p && it.ready && it.models.isNotEmpty() }
             Pill(nameOf(p), connected, { open = p }) {
-                if (connected) Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = it) else CloudProviderLogo(p, size = 20.dp, color = it)
+                if (connected) Icon(Icons.Rounded.Check, null, Modifier.size(20.dp), tint = it) else CloudProviderLogo(p, size = 20.dp)
             }
         }
     }
@@ -165,7 +165,7 @@ private fun KeyForm(account: CloudAccount, busy: Boolean, error: String?, onChan
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            CloudProviderLogo(p, size = 32.dp, color = scheme.primary)
+            CloudProviderLogo(p, size = 32.dp)
             Text(
                 if (p == CloudProvider.CUSTOM) tr("intro_ai_server") else p.label,
                 style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold,
