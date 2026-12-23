@@ -151,7 +151,7 @@ object Prefs {
     val ecoModeSystem = reg(BoolPref("ecoModeSystem", false))
     val ecoModeAuto = reg(BoolPref("ecoModeAuto", false))
     val ecoModeThreshold = reg(IntPref("ecoModeThreshold", 20))
-    /** Tab opened at launch (index in AppTab). */
+    /** Tab opened at launch (AppTab.id): 0 is the main page, a new chat. */
     val startupTab = reg(IntPref("startupTab", 0))
 
     // Chat
