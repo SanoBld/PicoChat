@@ -12,6 +12,7 @@ import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.engine.GenerationOptions
 import com.picochat.app.engine.InferenceEngine
+import com.picochat.app.engine.Sampling
 import com.picochat.app.l10n.tr
 import com.picochat.app.util.localDateTimeString
 import com.picochat.app.util.nowMillis
@@ -91,7 +92,7 @@ internal class AnswerPipeline(
 
     private val ultra = Prefs.ultraMode.value
     private val unlimited = Prefs.unlimited.value
-    private val contextTokens = cloud?.let { minOf(it.info.contextTokens, 128_000) } ?: Prefs.contextSize.value
+    private val contextTokens = cloud?.let { minOf(it.info.contextTokens, 128_000) } ?: (model as AnswerModel.Local).model.let(ModelFit::context)
     private val answerTokens = Prefs.maxTokens.value.coerceAtMost((contextTokens / 2).coerceAtLeast(256))
     private val compact = cloud == null && (model.isSmall || contextTokens - answerTokens < COMPACT_BELOW)
     private val wantsFile = FileOutput.requested(
@@ -328,7 +329,7 @@ internal class AnswerPipeline(
         onLoading(true)
         try {
             // Does nothing when the same model is already loaded with the same settings.
-            engine.load(local, Prefs.contextSize.value, ModelManager.projectorFor(local))
+            engine.load(local, contextTokens, ModelManager.projectorFor(local))
         } finally {
             onLoading(false)
         }
@@ -478,6 +479,13 @@ internal class AnswerPipeline(
             Prefs.answerLength.value == "medium" -> minOf(answerTokens, 900)
             else -> answerTokens
         },
+        sampling = Sampling(
+            topK = Prefs.topK.value,
+            topP = Prefs.topP.value.toFloat(),
+            minP = Prefs.minP.value.toFloat(),
+            repeatPenalty = Prefs.repeatPenalty.value.toFloat(),
+            seed = Prefs.seed.value,
+        ),
     )
 
     private fun shown(): String {

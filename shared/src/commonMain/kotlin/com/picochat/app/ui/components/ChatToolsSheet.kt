@@ -41,6 +41,7 @@ import com.picochat.app.l10n.tr
 import com.picochat.app.ui.screens.settings.SettingSliderRow
 import com.picochat.app.ui.screens.settings.SettingSwitchRow
 import com.picochat.app.ui.screens.settings.SettingsSection
+import com.picochat.app.ui.screens.settings.contextSizes
 import kotlin.math.roundToInt
 
 /** A ready-made balance between speed and quality. */
@@ -70,8 +71,6 @@ enum class PowerPreset(val temperature: Double, val maxTokens: Int, val context:
             }
     }
 }
-
-internal val contextSizes = listOf(2048, 4096, 8192, 16384)
 
 /** [onLocation] is called when the location is switched on or off, so the service can look it up or forget it. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -120,14 +119,14 @@ fun ChatToolsSheet(onDismiss: () -> Unit, onLocation: (Boolean) -> Unit) {
                 row {
                     val v = Prefs.maxTokens.value
                     SettingSliderRow(
-                        Icons.Rounded.Straighten, tr("cs_max_tokens"), "$v", v.toFloat(), 256f, 4096f, 15,
+                        Icons.Rounded.Straighten, tr("cs_max_tokens"), "$v", v.toFloat(), 256f, 8192f, 31,
                         onChanged = { Prefs.maxTokens.set(it.roundToInt()) }, onChangeEnd = {},
                     )
                 }
                 row {
                     val i = contextSizes.indexOf(Prefs.contextSize.value).coerceAtLeast(0)
                     SettingSliderRow(
-                        Icons.Rounded.Memory, tr("tools_context"), "${Prefs.contextSize.value}", i.toFloat(), 0f, 3f, 3,
+                        Icons.Rounded.Memory, tr("tools_context"), "${Prefs.contextSize.value}", i.toFloat(), 0f, contextSizes.lastIndex.toFloat(), contextSizes.lastIndex,
                         onChanged = { Prefs.contextSize.set(contextSizes[it.roundToInt()]) }, onChangeEnd = {},
                     )
                 }

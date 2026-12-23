@@ -10,6 +10,7 @@ import com.picochat.cinterop.pico_llama_load
 import com.picochat.cinterop.pico_llama_stop
 import com.picochat.cinterop.pico_llama_summary
 import com.picochat.cinterop.pico_load_options
+import com.picochat.cinterop.pico_sampling
 import kotlinx.cinterop.ByteVar
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.ExperimentalForeignApi
@@ -50,11 +51,19 @@ private object CinteropLlama : LlamaNative {
 
     override fun generate(handle: Long, prompt: LlamaPrompt, options: GenerationOptions, onText: (String) -> Boolean) = memScoped {
         val error = allocArray<ByteVar>(ERROR_SIZE)
+        val sampling = alloc<pico_sampling> {
+            temperature = options.temperature
+            top_k = options.sampling.topK
+            top_p = options.sampling.topP
+            min_p = options.sampling.minP
+            repeat_penalty = options.sampling.repeatPenalty
+            seed = options.sampling.seed
+        }
         val callback = StableRef.create(onText)
         try {
             val ok = pico_llama_generate(
                 handle.model(), prompt.roles.toCStringArray(this), prompt.contents.toCStringArray(this), prompt.roles.size,
-                prompt.images.toCStringArray(this), prompt.images.size, options.temperature, options.maxTokens, options.side, options.eco,
+                prompt.images.toCStringArray(this), prompt.images.size, sampling.ptr, options.maxTokens, options.side, options.eco,
                 staticCFunction { bytes, length, user ->
                     val text = bytes?.readBytes(length)?.decodeToString().orEmpty()
                     user?.asStableRef<(String) -> Boolean>()?.get()?.invoke(text) ?: false

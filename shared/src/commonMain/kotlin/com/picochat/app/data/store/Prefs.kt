@@ -96,10 +96,24 @@ object Prefs {
     val maxTokens = reg(IntPref("maxTokens", 1024))
     val contextSize = reg(IntPref("contextSize", 4096))
 
+    // How the local models pick each word, for those who want to tune them.
+    /** Keeps the words that share this part of the chances (1 = all). */
+    val topP = reg(DoublePref("topP", 0.95))
+    /** Keeps this many words (0 = all). */
+    val topK = reg(IntPref("topK", 40))
+    /** Drops the words this much less likely than the best one (0 = off). */
+    val minP = reg(DoublePref("minP", 0.0))
+    /** Above 1: avoids repeating the same words. */
+    val repeatPenalty = reg(DoublePref("repeatPenalty", 1.0))
+    /** The same seed gives the same answer to the same question. -1 = random. */
+    val seed = reg(IntPref("seed", -1))
+    /** Shows the settings above and those of the engine. */
+    val advancedSettings = reg(BoolPref("advancedSettings", false))
+
     // Local engine, by hand. The default is always "the app chooses".
     /** Processor threads, 0 = automatic. */
     val engineThreads = reg(IntPref("engineThreads", 0))
-    /** "auto" or "off". */
+    /** "auto" (a real graphics card), "on" (also the chip built into the processor) or "off". */
     val engineGpu = reg(StringPref("engineGpu", "auto"))
     /** Compresses the memory of the conversation: "auto", "on" or "off". */
     val engineKvCompress = reg(StringPref("engineKvCompress", "auto"))
@@ -268,10 +282,16 @@ object Prefs {
 
     fun resetChatSettings() {
         listOf(systemPrompt, temperature, maxTokens, contextSize, answerLength).forEach { it.resetToDefault() }
+        resetAdvanced()
         listOf(
             streamResponses, autoCommands, reasoningMode, ultraMode, unlimited, showSteps, stepsOpen, autoSpeak,
             webSearch, webAuto, webAsk, webMaxSources, searchEngine, autoTitle, sendOnEnter, devMode, assistModel,
         ).forEach { it.resetToDefault() }
+    }
+
+    /** The settings of the "Advanced" part of the chat settings, and nothing else. */
+    fun resetAdvanced() {
+        listOf<Pref<*>>(topP, topK, minP, repeatPenalty, seed, engineThreads, engineGpu, engineKvCompress, engineIdleMinutes).forEach { it.resetToDefault() }
     }
 
     fun resetAll() = all.forEach { it.resetToDefault() }

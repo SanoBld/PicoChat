@@ -3,6 +3,9 @@ package com.picochat.app.data.hf
 import com.picochat.app.data.model.AppJson
 import com.picochat.app.data.model.HfFileInfo
 import com.picochat.app.data.model.HfModelSummary
+import com.picochat.app.data.model.HfPart
+import com.picochat.app.data.model.splitFiles
+import com.picochat.app.data.model.splitOf
 import com.picochat.app.data.store.DEFAULT_HF_ENDPOINT
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.util.Http
@@ -74,21 +77,28 @@ object HfService {
         }
     }
 
-    private val splitFile = Regex("-\\d{5}-of-\\d{5}\\.gguf$", RegexOption.IGNORE_CASE)
-
-    /** All .gguf files of a repo, smallest first. */
+    /** All the models of a repo, smallest first. The pieces of a big one count as one file. */
     suspend fun listFiles(repo: String): List<HfFileInfo> {
         val json = getJson("${endpoint()}/api/models/$repo/tree/main?recursive=true")
         val files = (json as? JsonArray ?: throw HfException("parse")).mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null
             if (o["type"]?.jsonPrimitive?.contentOrNull != "file") return@mapNotNull null
             val path = o["path"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null
-            // Models cut in several files are left out: one piece alone does not load.
-            if (!path.endsWith(".gguf", ignoreCase = true) || splitFile.containsMatchIn(path)) return@mapNotNull null
+            if (!path.endsWith(".gguf", ignoreCase = true)) return@mapNotNull null
             val size = (o["lfs"] as? JsonObject)?.get("size")?.jsonPrimitive?.longOrNull ?: o["size"]?.jsonPrimitive?.longOrNull ?: 0L
             HfFileInfo(path, size)
         }
-        return files.sortedBy { it.sizeBytes }
+        return joinPieces(files).sortedBy { it.sizeBytes }
+    }
+
+    /** A model with a missing piece does not load: it is left out. */
+    internal fun joinPieces(files: List<HfFileInfo>): List<HfFileInfo> {
+        val (pieces, whole) = files.partition { splitOf(it.name) != null }
+        return whole + pieces.groupBy { splitFiles(it.name) }.mapNotNull { (names, found) ->
+            if (found.size != names.size) return@mapNotNull null
+            val parts = found.sortedBy { it.name }.map { HfPart(it.name, it.sizeBytes) }
+            HfFileInfo(names.first(), parts.sumOf { it.sizeBytes }, parts)
+        }
     }
 
     private val preferredQuants = listOf("Q4_K_M", "Q4_K_S", "Q4_0", "Q5_K_M", "Q5_K_S", "Q4_1", "Q6_K", "Q3_K_M", "Q8_0")
@@ -99,9 +109,9 @@ object HfService {
         return all.firstOrNull { it.quant == "F16" } ?: all.firstOrNull { it.quant == "BF16" } ?: all.minByOrNull { it.sizeBytes }
     }
 
-    /** The file to download by default: a Q4 quantisation, never the vision projector. */
+    /** The file to download by default: a Q4 quantisation, never a file that goes with a model. */
     fun pickDefault(files: List<HfFileInfo>): HfFileInfo? {
-        val models = files.filterNot { it.isProjector }
+        val models = files.filterNot { it.isExtra }
         for (q in preferredQuants) models.firstOrNull { it.quant == q }?.let { return it }
         return models.minByOrNull { it.sizeBytes }
     }
