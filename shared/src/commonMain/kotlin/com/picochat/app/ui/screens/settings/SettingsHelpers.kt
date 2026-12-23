@@ -131,10 +131,6 @@ val SettingsAccentOptions = listOf(
     AccentOption(Color(0xFF607D8B), "neutral", "accent_neutral"),
 )
 
-/** Icon and label of the tabs the app can open at launch, in tab order. */
-fun buildStartupLabels(): List<Pair<ImageVector, String>> =
-    com.picochat.app.ui.navigation.AppTab.entries.map { it.filled to it.label }
-
 // ── Section ──────────────────────────────────────────────────────────────────
 
 /** Collects the rows of a [SettingsSection]. */
@@ -593,9 +589,11 @@ fun SettingsPageFrame(
     actions: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit = {},
     /** How many buttons [actions] holds (glued to the back button). */
     actionCount: Int = 0,
+    /** Null when the page is a tab: there is nothing to go back to. */
+    onBack: (() -> Unit)? = { nav.pop() },
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
-    com.picochat.app.ui.components.PageScaffold(title = title, onBack = { nav.pop() }, actions = actions, actionCount = actionCount) { pad ->
+    com.picochat.app.ui.components.PageScaffold(title = title, onBack = onBack, actions = actions, actionCount = actionCount) { pad ->
         // Whole width scrolls (mouse wheel anywhere), content stays at a readable width on big screens
         androidx.compose.foundation.layout.Box(
             Modifier
@@ -609,6 +607,7 @@ fun SettingsPageFrame(
                     .widthIn(max = 760.dp)
                     .fillMaxWidth()
                     .padding(20.dp)
+                    .padding(bottom = com.picochat.app.ui.navigation.LocalBottomBarSpace.current)
                     .navigationBarsPadding(),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 content = content,

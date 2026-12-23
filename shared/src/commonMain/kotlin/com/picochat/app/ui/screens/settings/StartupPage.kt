@@ -12,6 +12,7 @@ import com.picochat.app.core.tx
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.collectAsState
 import com.picochat.app.l10n.tr
+import com.picochat.app.ui.navigation.AppTab
 import com.picochat.app.ui.navigation.NavController
 
 /** Tab opened at launch, and the animation that plays first. */
@@ -20,7 +21,6 @@ fun StartupPage(nav: NavController) {
     val settings = AppContainer.instance.settings
     val tab by settings.collectAsState(Prefs.startupTab)
     val openingAnim by settings.collectAsState(Prefs.openingAnim)
-    val labels = buildStartupLabels()
 
     SettingsPageFrame(nav, L.settingsStartupPage) {
         SettingsSection(L.settingsStartupTab) {
@@ -29,8 +29,8 @@ fun StartupPage(nav: NavController) {
                     icon = Icons.Rounded.RocketLaunch,
                     title = L.settingsStartupTab,
                     description = tx("ui_choose_the_tab_display"),
-                    options = labels.mapIndexed { i, e -> ChoiceOption(i.toString(), e.second, e.first) },
-                    value = tab.toString(),
+                    options = AppTab.entries.map { ChoiceOption(it.id.toString(), it.label, it.filled) },
+                    value = AppTab.byId(tab).id.toString(),
                     onChanged = { v -> settings.put(Prefs.startupTab, v.toIntOrNull() ?: 0) },
                 )
             }

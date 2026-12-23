@@ -11,6 +11,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -20,12 +23,19 @@ import com.picochat.app.AppContainer
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.collectAsState
 import androidx.compose.runtime.collectAsState as collectFlowAsState
+import com.picochat.app.platform.LaunchAction
 import com.picochat.app.platform.LaunchActions
-import com.picochat.app.ui.components.closeOpenMenu
+import com.picochat.app.ui.screens.chat.ChatStart
+import com.picochat.app.ui.screens.home.ChatListScreen
 import com.picochat.app.ui.screens.home.HomeScreen
+import com.picochat.app.ui.screens.home.HomeState
+import com.picochat.app.ui.screens.home.newChat
+import com.picochat.app.ui.screens.home.showChat
 import com.picochat.app.ui.screens.intro.IntroScreen
 import com.picochat.app.ui.screens.models.ModelsScreen
+import com.picochat.app.ui.screens.settings.MemoryPage
 import com.picochat.app.ui.screens.settings.SettingsPage
+import kotlinx.coroutines.flow.first
 import com.picochat.app.ui.theme.M3Origin
 import com.picochat.app.ui.theme.LocalReducedMotion
 import com.picochat.app.ui.theme.blockPointerInput
@@ -51,26 +61,44 @@ fun AppNavigation() {
 @Composable
 private fun MainHost() {
     val settings = AppContainer.instance.settings
-    val nav = remember { NavController(startTab = settings.get(Prefs.startupTab)) }
+    // Both survive a change of language and an app closed by Android
+    val tab = rememberSaveable { mutableStateOf(AppTab.byId(settings.get(Prefs.startupTab))) }
+    val openChat = rememberSaveable { mutableStateOf<String?>(null) }
+    val nav = remember { NavController(tab, HomeState(openChat)) }
 
-    // The Chats tab carries out what a shortcut or a share asked for
+    // What a launcher shortcut, the "Share" menu or the assistant card asked for
     val asked by LaunchActions.pending.collectFlowAsState()
-    LaunchedEffect(asked) { if (asked != null) nav.selectTab(AppTab.Chats) }
+    LaunchedEffect(asked) {
+        val action = asked ?: return@LaunchedEffect
+        // Where a chat opens depends on the width of the window
+        snapshotFlow { nav.paneState }.first { it != null }
+        when (action) {
+            LaunchAction.NewChat -> nav.newChat()
+            LaunchAction.Voice -> nav.newChat(ChatStart(dictate = true))
+            LaunchAction.Web -> {
+                Prefs.webSearch.set(true)
+                nav.newChat()
+            }
+            is LaunchAction.Draft -> nav.newChat(ChatStart(draft = action.text))
+            is LaunchAction.OpenChat -> nav.showChat(action.chatId)
+        }
+        LaunchActions.consume()
+    }
 
     CompositionLocalProvider(LocalNavController provides nav) {
-        Box(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize().appShortcuts(nav).mouseBack { nav.dismiss() }) {
             // Under an opaque page the tabs are neither drawn nor animated (saves GPU and battery).
             val covered = nav.coverIndex >= 0
             Box(Modifier.fillMaxSize().tabsMotion(nav, LocalReducedMotion.current).drawWithContent { if (!covered) drawContent() }) {
                 CompositionLocalProvider(LocalPageActive provides !covered) {
                     AdaptiveScaffold(
-                        selectedIndex = nav.selectedTab,
-                        onSelect = { nav.selectTab(it) },
-                        onEscape = { closeOpenMenu() || nav.pop() },
-                        onWideChange = { nav.wideLayout = it },
-                    ) { index ->
-                        TabContent(AppTab.entries[index])
-                    }
+                        selectedTab = nav.selectedTab,
+                        onSelect = { picked ->
+                            // The main page chosen again: back to a new chat
+                            if (picked == AppTab.Home && nav.selectedTab == AppTab.Home) nav.newChat() else nav.selectTab(picked)
+                        },
+                        onTwoPane = { nav.paneState = it },
+                    ) { TabContent(it) }
                 }
             }
             PageStack(nav)
@@ -78,10 +106,10 @@ private fun MainHost() {
     }
 
     PlatformPredictiveBackHandler(
-        enabled = nav.canPop,
+        enabled = nav.canGoBack,
         onProgress = { p, left -> nav.backProgress(p, left) },
         onCancel = { nav.backCancelled() },
-        onBack = { nav.pop() },
+        onBack = { nav.dismiss() },
     )
 }
 
@@ -260,8 +288,13 @@ private fun Modifier.tabsMotion(nav: NavController, reduced: Boolean): Modifier 
 @Composable
 internal fun TabContent(tab: AppTab) {
     when (tab) {
-        AppTab.Chats -> HomeScreen()
+        AppTab.Home -> HomeScreen()
+        AppTab.Chats -> ReadableWidth {
+            val nav = currentNav()
+            ChatListScreen(selectedId = null, onOpen = { nav.showChat(it) }, onNew = { nav.newChat() })
+        }
         AppTab.Models -> ReadableWidth { ModelsScreen() }
+        AppTab.Memory -> MemoryPage(currentNav(), onBack = null)
         AppTab.Settings -> SettingsPage()
     }
 }

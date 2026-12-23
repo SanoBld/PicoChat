@@ -13,7 +13,9 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 - Backup and restore by category, import of a .gguf file from the device, vision projector download, paused downloads kept after a restart.
 - Full Material 3 Expressive / Material You redesign: `MaterialExpressiveTheme` with expressive motion, wallpaper colours on Android 12+, MaterialKolor palettes elsewhere (7 colour styles), pure black option, 5 fonts (Google Sans Flex by default), navigation bar / rail / list + detail layout, Reply-style chat list.
 - The whole look of LastStats: its themes, colour styles, fonts, shapes, text size, navigation bars, page transitions, press and morph effects, vibrations, battery saver, and every setting that goes with them.
-- Keyboard shortcuts on computers: Ctrl+N new chat, Ctrl+M models, Ctrl+comma settings, Escape back.
+- The app opens on a new chat. The bar at the bottom has two more tabs, Home and Memory; on wide windows the chats are listed in a panel of their own, apart from the open chat.
+- Back works the same everywhere: the button or gesture on Android, a swipe from the edge on iPhone, Escape, Alt+Left or the side button of the mouse on computers. It closes the page, then the open chat, then returns to the main page. A message not sent yet is kept when you leave its chat.
+- Keyboard shortcuts on computers: Ctrl+N new chat, Ctrl+1 to 5 the tabs, Ctrl+M models, Ctrl+comma settings.
 - PicoChat is now under the GNU GPL v3 (it was MIT), like LastStats.
 - Stack: Kotlin 2.4.21, Compose Multiplatform 1.13.0, AGP 9.5.3.
 - Material 3 Expressive look: Material You colours (Android 12+), rounder shapes, spring motion, morphing buttons, collapsing large titles, animated screen changes.

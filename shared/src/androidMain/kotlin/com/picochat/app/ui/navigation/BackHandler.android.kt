@@ -6,6 +6,7 @@ import androidx.activity.compose.PredictiveBackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.Modifier
 import kotlin.coroutines.cancellation.CancellationException
 
 @Composable
@@ -34,3 +35,5 @@ actual fun PlatformPredictiveBackHandler(
         }
     }
 }
+
+actual fun Modifier.mouseBack(onBack: () -> Unit): Modifier = this

@@ -93,6 +93,18 @@ import kotlinx.coroutines.launch
 /** What a new chat starts with: text shared from another app, or the dictation. */
 class ChatStart(val draft: String = "", val dictate: Boolean = false)
 
+/** Text typed and not sent yet, by chat: leaving a chat never loses it. Kept until the app closes. */
+internal object ChatDrafts {
+    private val texts = mutableMapOf<String?, String>()
+
+    /** [chatId] null is the new chat. */
+    operator fun get(chatId: String?): String = texts[chatId].orEmpty()
+
+    operator fun set(chatId: String?, text: String) {
+        if (text.isEmpty()) texts.remove(chatId) else texts[chatId] = text
+    }
+}
+
 /** Width of the messages: it grows on big screens. */
 internal fun contentWidth(window: Dp): Dp = if (window > 1700.dp) 1100.dp else if (window > 1300.dp) 960.dp else 820.dp
 
@@ -119,11 +131,16 @@ fun ChatScreen(
     val canChat = ChatService.canChat()
 
     var input by rememberSaveable(chatId ?: "new", stateSaver = TextFieldValue.Saver) {
-        val draft = start?.draft.orEmpty()
+        val draft = ChatDrafts[chatId]
         mutableStateOf(TextFieldValue(draft, TextRange(draft.length)))
     }
     var files by remember(chatId) { mutableStateOf<List<Attachment>>(emptyList()) }
     val nav = currentNav()
+
+    fun write(value: TextFieldValue) {
+        input = value
+        ChatDrafts[chatId] = value.text
+    }
 
     fun target(): String = chat?.id ?: ChatStore.create().id.also(onChatCreated)
 
@@ -132,7 +149,7 @@ fun ChatScreen(
         if (t.isEmpty() || busy) return
         if (!canChat) return onOpenModels()
         val attached = files
-        input = TextFieldValue()
+        write(TextFieldValue())
         files = emptyList()
         ChatService.send(target(), t, attached)
     }
@@ -173,7 +190,7 @@ fun ChatScreen(
             Box(Modifier.widthIn(max = width)) {
                 ChatComposer(
                     value = input,
-                    onValueChange = { input = it },
+                    onValueChange = ::write,
                     files = files,
                     onFilesChange = { files = it },
                     onPasteFiles = ::addFiles,
