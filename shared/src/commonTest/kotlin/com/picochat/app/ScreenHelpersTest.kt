@@ -38,7 +38,7 @@ class ScreenHelpersTest {
 
     @Test
     fun storeCoversShowTheMakerAndAShortName() {
-        assertEquals("gemma", makerLogo("Gemma 3 1B"))
+        assertEquals("google", makerLogo("Gemma 3 1B"))
         assertEquals("mistral", makerLogo("Devstral-Small-GGUF"))
         assertEquals("qwen", makerLogo("Qwen3-8B"))
         assertEquals("deepseek", makerLogo("DeepSeek-R1-Distill-Qwen-8B"))

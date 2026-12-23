@@ -54,9 +54,31 @@ def share(v):
     return float(v[:-1]) / 100 if v.endswith("%") else float(v)
 
 
+TOKEN = re.compile(r"[A-Za-z]|[-+]?(?:\d*\.\d+|\d+\.?)(?:[eE][-+]?\d+)?")
+
+
+def spaced(d):
+    """The path with every number apart. In an arc the two flags may be glued to what follows ("00-.9"),
+    which the app's parser reads as one number."""
+    out, command, index, at = [], "", 0, 0
+    while at < len(d):
+        if d[at] in " ,\t\r\n":
+            at += 1
+            continue
+        flag = command in "aA" and index % 7 in (3, 4) and d[at] in "01"
+        token = d[at] if flag else TOKEN.match(d, at).group()
+        at += len(token)
+        if token.isalpha():
+            command, index = token, 0
+        else:
+            index += 1
+        out.append(token)
+    return " ".join(out)
+
+
 def outline(e):
     if tag(e) == "path":
-        return e.get("d")
+        return spaced(e.get("d"))
     cx, cy = float(e.get("cx")), float(e.get("cy"))
     rx, ry = float(e.get("rx") or e.get("r")), float(e.get("ry") or e.get("r"))
     return f"M{cx - rx:g} {cy:g}a{rx:g} {ry:g} 0 1 0 {2 * rx:g} 0a{rx:g} {ry:g} 0 1 0 {-2 * rx:g} 0z"

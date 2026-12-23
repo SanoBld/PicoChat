@@ -121,7 +121,7 @@ private val makers: List<Pair<Regex, String>> = listOf(
     "deepseek" to "deepseek",
     "nemotron|nvidia" to "nvidia",
     "gemini" to "gemini",
-    "gemma" to "gemma",
+    "gemma" to "google",
     "claude|anthropic" to "claude",
     "mistral|mixtral|ministral|devstral|codestral|magistral|pixtral|voxtral" to "mistral",
     "gpt-oss|chatgpt|\\bgpt-?[2-9](?!all)|\\bo[134]\\b|dall-e|openai" to "chatgpt",
