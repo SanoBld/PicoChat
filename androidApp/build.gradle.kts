@@ -45,8 +45,9 @@ android {
         debug { signingConfig = signingConfigs.getByName("shared") }
         release {
             signingConfig = signingConfigs.getByName("shared")
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // Removes the code that is never used (most of the icon library): a smaller app that starts faster
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
@@ -65,6 +66,8 @@ android {
     }
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        // Tables of ciphers that PDF files do not use (8 MB)
+        resources.excludes += "org/bouncycastle/pqc/**"
         // Compressed native libraries: smaller APKs (replaces extractNativeLibs in the manifest)
         jniLibs.useLegacyPackaging = true
         // sherpa-onnx: the app only uses its JNI library, and has no 32-bit x86 build

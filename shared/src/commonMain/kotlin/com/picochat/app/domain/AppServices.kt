@@ -36,6 +36,7 @@ object AppServices {
             ModelManager.init()
             CloudStore.load()
             Attachments.clearCache()
+            DiskCleaner.run(ChatStore.chats.value)
         }
         start()
         ready = true
