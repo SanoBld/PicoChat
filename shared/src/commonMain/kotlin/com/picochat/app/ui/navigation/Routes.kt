@@ -112,6 +112,9 @@ class NavController(
     /** The tab on screen. On wide windows the list of chats is part of the main page. */
     val selectedTab: AppTab get() = if (twoPane && chosenTab == AppTab.Chats) AppTab.Home else chosenTab
 
+    /** The side menu of the chat on phones: the chats and the other tabs. */
+    var menuOpen by mutableStateOf(false)
+
     /** True when at least one page sits above the tabs and is not already closing. */
     val canPop: Boolean get() = _stack.any { !it.closing }
 
@@ -132,15 +135,24 @@ class NavController(
         return true
     }
 
+    /** Closes the page [key], wherever it is in the stack. */
+    fun close(key: String) {
+        _stack.filter { it.route.key == key }.forEach { it.closing = true }
+    }
+
     /** True when [back] has something to do. False on the main page with a new chat: the system then leaves the app. */
-    val canGoBack: Boolean get() = canPop || selectedTab != AppTab.Home || home.chatId != null
+    val canGoBack: Boolean get() = canPop || menuOpen || selectedTab != AppTab.Home || home.chatId != null
 
     /**
-     * One step back, the same for the button, the gesture, Escape and the mouse: the page on top closes, then the
+     * One step back, the same for the button, the gesture, Escape and the mouse: the page on top closes, then the side menu, then the
      * chat open on the main page makes way for a new one, then any other tab goes back to the main page.
      */
     fun back(): Boolean = when {
         pop() -> true
+        menuOpen -> {
+            menuOpen = false
+            true
+        }
         selectedTab != AppTab.Home -> {
             chosenTab = AppTab.Home
             true
@@ -175,6 +187,7 @@ class NavController(
 
     fun selectTab(tab: AppTab) {
         chosenTab = tab
+        menuOpen = false
         popToRoot()
     }
 

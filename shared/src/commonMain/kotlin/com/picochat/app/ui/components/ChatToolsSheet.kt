@@ -103,7 +103,7 @@ fun ChatToolsSheet(onDismiss: () -> Unit, onLocation: (Boolean) -> Unit) {
                     Text(tr("ultra_hint"), Modifier.padding(top = 10.dp), style = t.bodySmall, color = s.onSurfaceVariant)
                 }
             }
-            SettingsSection(tr("tools_power")) {
+            SettingsSection("") {
                 row {
                     SettingSwitchRow(
                         Icons.Rounded.AllInclusive, tr("unlimited"), Prefs.unlimited.value, { Prefs.unlimited.set(it) },

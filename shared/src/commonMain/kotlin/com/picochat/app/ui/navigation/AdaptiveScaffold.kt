@@ -3,6 +3,7 @@ package com.picochat.app.ui.navigation
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -49,17 +50,23 @@ import androidx.compose.material3.HorizontalFloatingToolbar
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.ToggleButtonShapes
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +96,9 @@ private val TWO_PANE_WIDTH = 840.dp
 
 /** True for the pages of a window wide enough to list the chats next to the open one. */
 val LocalTwoPane = androidx.compose.runtime.compositionLocalOf { false }
+
+/** True on phones: the chat takes the whole screen, without the tab bar, and opens its side menu instead. */
+val LocalChatMenu = androidx.compose.runtime.compositionLocalOf { false }
 
 /**
  * Chooses between the bottom bar (phone) and the side rail (tablet, desktop).
@@ -133,12 +143,13 @@ fun AdaptiveScaffold(
         val tabs = AppTab.shown(twoPane)
         val shown = if (selectedTab in tabs) selectedTab else AppTab.Home
         androidx.compose.runtime.SideEffect { onTwoPane(twoPane) }
-        androidx.compose.runtime.CompositionLocalProvider(LocalTwoPane provides twoPane) {
+        androidx.compose.runtime.CompositionLocalProvider(LocalTwoPane provides twoPane, LocalChatMenu provides (!wide && !twoPane)) {
         if (wide) {
             WideLayout(
                 tabs = tabs,
                 selectedTab = shown,
                 collapsed = collapsed,
+                showLabels = showLabels,
                 onToggleCollapsed = { settings.put(Prefs.railCollapsed, !collapsed) },
                 onSelect = select,
                 pageContent = pageContent,
@@ -171,35 +182,50 @@ private fun NarrowLayout(
 ) {
     val selectedIndex = tabs.indexOf(selectedTab)
     val onIndex: (Int) -> Unit = { onSelect(tabs[it]) }
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.surface,
-        contentWindowInsets = WindowInsets(0, 0, 0, 0),
-        bottomBar = {
-            // Style chosen in the Appearance settings (NavStyle)
-            when (style) {
-                NavStyle.FLOATING -> ExpressiveTabToolbar(tabs, selectedIndex, showLabels, onIndex)
-                NavStyle.DOCKED -> DockedTabBar(tabs, selectedIndex, showLabels, onIndex)
-                NavStyle.PILL -> PillTabBar(tabs, selectedIndex, onIndex)
-                NavStyle.MINIMAL -> MinimalTabBar(tabs, selectedIndex, showLabels, onIndex)
-                else -> ClassicTabBar(tabs, selectedIndex, showLabels, onIndex)
+    // The chat has the whole height: its message bar never sits on top of the tab bar. Its menu leads to the other tabs.
+    val chatAlone = LocalChatMenu.current
+    val shown by animateFloatAsState(
+        if (chatAlone && selectedTab == AppTab.Home) 0f else 1f,
+        if (com.picochat.app.ui.theme.LocalReducedMotion.current) snap() else tween(300, easing = M3Motion.Emphasized),
+        label = "tabBar",
+    )
+    val gone by remember { derivedStateOf { shown == 0f } }
+    var barHeight by remember { mutableIntStateOf(0) }
+    val barSpace = with(LocalDensity.current) { barHeight.toDp() }
+    val floating = NavStyle.floats(style)
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)) {
+        TabsStatusBar(selectedTab.ordinal) {
+            M3FadeThroughStack(
+                index = selectedTab.ordinal,
+                count = AppTab.entries.size,
+                modifier = Modifier.fillMaxSize(),
+            ) { page ->
+                val tab = AppTab.entries[page]
+                val under = if (chatAlone && tab == AppTab.Home) 0.dp else barSpace
+                // Floating bar: the page goes on under the whole bar and fades out behind it; the pages add
+                // the bar's height as space at their end (LocalBottomBarSpace), so nothing stays hidden
+                val taken = if (floating) 0.dp else under
+                // The bar already covers the system's own bar: the page must not leave room for it a second time
+                Box(Modifier.fillMaxSize().padding(bottom = taken).consumeWindowInsets(PaddingValues(bottom = taken))) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        LocalBottomBarSpace provides if (floating && under > 0.dp) under + 8.dp else 0.dp,
+                    ) { pageContent(tab) }
+                }
             }
-        },
-    ) { inner: PaddingValues ->
-        // Floating bar: the page goes on under the whole bar and fades out behind it; the pages add
-        // the bar's height as space at their end (LocalBottomBarSpace), so nothing stays hidden
-        val barSpace = inner.calculateBottomPadding()
-        val floating = NavStyle.floats(style)
-        val taken = if (floating) 0.dp else barSpace
-        // The bar already covers the system's own bar: the page must not leave room for it a second time
-        Box(Modifier.fillMaxSize().padding(bottom = taken).consumeWindowInsets(PaddingValues(bottom = taken))) {
-            androidx.compose.runtime.CompositionLocalProvider(LocalBottomBarSpace provides if (floating) barSpace + 8.dp else 0.dp) {
-            TabsStatusBar(selectedTab.ordinal) {
-                M3FadeThroughStack(
-                    index = selectedTab.ordinal,
-                    count = AppTab.entries.size,
-                    modifier = Modifier.fillMaxSize(),
-                ) { page -> pageContent(AppTab.entries[page]) }
-            }
+        }
+        if (!gone) {
+            Box(
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { barHeight = it.height }
+                    .graphicsLayer { translationY = (1f - shown) * size.height },
+            ) {
+                // Style chosen in the Appearance settings (NavStyle)
+                when (style) {
+                    NavStyle.FLOATING -> ExpressiveTabToolbar(tabs, selectedIndex, showLabels, onIndex)
+                    NavStyle.DOCKED -> DockedTabBar(tabs, selectedIndex, showLabels, onIndex)
+                    NavStyle.PILL -> PillTabBar(tabs, selectedIndex, onIndex)
+                    NavStyle.MINIMAL -> MinimalTabBar(tabs, selectedIndex, showLabels, onIndex)
+                    else -> ClassicTabBar(tabs, selectedIndex, showLabels, onIndex)
+                }
             }
         }
     }
@@ -351,6 +377,7 @@ private fun WideLayout(
     tabs: List<AppTab>,
     selectedTab: AppTab,
     collapsed: Boolean,
+    showLabels: Boolean,
     onToggleCollapsed: () -> Unit,
     onSelect: (AppTab) -> Unit,
     pageContent: @Composable (AppTab) -> Unit,
@@ -384,6 +411,7 @@ private fun WideLayout(
                         tabs = tabs,
                         selectedTab = selectedTab,
                         collapsed = collapsed,
+                        showLabels = showLabels,
                         railWidth = railWidth,
                         onSelected = onSelect,
                     )
@@ -435,6 +463,7 @@ private fun SideRail(
     tabs: List<AppTab>,
     selectedTab: AppTab,
     collapsed: Boolean,
+    showLabels: Boolean,
     railWidth: Dp,
     onSelected: (AppTab) -> Unit,
 ) {
@@ -491,7 +520,17 @@ private fun SideRail(
                     }
                 }
             }
-            if (collapsed) AppTooltip(tab.label, content = entry) else entry()
+            if (!collapsed) entry()
+            else if (!showLabels) AppTooltip(tab.label, content = entry)
+            else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                entry()
+                // The icons alone are not clear to everyone
+                Text(
+                    tab.label, Modifier.padding(top = 2.dp, bottom = 4.dp).clearAndSetSemantics { },
+                    style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant,
+                    maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
+                )
+            }
         }
     }
 }

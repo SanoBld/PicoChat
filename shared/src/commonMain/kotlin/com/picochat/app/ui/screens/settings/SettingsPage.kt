@@ -32,9 +32,11 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.PhonelinkLock
 import androidx.compose.material.icons.rounded.SettingsBackupRestore
 import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TravelExplore
 import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.sync.SyncService
+import com.picochat.app.domain.Updates
 import com.picochat.app.util.platformName
 import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -118,6 +120,7 @@ object SettingsPages {
             "battery" -> nav.push("settings_battery") { BatterySaverPage(it) }
             "storage" -> nav.push("settings_storage") { StoragePage(it) }
             "privacy" -> nav.push("settings_privacy") { PrivacyPage(it) }
+            "updates" -> nav.push("settings_updates") { UpdatesPage(it) }
             "about" -> nav.push("settings_about") { AboutPage(it) }
         }
     }
@@ -146,6 +149,8 @@ private class CardData(
     val subtitle: () -> String,
     val keywords: List<String>,
     val group: SettingsGroup,
+    /** Something new waits on that page. */
+    val badge: () -> Boolean = { false },
 )
 
 /** Sections of the settings home, in order, as Metrolist's root groups. */
@@ -190,15 +195,20 @@ private fun buildCards(): List<CardData> = buildList {
     add(CardData("backup", Icons.Rounded.SettingsBackupRestore, { tr("bk_title") }, { tr("bk_sub") }, SettingsKeywords.backup, SettingsGroup.Data))
     add(CardData("storage", Icons.Rounded.Storage, { tr("set_storage") }, { tr("set_storage_sub") }, SettingsKeywords.storage, SettingsGroup.Data))
     add(CardData("privacy", Icons.Rounded.Lock, { tr("set_privacy") }, { tr("set_privacy_sub") }, SettingsKeywords.privacy, SettingsGroup.Data))
+    add(CardData("updates", Icons.Rounded.SystemUpdate, { tr("upd_title") }, { updatesSummary() }, SettingsKeywords.updates, SettingsGroup.About, badge = { Updates.available.value != null }))
     add(CardData("about", Icons.Rounded.Info, { tr("set_about") }, { tr("set_about_sub") }, SettingsKeywords.about, SettingsGroup.About))
 }
 
 private fun cloudSummary(): String =
     if (Prefs.cloudEnabled.value) tr("set_cloud_on", mapOf("n" to "${CloudStore.accounts.value.size}")) else tr("set_off")
 
+private fun updatesSummary(): String =
+    Updates.available.value?.let { tr("upd_available", mapOf("v" to it.version)) } ?: tr("upd_sub")
+
 private fun syncSummary(): String = when {
     !SyncService.configured -> tr("sync_sub")
     SyncService.connectedCount > 0 -> tr("sync_status_on", mapOf("n" to "${SyncService.connectedCount}"))
+    !SyncService.config.value.open -> tr("sync_status_closed")
     else -> tr("sync_status_wait")
 }
 
@@ -213,6 +223,8 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
     val accent by settings.collectAsState(Prefs.accent)
     val theme by settings.collectAsState(Prefs.themeMode)
     val font by settings.collectAsState(Prefs.appFont)
+    // A version found while this page is open shows at once
+    val update by Updates.available.collectFlowAsState()
     var query by remember { mutableStateOf("") }
 
     val cards = remember(localeCode) { buildCards() }
@@ -300,12 +312,14 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
                 val rows = groups[g].orEmpty()
                 if (rows.isEmpty()) continue
                 item(key = "group_${g.name}") {
+                    key(update?.version) {
                     SettingsRootGroup(g.title()) {
                         rows.forEachIndexed { i, c ->
                             SettingsNavigationRow(c, first = i == 0, last = i == rows.lastIndex) {
                                 haptic(M3Haptic.Light); SettingsPages.open(nav, c.id)
                             }
                         }
+                    }
                     }
                 }
             }
@@ -444,6 +458,10 @@ private fun SettingsNavigationRow(data: CardData, first: Boolean, last: Boolean,
             Text(data.subtitle(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Spacer(Modifier.width(12.dp))
+        if (data.badge()) {
+            Box(Modifier.size(10.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+            Spacer(Modifier.width(8.dp))
+        }
         Icon(Icons.Rounded.ChevronRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

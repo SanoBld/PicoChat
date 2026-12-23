@@ -133,7 +133,7 @@ object Prefs {
     /** A key of FontCatalog (ui/theme), "" = the font of the system. */
     val appFont = reg(StringPref("appFont", "GoogleSansFlex"))
     /** Answers shown in a rounded card, code in boxes. */
-    val boxedAnswers = reg(BoolPref("boxedAnswers", true))
+    val boxedAnswers = reg(BoolPref("boxedAnswers", false))
     val introDone = reg(BoolPref("introDone", false))
     val memoryEnabled = reg(BoolPref("memoryEnabled", true))
     /** How many memories are sent to the model (0 = all). */
@@ -145,8 +145,6 @@ object Prefs {
     val colorHarmony = reg(StringPref("colorHarmony", "mono"))
     val textScale = reg(DoublePref("textScale", 1.0))
     val hapticFeedback = reg(BoolPref("hapticFeedback", true))
-    /** Light that runs around the message box when the app starts. */
-    val openingAnim = reg(BoolPref("openingAnim", true))
     /** Energy saving, switched on by hand. The other triggers are in "Style" below. */
     val ecoMode = reg(BoolPref("ecoMode", false))
 
@@ -167,7 +165,7 @@ object Prefs {
     val navStyle = reg(StringPref("navStyle", "classic"))
     /** "auto", "on" (side rail) or "off" (bottom bar). */
     val navLayout = reg(StringPref("navLayout", "auto"))
-    val railCollapsed = reg(BoolPref("railCollapsed", false))
+    val railCollapsed = reg(BoolPref("railCollapsed", true))
     val motionBlur = reg(BoolPref("motionBlur", true))
     /** 0 full, 1 reduced, 2 none. */
     val animLevel = reg(IntPref("animLevel", 0))
@@ -247,6 +245,14 @@ object Prefs {
     /** Desktop: the close button hides the window. */
     val bgClose = reg(BoolPref("bgClose", false))
 
+    // Updates of the app
+    /** Looks for a new version when the app starts, then once a day. */
+    val autoUpdateCheck = reg(BoolPref("autoUpdateCheck", true))
+    /** Also proposes the versions published early. */
+    val betaUpdates = reg(BoolPref("betaUpdates", false))
+    /** Last check that worked (ms), 0 = never. */
+    val lastUpdateCheck = reg(LongPref("lastUpdateCheck", 0L))
+
     // Cloud AI (off by default)
     val cloudEnabled = reg(BoolPref("cloudEnabled", false))
     /** "cloud:<account>/<model>" or "". */
@@ -283,7 +289,7 @@ object Prefs {
     fun resetAppearance() {
         val style = listOf<Pref<*>>(
             themeMode, accent, accentDark, useDayNightAccent, dayNightUseHours, dayStartHour, nightStartHour,
-            dynamicColor, pureBlack, colorHarmony, appFont, textScale, imageShape, boxedAnswers, openingAnim,
+            dynamicColor, pureBlack, colorHarmony, appFont, textScale, imageShape, boxedAnswers,
             navLabels, navStyle, navLayout, railCollapsed, hapticFeedback, motionBlur, animLevel, liteMode,
         )
         style.forEach { it.resetToDefault() }

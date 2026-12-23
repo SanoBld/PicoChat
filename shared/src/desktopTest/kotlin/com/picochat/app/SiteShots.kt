@@ -66,7 +66,6 @@ class SiteShots {
         Prefs.introDone.set(true)
         Prefs.themeMode.set("dark")
         Prefs.accent.set("blue")
-        Prefs.openingAnim.set(false)
         Prefs.liteMode.set("off")
         Prefs.webAuto.set(false)
         LocaleManager.apply(System.getenv("PICO_SHOTS_LANG") ?: "fr")
@@ -179,9 +178,17 @@ class Stage(val width: Int, val height: Int, val density: Float, private val sta
         scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch)
     }
 
+    /** The message box: the lowest field on screen (the closed side menu has its search field off screen). */
+    private fun field() = nodes().filter { it.config.contains(SemanticsActions.SetText) && it.boundsInWindow.width > 0 }.maxBy { it.boundsInWindow.bottom }
+
+    /** Opens a tab: from the bar, or from the side menu on the main page of a phone. */
+    fun tab(name: String, after: Double = 1.0) {
+        if (find(name, exact = true) == null) tap("Ouvrir le menu", 1.5)
+        tap(name, after)
+    }
+
     /** Writes in the message box, letter by letter. */
     fun type(text: String, speed: Double = 0.045) {
-        fun field() = nodes().last { it.config.contains(SemanticsActions.SetText) }
         tapAt(field().boundsInWindow.center)
         live(0.4)
         for (i in 1..text.length) {
@@ -192,7 +199,7 @@ class Stage(val width: Int, val height: Int, val density: Float, private val sta
 
     /** Empties the message box, which the app would keep as a draft. */
     fun clear() {
-        nodes().last { it.config.contains(SemanticsActions.SetText) }.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(""))
+        field().config[SemanticsActions.SetText].action?.invoke(AnnotatedString(""))
         live(1.0)
     }
 
@@ -257,7 +264,7 @@ object SiteScenes {
     /** Opens a page of the settings, further down the list if needed. */
     private fun Stage.setting(name: String) {
         live(3.0)
-        tap("Paramètres", 2.0)
+        tab("Paramètres", 2.0)
         var tries = 0
         while (find(name) == null && tries++ < 6) swipe(-400f)
         tap(name, 2.5)
@@ -266,7 +273,7 @@ object SiteScenes {
     val all: List<Pair<String, (File) -> Unit>> = listOf(
         "memory" to { dir ->
             for (t in listOf("Habite à Lyon avec un chat, Biscuit", "Préfère les réponses courtes", "Est végétarienne")) MemoryStore.add(t)
-            Stage.phone().use { s -> s.live(3.0); s.tap("Mémoire", 2.0); s.swipe(-430f); s.live(1.5); s.photo(File(dir, "memory.png")) }
+            Stage.phone().use { s -> s.live(3.0); s.tab("Mémoire", 2.0); s.swipe(-430f); s.live(1.5); s.photo(File(dir, "memory.png")) }
         },
         "phone" to { dir ->
             warmUp()
@@ -286,17 +293,17 @@ object SiteScenes {
         },
         "table" to { dir -> oneAnswer("Compare le vélo, le bus et la marche dans un tableau à trois colonnes : transport, vitesse, coût.", File(dir, "chat.png")) },
         "code" to { dir -> oneAnswer("Écris en Python une fonction moyenne(notes) très courte, avec un exemple.", File(dir, "code.png")) },
-        "chats" to { dir -> Stage.phone().use { s -> s.live(3.0); s.tap("Discussions", 2.5); s.photo(File(dir, "chats.png")) } },
+        "chats" to { dir -> Stage.phone().use { s -> s.live(3.0); s.tap("Ouvrir le menu", 2.5); s.photo(File(dir, "chats.png")) } },
         "light" to { dir ->
             Prefs.themeMode.set("light")
             Stage.phone().use { s -> s.live(3.0); s.photo(File(dir, "light.png")) }
             Prefs.themeMode.set("dark")
         },
         "library" to { dir -> Stage.phone().use { s -> s.live(3.0); s.type("/"); s.live(1.5); s.photo(File(dir, "library.png")); s.clear() } },
-        "settings" to { dir -> Stage.phone().use { s -> s.live(3.0); s.tap("Paramètres", 2.5); s.photo(File(dir, "settings.png")) } },
+        "settings" to { dir -> Stage.phone().use { s -> s.live(3.0); s.tab("Paramètres", 2.5); s.photo(File(dir, "settings.png")) } },
         "look" to { dir -> Stage.phone().use { s -> s.setting("Apparence"); s.photo(File(dir, "look.png")) } },
         "models" to { dir ->
-            Stage.phone().use { s -> s.live(3.0); s.tap("Modèles", 5.0); s.photo(File(dir, "models.png")); s.tap("Gemma 3 1B", 2.5); s.photo(File(dir, "model.png")) }
+            Stage.phone().use { s -> s.live(3.0); s.tab("Modèles", 5.0); s.photo(File(dir, "models.png")); s.tap("Gemma 3 1B", 2.5); s.photo(File(dir, "model.png")) }
         },
         // last: the home page then says that the sync waits for another device
         "sync" to { dir -> Stage.phone().use { s -> s.setting("Synchronisation"); s.tap("Créer un groupe", 3.0); s.photo(File(dir, "sync.png")) } },

@@ -158,19 +158,13 @@ fun IntroScreen(onDone: () -> Unit) {
     var work by rememberSaveable { mutableStateOf("") }
     var likes by rememberSaveable { mutableStateOf("") }
     var instructions by rememberSaveable { mutableStateOf("") }
-    var welcoming by remember { mutableStateOf(false) }
 
     fun finish() {
         saveAbout(name, work, likes, instructions)
-        if (reduced) onDone() else welcoming = true
+        onDone()
     }
 
-    PlatformBackHandler(enabled = page > 0 && !welcoming) { page -= 1 }
-
-    if (welcoming) {
-        WelcomeSplash(onDone)
-        return
-    }
+    PlatformBackHandler(enabled = page > 0) { page -= 1 }
 
     Box(
         Modifier.fillMaxSize().background(scheme.surface).windowInsetsPadding(WindowInsets.safeDrawing),
