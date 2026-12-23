@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -70,6 +71,7 @@ import com.picochat.app.ui.components.InfoCard
 import com.picochat.app.ui.components.M3BarAction
 import com.picochat.app.ui.components.M3Chip
 import com.picochat.app.ui.components.M3Overlay
+import com.picochat.app.ui.components.M3WavyProgress
 import com.picochat.app.ui.components.MarkdownLite
 import com.picochat.app.ui.components.PicoAvatar
 import com.picochat.app.ui.components.PicoMood
@@ -150,6 +152,7 @@ internal fun MessageView(
                     Modifier.padding(top = 7.dp),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (loading) M3WavyProgress(null, Modifier.padding(top = 10.dp).widthIn(max = 220.dp))
             } else if (message.text.isNotEmpty()) {
                 StreamFade(generating, Modifier.fillMaxWidth().animateContentSize(tween(170))) {
                     MarkdownLite(if (generating) message.text else FileOutput.hide(message.text))

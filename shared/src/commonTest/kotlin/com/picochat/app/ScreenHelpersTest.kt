@@ -3,6 +3,7 @@ package com.picochat.app
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import com.picochat.app.data.model.HfModelSummary
 import com.picochat.app.ui.components.ImageTools
 import com.picochat.app.ui.components.circledArea
 import com.picochat.app.ui.components.factsOf
@@ -13,6 +14,8 @@ import com.picochat.app.ui.components.turnedStops
 import com.picochat.app.ui.components.withMarks
 import com.picochat.app.ui.screens.models.compactCount
 import com.picochat.app.ui.screens.models.fitKey
+import com.picochat.app.ui.screens.models.makerLogo
+import com.picochat.app.ui.screens.models.shortName
 import com.picochat.app.ui.screens.settings.maskToken
 import com.picochat.app.ui.screens.settings.shortTokens
 import com.picochat.app.ui.screens.voice.nextSentence
@@ -30,6 +33,16 @@ import kotlin.test.assertTrue
 
 class ScreenHelpersTest {
     private fun card(json: String) = Json.parseToJsonElement(json).jsonObject
+
+    @Test
+    fun storeCoversShowTheMakerAndAShortName() {
+        assertEquals("google", makerLogo("Gemma 3 1B"))
+        assertEquals("mistral", makerLogo("Devstral-Small-GGUF"))
+        assertNull(makerLogo("Qwen3-8B"))
+        fun shown(id: String) = HfModelSummary(id, 0, 0, "").shortName
+        assertEquals("Qwen3-8B", shown("unsloth/Qwen3-8B-GGUF"))
+        assertEquals("gguf-tools", shown("someone/gguf-tools"))
+    }
 
     @Test
     fun voiceSaysWholeSentencesOnly() {

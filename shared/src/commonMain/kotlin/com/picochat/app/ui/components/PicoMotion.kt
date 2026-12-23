@@ -67,14 +67,14 @@ fun FadeSlideIn(modifier: Modifier = Modifier, delayMs: Int = 0, skip: Boolean =
     ) { content() }
 }
 
-/** Loader for unknown waiting times: the shape that morphs, with Pico inside and an optional label. */
+/** Loader for unknown waiting times: the wavy circle, with Pico inside and an optional label. */
 @Composable
 fun WavyLoader(modifier: Modifier = Modifier, label: String? = null) {
     val scheme = MaterialTheme.colorScheme
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         Column(Modifier.padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(contentAlignment = Alignment.Center) {
-                M3LoadingIndicator(size = 56.dp, color = scheme.primaryContainer)
+                M3WavyCircle(size = 64.dp)
                 PicoFace(22.dp, scheme.primary, mood = PicoMood.Loading)
             }
             if (label != null) Text(label, Modifier.padding(top = 14.dp), color = scheme.onSurfaceVariant)
