@@ -68,6 +68,8 @@ internal class AnswerRequest(
     val versions: List<ChatMessage> = emptyList(),
     /** Goes on with this answer instead of writing a new one. */
     val continued: ChatMessage? = null,
+    /** Said in a voice conversation: the answer is read out loud while it is written. */
+    val spoken: Boolean = false,
 )
 
 private val thinkBlock = Regex("<think>.*?</think>", RegexOption.DOT_MATCHES_ALL)
@@ -184,7 +186,7 @@ internal class AnswerPipeline(
     /** What is said to the model next to the question, for this answer only. */
     private fun turnNote(): String = listOf(
         if (request.style.isEmpty()) "" else "Your previous answer:\n${request.previous.take(dataBudget() / 2)}\n\nWrite this answer again, with this change: ${request.style}",
-        CorePrompt.turnNote(question, model.isSmall, wantsFile, sources.isNotEmpty(), cloud),
+        CorePrompt.turnNote(question, model.isSmall, wantsFile, sources.isNotEmpty(), cloud, request.spoken),
     ).filter { it.isNotEmpty() }.joinToString("\n")
 
     /**
@@ -304,7 +306,7 @@ internal class AnswerPipeline(
             )
         }
         addFiles()
-        if (addCard()) return // a single calculation is answered by the calculator only
+        if (addCard() && !request.spoken) return // a single calculation is answered by the calculator only
         addDeviceData()
         loadModel()
         if (userMessage.images.isNotEmpty() && !engine.supportsVision) {
@@ -327,7 +329,7 @@ internal class AnswerPipeline(
         answer()?.let { m ->
             if (m.text.isBlank() && m.cards.isEmpty() && m.memories.isEmpty()) {
                 edit { it.copy(failed = true, errorKind = "empty") }
-            } else if (Prefs.autoSpeak.value && m.text.isNotBlank()) {
+            } else if (Prefs.autoSpeak.value && !request.spoken && m.text.isNotBlank()) {
                 ChatHooks.speak(answerId, m.text)
             }
         }
@@ -512,6 +514,7 @@ internal class AnswerPipeline(
     /** A first private pass that analyses the request and the data. */
     private suspend fun reason() {
         val mode = Prefs.reasoningMode.value
+        if (request.spoken) return // nobody waits that long in a conversation
         if (!(unlimited || mode == "on" || (mode == "auto" && (ultra || Prefs.maxTokens.value >= 3072)))) return
         step("step_reason")
         val task = "$question\n\n[Task] Do NOT answer yet. Think step by step: 1) what exactly is asked and every constraint, " +
@@ -597,7 +600,7 @@ internal class AnswerPipeline(
                     }
                 }
                 val now = nowMillis()
-                if (!asked && Prefs.streamResponses.value && now - lastPush > maxOf(50, pushCost * 5)) {
+                if (!asked && (Prefs.streamResponses.value || request.spoken) && now - lastPush > maxOf(50, pushCost * 5)) {
                     lastPush = now
                     val text = shown()
                     edit { it.copy(text = text) }

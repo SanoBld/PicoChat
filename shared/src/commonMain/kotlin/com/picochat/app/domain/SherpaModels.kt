@@ -32,10 +32,13 @@ import okio.IOException
 import okio.Path.Companion.toPath
 import okio.buffer
 
-/** Downloads and unpacks the offline voice models: speech recognition (Whisper) and natural voices (Piper). */
+/** Downloads and unpacks the offline voice models: speech recognition (Canary) and natural voices (Piper). */
 object SherpaModels {
     private const val BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
-    private const val ASR = "sherpa-onnx-whisper-tiny"
+    /** NVIDIA Canary (CC BY 4.0), the four languages of the app: as fast as Whisper tiny, with far fewer mistakes. */
+    private const val ASR = "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8"
+    /** Downloaded by the first versions of PicoChat. Still used until the person downloads the new one. */
+    private const val OLD_ASR = "sherpa-onnx-whisper-tiny"
     private const val READY = ".ok"
     const val ASR_KEY = "asr"
     private val voices = mapOf(
@@ -87,14 +90,17 @@ object SherpaModels {
     private fun isReady(name: String) = Disk.exists(folder(name) + "/" + READY)
     private fun voiceName(lang: String) = voices[lang] ?: voices.getValue("en")
 
-    fun hasAsr(): Boolean = supported && Disk.exists(vadPath()) && isReady(ASR)
+    fun hasAsr(): Boolean = supported && Disk.exists(vadPath()) && (isReady(ASR) || isReady(OLD_ASR))
+
+    /** False while the speech recognition is missing, or is the old one. */
+    fun hasLatestAsr(): Boolean = supported && Disk.exists(vadPath()) && isReady(ASR)
     fun hasVoice(lang: String): Boolean = supported && isReady(voiceName(lang))
 
     /** Space used by all the voice models, in bytes. */
     fun totalBytes(): Long = Disk.fs.listRecursively(root().toPath()).sumOf { Disk.fs.metadataOrNull(it)?.size ?: 0L }
 
     fun deleteAsr() {
-        Disk.fs.deleteRecursively(folder(ASR).toPath())
+        for (name in listOf(ASR, OLD_ASR)) Disk.fs.deleteRecursively(folder(name).toPath())
         Disk.delete(vadPath())
     }
 
@@ -108,12 +114,16 @@ object SherpaModels {
         return folder(name) + "/" + file
     }
 
-    internal fun asrFiles() = SttFiles(
-        vad = vadPath(),
-        encoder = find(ASR, "encoder.int8.onnx"),
-        decoder = find(ASR, "decoder.int8.onnx"),
-        tokens = find(ASR, "tokens.txt"),
-    )
+    internal fun asrFiles(): SttFiles {
+        val name = if (isReady(ASR)) ASR else OLD_ASR
+        return SttFiles(
+            vad = vadPath(),
+            encoder = find(name, "encoder.int8.onnx"),
+            decoder = find(name, "decoder.int8.onnx"),
+            tokens = find(name, "tokens.txt"),
+            canary = name == ASR,
+        )
+    }
 
     internal class VoiceFiles(val model: String, val tokens: String, val dataDir: String)
 
@@ -123,15 +133,16 @@ object SherpaModels {
     }
 
     /** Downloads the speech recognition if needed. Throws when the download fails. */
-    suspend fun ensureAsr() = working(ASR_KEY, ::hasAsr) {
+    suspend fun ensureAsr() = working(ASR_KEY, ::hasLatestAsr) {
         if (!Disk.exists(vadPath())) {
             _label.value = "VAD"
             val part = vadPath() + ".part"
             download(BASE + "asr-models/silero_vad.onnx", part, 0f, 0.02f)
             Disk.fs.atomicMove(part.toPath(), vadPath().toPath())
         }
-        // The archive also holds the bigger float model and test sounds: they are not used.
+        // The archive also holds test sounds.
         pack("asr-models", ASR, 0.02f) { it.endsWith(".int8.onnx") || it.endsWith("tokens.txt") }
+        Disk.fs.deleteRecursively(folder(OLD_ASR).toPath())
     }
 
     /** Downloads the natural voice of a language if needed. Throws when the download fails. */

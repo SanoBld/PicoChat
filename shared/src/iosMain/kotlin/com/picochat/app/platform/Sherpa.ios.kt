@@ -6,10 +6,12 @@ import com.picochat.cinterop.pico_free
 import com.picochat.cinterop.pico_stt_accept
 import com.picochat.cinterop.pico_stt_close
 import com.picochat.cinterop.pico_stt_config
+import com.picochat.cinterop.pico_stt_decode
 import com.picochat.cinterop.pico_stt_flush
 import com.picochat.cinterop.pico_stt_next
 import com.picochat.cinterop.pico_stt_open
 import com.picochat.cinterop.pico_stt_reset
+import com.picochat.cinterop.pico_stt_speaking
 import com.picochat.cinterop.pico_tts_close
 import com.picochat.cinterop.pico_tts_generate
 import com.picochat.cinterop.pico_tts_open
@@ -45,10 +47,16 @@ actual class SherpaRecognizer actual constructor(files: SttFiles, lang: String) 
         c.window = VadSettings.WINDOW
         c.tail_paddings = VadSettings.TAIL_PADDINGS
         c.sample_rate = MIC_SAMPLE_RATE
+        c.canary = if (files.canary) 1 else 0
         checkNotNull(pico_stt_open(c.ptr)) { "The speech model could not be loaded" }
     }
 
+    private val frame = SpeechFrame(whisper = !files.canary)
+
+    actual val speaking: Boolean get() = pico_stt_speaking(handle) != 0
+
     actual fun accept(samples: FloatArray): List<String> {
+        frame.add(samples)
         if (samples.isNotEmpty()) pico_stt_accept(handle, samples.refTo(0), samples.size)
         return drain()
     }
@@ -61,24 +69,39 @@ actual class SherpaRecognizer actual constructor(files: SttFiles, lang: String) 
     private fun drain(): List<String> {
         val out = mutableListOf<String>()
         while (true) {
-            val text = pico_stt_next(handle) ?: break
+            val (start, speech) = next() ?: break
+            val sound = frame.around(start, speech)
+            val text = pico_stt_decode(handle, sound.refTo(0), sound.size) ?: continue
             out += text.toKString().trim()
             pico_free(text)
         }
         return out.filter { it.isNotEmpty() }
     }
 
-    actual fun reset() = pico_stt_reset(handle)
+    private fun next(): Pair<Int, FloatArray>? = memScoped {
+        val start = alloc<IntVar>()
+        val count = alloc<IntVar>()
+        val samples = pico_stt_next(handle, start.ptr, count.ptr) ?: return@memScoped null
+        val speech = FloatArray(count.value) { samples[it] }
+        pico_free(samples)
+        start.value to speech
+    }
+
+    actual fun reset() {
+        frame.reset()
+        pico_stt_reset(handle)
+    }
+
     actual fun close() = pico_stt_close(handle)
 }
 
 actual class SherpaSynth actual constructor(model: String, tokens: String, dataDir: String) {
     private val handle = checkNotNull(pico_tts_open(model, tokens, dataDir)) { "The voice could not be loaded" }
 
-    actual fun generate(text: String): SynthAudio? = memScoped {
+    actual fun generate(text: String, speed: Float): SynthAudio? = memScoped {
         val count = alloc<IntVar>()
         val rate = alloc<IntVar>()
-        val samples = pico_tts_generate(handle, text, count.ptr, rate.ptr) ?: return@memScoped null
+        val samples = pico_tts_generate(handle, text, speed, count.ptr, rate.ptr) ?: return@memScoped null
         val audio = SynthAudio(FloatArray(count.value) { samples[it] }, rate.value)
         pico_free(samples)
         audio

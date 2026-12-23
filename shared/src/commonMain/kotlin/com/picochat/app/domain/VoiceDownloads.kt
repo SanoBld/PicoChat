@@ -34,7 +34,7 @@ object VoiceDownloads {
     private val turn = Mutex() // one at a time, in the order they were asked
     private val jobs = mutableMapOf<String, Job>()
 
-    fun isReady(key: String): Boolean = if (key == ASR) SherpaModels.hasAsr() else SherpaModels.hasVoice(key)
+    fun isReady(key: String): Boolean = if (key == ASR) SherpaModels.hasLatestAsr() else SherpaModels.hasVoice(key)
 
     /** Does nothing when it is already waiting or running. */
     fun start(key: String) {

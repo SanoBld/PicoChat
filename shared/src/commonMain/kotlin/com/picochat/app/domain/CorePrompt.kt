@@ -48,7 +48,7 @@ object CorePrompt {
     }.trim()
 
     /** Reminders for this message only, written just before the question. "" when there is nothing to say. */
-    fun turnNote(question: String, small: Boolean, wantsFile: Boolean, hasResults: Boolean, cloud: CloudModel? = null): String = buildList {
+    fun turnNote(question: String, small: Boolean, wantsFile: Boolean, hasResults: Boolean, cloud: CloudModel? = null, spoken: Boolean = false): String = buildList {
         val translating = translation.containsMatchIn(question)
         when {
             wantsFile && small -> add(
@@ -57,6 +57,7 @@ object CorePrompt {
             wantsFile -> add("The user wants a file: write its file block now.")
         }
         if (help.containsMatchIn(question)) add(APP_HELP)
+        if (spoken && !wantsFile) add(if (small) SHORT_SPOKEN else SPOKEN)
         if (Prefs.contextTime.value && (cloud == null || Prefs.cloudCtxTime.value) && clock.containsMatchIn(question)) {
             add("It is ${localDateTimeString().drop(11)} (UTC${utcOffset()}).")
         }
@@ -113,6 +114,11 @@ object CorePrompt {
             "r[ée]glages?|param[èe]tres?|settings|ajustes|einstellungen|m[ée]moire de l'ia|dictation|dict[ée]e)\\b",
         RegexOption.IGNORE_CASE,
     )
+    private const val SPOKEN =
+        "This is a voice conversation: your answer is read out loud. Talk like a person: start with the answer, in one to three short sentences, " +
+            "more only if the user asks for a story, steps or details. No list, title, table, link, emoji or other formatting. " +
+            "The message was dictated: if a word looks wrong, understand what was most likely said, and ask a short question only when it makes no sense."
+    private const val SHORT_SPOKEN = "Your answer is read out loud: answer in one to three short sentences, without any list."
     private const val APP_HELP =
         "About the app, if the question is about it. Paperclip, drag and drop or Ctrl+V: attach files. Globe: search the web. Microphone: dictate. " +
             "Waves: talk with the voice. Tune: power and answer options. \"/\" in the message field: ready-made prompts. Under a question: edit it. Under an answer: copy, " +
