@@ -247,6 +247,14 @@ object Prefs {
     /** Desktop: the close button hides the window. */
     val bgClose = reg(BoolPref("bgClose", false))
 
+    // Updates of the app
+    /** Looks for a new version when the app starts, then once a day. */
+    val autoUpdateCheck = reg(BoolPref("autoUpdateCheck", true))
+    /** Also proposes the versions published early. */
+    val betaUpdates = reg(BoolPref("betaUpdates", false))
+    /** Last check that worked (ms), 0 = never. */
+    val lastUpdateCheck = reg(LongPref("lastUpdateCheck", 0L))
+
     // Cloud AI (off by default)
     val cloudEnabled = reg(BoolPref("cloudEnabled", false))
     /** "cloud:<account>/<model>" or "". */
