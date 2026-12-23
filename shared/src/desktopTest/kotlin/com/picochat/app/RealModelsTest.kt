@@ -9,11 +9,13 @@ import com.picochat.app.domain.WebPages
 import com.picochat.app.domain.WebResult
 import com.picochat.app.domain.WebSearch
 import com.picochat.app.engine.GenerationOptions
+import com.picochat.app.engine.LlamaEngine
 import com.picochat.app.engine.createEngine
 import com.picochat.app.platform.MIC_SAMPLE_RATE
 import com.picochat.app.platform.SherpaRecognizer
 import com.picochat.app.platform.SherpaSynth
 import com.picochat.app.util.Downsampler
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
@@ -75,6 +77,40 @@ class RealModelsTest {
         assertTrue(engine.generate(history, GenerationOptions(maxTokens = 8)).toList().isNotEmpty())
         engine.unload()
         assertNull(engine.loadedModelId)
+    }
+
+    /** Same model: the second question only reads what is new, even after a side question. */
+    @Test
+    fun localModelKeepsThePrompt() = runBlocking {
+        val path = System.getenv("PICO_TEST_GGUF") ?: return@runBlocking
+        val engine = createEngine() as LlamaEngine
+        engine.load(InstalledModel(id = "test", path = path, fileName = File(path).name, sizeBytes = File(path).length()), 4096)
+        println("engine: ${engine.summary}")
+        suspend fun firstWord(history: List<ChatMessage>, options: GenerationOptions): Pair<Double, String> {
+            val start = System.nanoTime()
+            var first = 0.0
+            val text = engine.generate(history, options).text { if (first == 0.0) first = (System.nanoTime() - start) / 1e9 }
+            return first to text
+        }
+        val history = mutableListOf(
+            ChatMessage(role = ChatRole.SYSTEM, text = CorePrompt.build()),
+            ChatMessage(role = ChatRole.USER, text = "Name three fruits."),
+        )
+        val options = GenerationOptions(temperature = 0f, maxTokens = 40)
+        val (cold, answer) = firstWord(history, options)
+        firstWord(listOf(ChatMessage(role = ChatRole.USER, text = "Write a title about fruits.")), options.copy(side = true))
+        history += ChatMessage(role = ChatRole.ASSISTANT, text = answer)
+        history += ChatMessage(role = ChatRole.USER, text = "Which one is yellow?")
+        val (warm, second) = firstWord(history, options)
+        println("first word: $cold s, then $warm s. $answer / $second")
+        engine.unload()
+        assertTrue(warm < cold / 2, "$cold s then $warm s")
+    }
+
+    private suspend fun Flow<String>.text(onEach: () -> Unit): String {
+        val out = StringBuilder()
+        collect { onEach(); out.append(it) }
+        return out.toString()
     }
 
     /** Same model: the answer must come from the web page, not from what the model believes. */

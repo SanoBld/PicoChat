@@ -103,6 +103,8 @@ object Prefs {
     val engineGpu = reg(StringPref("engineGpu", "auto"))
     /** Compresses the memory of the conversation: "auto", "on" or "off". */
     val engineKvCompress = reg(StringPref("engineKvCompress", "auto"))
+    /** Minutes without a question after which the local model leaves the memory, 0 = never. */
+    val engineIdleMinutes = reg(IntPref("engineIdleMinutes", 10))
 
     /** "auto", "short", "medium" or "long". */
     val answerLength = reg(StringPref("answerLength", "auto"))

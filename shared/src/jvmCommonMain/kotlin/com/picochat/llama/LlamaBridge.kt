@@ -23,7 +23,11 @@ object LlamaBridge {
             // not on the library path: try the packaged resources folder (desktop)
         }
         val dir = System.getProperty("compose.application.resources.dir") ?: error("picochat_llama not found")
-        System.load(File(dir, System.mapLibraryName("picochat_llama")).absolutePath)
+        // The parts first: Windows does not look for them next to the library that needs them.
+        for (name in listOf("ggml-base", "ggml", "llama", "mtmd", "picochat_llama")) {
+            val file = File(dir, System.mapLibraryName(name))
+            if (file.exists() || name == "picochat_llama") System.load(file.absolutePath)
+        }
     }
 
     val isAvailable: Boolean get() = loaded.isSuccess
@@ -33,8 +37,14 @@ object LlamaBridge {
 
     @JvmStatic external fun systemInfo(): String
 
-    /** Returns a handle, or throws IllegalStateException. Strings are UTF-8 bytes. [projector]: vision model, or null. */
-    @JvmStatic external fun nativeLoad(path: ByteArray, projector: ByteArray?, contextSize: Int, threads: Int): Long
+    /**
+     * Returns a handle, or throws IllegalStateException. Strings are UTF-8 bytes. [projector]: vision model, or null.
+     * [threads]: 0 = automatic. [gpu] and [compress]: -1 = automatic, 0 = off, 1 = on (see pico_llama.h).
+     */
+    @JvmStatic external fun nativeLoad(path: ByteArray, projector: ByteArray?, contextSize: Int, threads: Int, gpu: Int, compress: Int): Long
+
+    /** What the engine chose for this model: layers on the graphics card, threads... */
+    @JvmStatic external fun nativeSummary(handle: Long): String
 
     @JvmStatic external fun nativeHasVision(handle: Long): Boolean
 
@@ -45,6 +55,8 @@ object LlamaBridge {
         images: Array<ByteArray>,
         temperature: Float,
         maxTokens: Int,
+        side: Boolean,
+        eco: Boolean,
         callback: TokenCallback,
     )
 

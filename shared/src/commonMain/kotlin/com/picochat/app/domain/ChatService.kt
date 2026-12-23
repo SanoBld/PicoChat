@@ -19,6 +19,7 @@ import kotlinx.coroutines.IO
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.takeWhile
@@ -31,6 +32,7 @@ object ChatService {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
     private var titleJob: Job? = null
+    private var idleJob: Job? = null
 
     private val _generatingChatId = MutableStateFlow<String?>(null)
     /** Id of the conversation being answered, or null. */
@@ -92,6 +94,7 @@ object ChatService {
         val with = modelFor(model) ?: return
         if (clean.isEmpty() || !_generatingChatId.compareAndSet(null, chatId)) return
         ChatHooks.stopSpeaking()
+        idleJob?.cancel()
 
         val first = conv.messages.isEmpty()
         val user = ChatMessage(
@@ -152,6 +155,23 @@ object ChatService {
         localEngine.unload()
     }
 
+    /** A model takes gigabytes: they go back to the other apps when nobody has asked anything for a while. */
+    private fun unloadWhenIdle() {
+        idleJob?.cancel()
+        val minutes = Prefs.engineIdleMinutes.value
+        if (minutes <= 0) return
+        idleJob = scope.launch {
+            delay(minutes * 60_000L)
+            freeMemory()
+        }
+    }
+
+    /** Frees the memory of the local model, unless it is answering. It is loaded again at the next question. */
+    fun freeMemory() {
+        if (_generatingChatId.value != null || titleJob?.isActive == true) return
+        scope.launch { if (localEngine.loadedModelId != null && _generatingChatId.value == null) localEngine.unload() }
+    }
+
     /** The button on a picture that failed: tries again. */
     fun retryImage(chatId: String, messageId: String, card: JsonObject) {
         scope.launch { Pictures.retry(chatId, messageId, card) }
@@ -178,6 +198,7 @@ object ChatService {
         work.invokeOnCompletion { error ->
             _generatingChatId.value = null
             if (error == null && title) titleJob = scope.launch { writeTitle(chatId, engine) }
+            unloadWhenIdle()
         }
     }
 
@@ -205,7 +226,7 @@ object ChatService {
         )
         try {
             val out = StringBuilder()
-            engine.generate(ask, GenerationOptions(temperature = 0.3f, maxTokens = 60)).takeWhile { out.length <= 160 }.collect { out.append(it) }
+            engine.generate(ask, GenerationOptions(temperature = 0.3f, maxTokens = 60, side = true)).takeWhile { out.length <= 160 }.collect { out.append(it) }
             cleanTitle(out.toString())?.let { ChatStore.setAutoTitle(chatId, it) }
         } catch (e: CancellationException) {
             throw e

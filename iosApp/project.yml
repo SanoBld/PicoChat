@@ -19,7 +19,7 @@ targets:
       # AI engine and offline voice, called from Kotlin (see native/ios/README.md)
       - path: ../native
         name: native
-        includes: [pico_llama.h, pico_llama.cpp, ios/pico_sherpa.h, ios/pico_sherpa.c]
+        includes: [pico_llama.h, pico_llama.cpp, pico_device.h, pico_device.cpp, ios/pico_sherpa.h, ios/pico_sherpa.c]
     dependencies:
       - framework: ../native/ios/frameworks/llama.xcframework
         embed: true
