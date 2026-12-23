@@ -51,6 +51,7 @@ import com.picochat.app.data.hf.HfService
 import com.picochat.app.data.model.HfModelSummary
 import com.picochat.app.data.model.RecommendedModel
 import com.picochat.app.data.model.recommendedModels
+import com.picochat.app.domain.DeviceMemory
 import com.picochat.app.domain.DeviceSpecs
 import com.picochat.app.domain.DownloadState
 import com.picochat.app.domain.ModelManager
@@ -72,12 +73,13 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
-private val sizes = listOf("cat_all", "cat_light", "cat_balanced", "cat_power")
+private val sizes = listOf("cat_all", "cat_light", "cat_balanced", "cat_power", "cat_big")
 
 internal fun RecommendedModel.isOfSize(category: String) = when (category) {
     "cat_light" -> approxMb <= 900
     "cat_balanced" -> approxMb in 901..1500
-    "cat_power" -> approxMb > 1500
+    "cat_power" -> approxMb in 1501..6000
+    "cat_big" -> approxMb > 6000
     else -> true
 }
 
@@ -232,8 +234,8 @@ internal fun DiscoverTab() {
 /** The biggest suggestion that fits in the memory of this device. */
 @Composable
 private fun ForYouCard(onOpen: (RecommendedModel) -> Unit) {
-    val ram = remember { DeviceSpecs.ramGb() } ?: return
-    val m = DeviceSpecs.bestFor(ram) ?: return
+    val memory = remember { DeviceMemory.ofThisDevice() } ?: return
+    val m = DeviceSpecs.bestFor(memory) ?: return
     val s = MaterialTheme.colorScheme
     val t = MaterialTheme.typography
     M3PressCard(Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp), color = s.primaryContainer, onClick = { onOpen(m) }) {
@@ -242,7 +244,7 @@ private fun ForYouCard(onOpen: (RecommendedModel) -> Unit) {
             Column(Modifier.weight(1f)) {
                 Text(tr("store_for_you"), style = t.labelMedium, color = s.onPrimaryContainer)
                 Text(m.title, style = t.titleMedium, fontWeight = FontWeight.ExtraBold, color = s.onPrimaryContainer)
-                Text(tr("store_ram", mapOf("gb" to "${ram.roundToInt()}")), style = t.bodySmall, color = s.onPrimaryContainer)
+                Text(tr("store_ram", mapOf("gb" to "${memory.ramGb.roundToInt()}")), style = t.bodySmall, color = s.onPrimaryContainer)
             }
             Icon(Icons.Rounded.ChevronRight, null, tint = s.onPrimaryContainer)
         }

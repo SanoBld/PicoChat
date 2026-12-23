@@ -41,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -55,9 +56,15 @@ import androidx.compose.ui.unit.dp
 import com.picochat.app.data.hf.HfService
 import com.picochat.app.data.model.HfFileInfo
 import com.picochat.app.data.model.RecommendedModel
+import com.picochat.app.data.model.InstalledModel
 import com.picochat.app.data.model.formatBytes
-import com.picochat.app.domain.DeviceSpecs
+import com.picochat.app.data.model.withoutSplit
+import com.picochat.app.data.store.Prefs
+import com.picochat.app.domain.DeviceMemory
 import com.picochat.app.domain.DownloadState
+import com.picochat.app.domain.Fit
+import com.picochat.app.domain.ModelFit
+import com.picochat.app.domain.ModelFit.weights
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.l10n.Strings
 import com.picochat.app.l10n.tr
@@ -70,13 +77,28 @@ import com.picochat.app.ui.components.WavyLoader
 import com.picochat.app.ui.components.staggerDelay
 import com.picochat.app.ui.screens.settings.SettingSwitchRow
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** How a model that needs [minRam] GB runs with [ram] GB: "store_fits", "store_tight" or "store_toobig". */
-internal fun fitKey(ram: Double, minRam: Int): String = when {
-    ram >= minRam -> "store_fits"
-    ram >= minRam * 0.7 -> "store_tight"
-    else -> "store_toobig"
+@Composable
+internal fun fitColor(fit: Fit) = when (fit) {
+    Fit.GOOD -> MaterialTheme.colorScheme.primary
+    Fit.TIGHT, Fit.SLOW -> MaterialTheme.colorScheme.tertiary
+    Fit.TOO_BIG -> MaterialTheme.colorScheme.error
+}
+
+/** Tells in one sentence how a model will run here. */
+@Composable
+private fun FitBanner(fit: Fit, text: String = tr(fit.key)) {
+    val color = fitColor(fit)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(if (fit == Fit.GOOD) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber, null, Modifier.size(20.dp), tint = color)
+        Text(text, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Bold, color = color)
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -86,6 +108,7 @@ internal fun ModelDetailSheet(m: RecommendedModel, onDismiss: () -> Unit, onChoo
     val t = MaterialTheme.typography
     val tint = tintOf(m.repo, s)
     val scope = rememberCoroutineScope()
+    val memory = remember { DeviceMemory.ofThisDevice() }
     var vision by remember { mutableStateOf(true) }
     var starting by remember { mutableStateOf(false) }
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = s.surfaceContainerLow) {
@@ -108,8 +131,8 @@ internal fun ModelDetailSheet(m: RecommendedModel, onDismiss: () -> Unit, onChoo
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Fact(Icons.Rounded.Memory, m.params, tr("det_size"), tint, Modifier.weight(1f))
                     Fact(Icons.Rounded.SdStorage, formatBytes(m.approxMb * 1024L * 1024L), tr("det_file"), tint, Modifier.weight(1f))
-                    Fact(Icons.Rounded.DeveloperBoard, "${m.minRamGb} GB", "RAM", tint, Modifier.weight(1f))
-                    Fact(Icons.AutoMirrored.Rounded.Notes, "${m.ctxK}k", tr("det_context"), tint, Modifier.weight(1f))
+                    Fact(Icons.Rounded.DeveloperBoard, "${ModelFit.ramFor(m, memory?.mobile == true)} GB", "RAM", tint, Modifier.weight(1f))
+                    Fact(Icons.AutoMirrored.Rounded.Notes, if (m.ctxK >= 1000) "1M" else "${m.ctxK}k", tr("det_context"), tint, Modifier.weight(1f))
                 }
             }
             if (m.tags.isNotEmpty()) {
@@ -117,20 +140,8 @@ internal fun ModelDetailSheet(m: RecommendedModel, onDismiss: () -> Unit, onChoo
                     m.tags.forEach { MiniTag(tr(it), tint.accent) }
                 }
             }
-            DeviceSpecs.ramGb()?.let { ram ->
-                val key = fitKey(ram, m.minRamGb)
-                val color = when (key) {
-                    "store_fits" -> s.primary
-                    "store_tight" -> s.tertiary
-                    else -> s.error
-                }
-                Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(color.copy(alpha = 0.12f)).padding(horizontal = 14.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(if (key == "store_fits") Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber, null, Modifier.size(20.dp), tint = color)
-                    Text(tr(key), style = t.bodyMedium, fontWeight = FontWeight.Bold, color = color)
-                }
+            if (memory != null) {
+                if (ModelFit.hasLighterFit(m, memory)) FitBanner(Fit.GOOD, tr("store_lighter")) else FitBanner(ModelFit.judge(m.weights, memory))
             }
             if (m.vision) VisionSwitch(vision, null) { vision = it }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -180,6 +191,7 @@ internal fun ModelFilesSheet(repo: String, onDismiss: () -> Unit) {
     val s = MaterialTheme.colorScheme
     val t = MaterialTheme.typography
     val scope = rememberCoroutineScope()
+    val memory = remember { DeviceMemory.ofThisDevice() }
     var all by remember { mutableStateOf<List<HfFileInfo>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var vision by remember { mutableStateOf(false) }
@@ -216,14 +228,14 @@ internal fun ModelFilesSheet(repo: String, onDismiss: () -> Unit) {
                 M3BarAction(Icons.AutoMirrored.Rounded.OpenInNew, tr("open_hf"), onClick = { M3Overlay.openUrl("${HfService.endpoint()}/$repo") }, index = 0, groupSize = 1)
             }
             Text(tr("files_hint"), Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = t.bodySmall, color = s.onSurfaceVariant)
-            val files = all?.filterNot { it.isProjector }
+            val files = all?.filterNot { it.isExtra }
             val projector = all?.let { HfService.pickProjector(it) }
             when {
                 error != null -> Text(error.orEmpty(), Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center, color = s.error)
                 files == null -> WavyLoader()
                 files.isEmpty() -> Text(tr("no_gguf"), Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center)
                 else -> {
-                    val best = HfService.pickDefault(files)
+                    val best = ModelFit.pick(repo, files, memory)
                     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 12.dp, bottom = 32.dp)) {
                         if (projector != null) item(key = "vision") { VisionSwitch(vision, projector.sizeBytes) { vision = it } }
                         itemsIndexed(files, key = { _, f -> f.name }) { i, f ->
@@ -237,7 +249,11 @@ internal fun ModelFilesSheet(repo: String, onDismiss: () -> Unit) {
                                             if (f == best) "${formatBytes(f.sizeBytes)} · ${tr("recommended")}" else formatBytes(f.sizeBytes),
                                             style = t.bodySmall, color = if (f == best) s.primary else s.onSurfaceVariant,
                                         )
-                                        Text(f.name, maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = t.bodySmall, color = s.onSurfaceVariant)
+                                        Text(withoutSplit(f.name), maxLines = 1, overflow = TextOverflow.MiddleEllipsis, style = t.bodySmall, color = s.onSurfaceVariant)
+                                        if (memory != null) {
+                                            val fit = ModelFit.of(repo, f, memory)
+                                            Text(tr(fit.shortKey), style = t.labelMedium, fontWeight = FontWeight.Bold, color = fitColor(fit))
+                                        }
                                     }
                                     when {
                                         installed.any { it.id == key } -> Icon(Icons.Rounded.CheckCircle, tr("store_installed"), Modifier.padding(end = 12.dp), tint = s.primary)
@@ -250,6 +266,49 @@ internal fun ModelFilesSheet(repo: String, onDismiss: () -> Unit) {
                     }
                 }
             }
+        }
+    }
+}
+
+/** What is known of a model on this device. */
+private class ModelFacts(val memoryBytes: Long, val fit: Fit?, val context: Int, val trained: Int, val experts: Int)
+
+/** How an installed model fits here: its memory, and the length of the conversations it can hold. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun InstalledModelSheet(m: InstalledModel, onDismiss: () -> Unit) {
+    val s = MaterialTheme.colorScheme
+    val t = MaterialTheme.typography
+    val tint = tintOf(m.repo, s)
+    val wanted = Prefs.contextSize.value
+    val facts by produceState<ModelFacts?>(null, m, wanted) {
+        value = withContext(Dispatchers.Default) {
+            val memory = DeviceMemory.ofThisDevice()
+            val info = ModelFit.info(m)
+            val context = ModelFit.context(m, wanted, memory)
+            ModelFacts(ModelFit.need(m, context), memory?.let { ModelFit.of(m, it, context) }, context, info?.contextLength ?: 0, info?.experts ?: 0)
+        }
+    }
+    ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = s.surfaceContainerLow) {
+        Column(
+            Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                ModelBadge(m.displayName, tint, 56.dp)
+                Text(m.displayName, Modifier.weight(1f), style = t.titleLarge, fontWeight = FontWeight.ExtraBold)
+            }
+            val f = facts ?: return@Column
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Fact(Icons.Rounded.SdStorage, formatBytes(m.sizeBytes), tr("det_file"), tint, Modifier.weight(1f))
+                Fact(Icons.Rounded.DeveloperBoard, "~${formatBytes(f.memoryBytes)}", tr("det_memory"), tint, Modifier.weight(1f))
+                Fact(Icons.AutoMirrored.Rounded.Notes, "${f.context}", tr("det_context"), tint, Modifier.weight(1f))
+            }
+            f.fit?.let { FitBanner(it) }
+            if (f.context < wanted) {
+                Text(tr(if (f.trained in 1..f.context) "det_context_max" else "adv_context_cut", mapOf("n" to "${f.context}")), style = t.bodyMedium, color = s.onSurfaceVariant)
+            }
+            if (f.experts > 0) Text(tr("det_moe"), style = t.bodyMedium, color = s.onSurfaceVariant)
         }
     }
 }

@@ -5,7 +5,9 @@ import com.picochat.app.data.store.DEFAULT_SYSTEM_PROMPT
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.Strings
+import com.picochat.app.util.isoToMillis
 import com.picochat.app.util.localDateTimeString
+import com.picochat.app.util.localTime
 import com.picochat.app.util.utcOffset
 
 /** Built-in instructions sent before the person's own ones. They are not shown in the settings. */
@@ -177,10 +179,17 @@ object CorePrompt {
         )
     }
 
+    /** The time of a question to a local model, written in front of it. It is the same at every turn, unlike the time of the answer. */
+    fun timeNote(createdAt: String): String {
+        val at = isoToMillis(createdAt)
+        return if (Prefs.contextTime.value && at > 0) "(${localTime(at)}) " else ""
+    }
+
     private fun StringBuilder.appendContext(cloud: CloudModel?) {
         val context = buildList {
             if (Prefs.contextTime.value && (cloud == null || Prefs.cloudCtxTime.value)) {
-                add("current date and time ${localDateTimeString()} (UTC${utcOffset()})")
+                // On the device, the day only: a prompt that changes every minute has to be read again from the start.
+                add(if (cloud != null) "current date and time ${localDateTimeString()} (UTC${utcOffset()})" else "today is ${localDateTimeString().take(10)}")
             }
             val place = ChatHooks.place()?.label
             if (Prefs.locationEnabled.value && place != null && (cloud == null || Prefs.cloudCtxLocation.value)) {

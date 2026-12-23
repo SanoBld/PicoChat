@@ -2,6 +2,7 @@ package com.picochat.app.domain
 
 import com.picochat.app.data.model.RecommendedModel
 import com.picochat.app.data.model.recommendedModels
+import com.picochat.app.domain.ModelFit.weights
 import com.picochat.app.data.store.BoolPref
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.platform.PhoneData
@@ -100,6 +101,17 @@ object DeviceSpecs {
     /** Total memory in GB, or null when the system does not tell. */
     fun ramGb(): Double? = ram
 
-    /** The biggest suggested model that fits in [ram] GB, or null. */
-    fun bestFor(ram: Double): RecommendedModel? = recommendedModels.filter { it.minRamGb <= ram }.maxByOrNull { it.approxMb }
+    /**
+     * The best suggested model that runs well with this [memory], or null. A model that works whole for each word is slow
+     * when it is big, unless there is a graphics card: beyond a size, only the mixtures of experts are suggested. The giants
+     * stay in the store, for those who look for them: nobody expects a first download of 35 GB.
+     */
+    fun bestFor(memory: DeviceMemory): RecommendedModel? = recommendedModels
+        .filter { ModelFit.judge(it.weights, memory) == Fit.GOOD }
+        .filter { it.approxMb <= if (it.moe) BIGGEST_MB else if (memory.mobile) BIGGEST_PHONE_MB else BIGGEST_WHOLE_MB }
+        .maxByOrNull { it.approxMb }
+
+    private const val BIGGEST_MB = 20_000
+    private const val BIGGEST_WHOLE_MB = 5500
+    private const val BIGGEST_PHONE_MB = 5100
 }

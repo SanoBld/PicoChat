@@ -7,6 +7,24 @@ import kotlinx.coroutines.flow.Flow
 data class GenerationOptions(
     val temperature: Float = 0.7f,
     val maxTokens: Int = 1024,
+    /** Local models only. */
+    val sampling: Sampling = Sampling(),
+    /** A question outside the conversation (a title...): what the local engine keeps of the conversation stays ready. */
+    val side: Boolean = false,
+    /** Battery saver: half of the processor cores. Set by the local engine itself. */
+    val eco: Boolean = false,
+)
+
+/** How a local model picks each word, besides the temperature. The defaults suit most models. */
+data class Sampling(
+    val topK: Int = 40,
+    val topP: Float = 0.95f,
+    /** 0 = off. */
+    val minP: Float = 0f,
+    /** 1 = off. */
+    val repeatPenalty: Float = 1f,
+    /** Negative = random. */
+    val seed: Int = -1,
 )
 
 /** The seam between the chat and whatever produces the answer (local llama.cpp, demo, cloud). */
