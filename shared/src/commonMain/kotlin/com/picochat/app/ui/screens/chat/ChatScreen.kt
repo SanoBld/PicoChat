@@ -210,7 +210,8 @@ fun ChatScreen(
                 onBack = onBack,
                 trailing = {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        ModelMenu(onOpenModels)
+                        // On a phone the title keeps about half of the bar.
+                        ModelMenu(onOpenModels, maxName = if (this@BoxWithConstraints.maxWidth < 480.dp) 72.dp else 150.dp)
                         ChatMenu(chat, onPrompts = { prompts = true }, onInstructions = { instructions = true })
                     }
                 },
@@ -319,7 +320,7 @@ private fun ChatMenu(chat: Conversation?, onPrompts: () -> Unit, onInstructions:
 
 /** Pill with the model in use: opens the installed models, the cloud ones, and the store. */
 @Composable
-internal fun ModelMenu(onOpenModels: () -> Unit) {
+internal fun ModelMenu(onOpenModels: () -> Unit, maxName: Dp = 150.dp) {
     val scheme = MaterialTheme.colorScheme
     val anchor = remember { M3MenuAnchor() }
     val installed by ModelManager.installed.collectFlowAsState()
@@ -362,7 +363,7 @@ internal fun ModelMenu(onOpenModels: () -> Unit) {
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 8.dp).widthIn(max = 150.dp),
+                modifier = Modifier.padding(start = 8.dp).widthIn(max = maxName),
             )
             Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
         }

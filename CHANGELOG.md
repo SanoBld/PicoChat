@@ -4,6 +4,9 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 
 ## v0.1.0
 
+- Faster local AI: a conversation goes on from what the model already read instead of reading everything again, the engine uses the instructions of your exact processor and its fast cores only, and the graphics card when there is one (Vulkan on Windows and Linux, Metal on Apple silicon). What does not fit in its memory stays on the processor.
+- Less memory and battery: the conversation takes half the memory when it matters, the model leaves the memory after 10 minutes without a question or when the phone runs short, and nothing is redrawn for no reason.
+- Smaller apps, and files that nothing uses any more are deleted at startup.
 - Everything the chat could do in the Flutter version is back: cloud AI with your own key (Claude, Gemini, ChatGPT, Mistral, DeepSeek, Grok, or a compatible server such as Ollama), web search with sources, calculator, weather, score and map cards, attached files and images, files written by the AI (Word, Excel, PDF...), generated pictures, reasoning and Ultra mode.
 - More in the chat: edit a question, versions of an answer (shorter, more detailed, simpler, checked on the web), continue an answer that was cut, start a new chat from any message, delete a message, instructions for one chat, pinned chats, export or share a chat as text, ready-made prompts with "/" and your own, suggested questions (optional).
 - Better instructions for the AI, tuned with real small models: it answers in your language, refuses less, knows the day, translates to the right language and writes real files. An answer that repeats itself is stopped.

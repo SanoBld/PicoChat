@@ -26,6 +26,12 @@ import kotlin.test.assertTrue
 
 class ChatToolsTest {
     @Test
+    fun aPreviewHasNoCodeFences() {
+        assertEquals("Voici :\nprint(1)", MarkdownParser.plain("Voici :\n```python\nprint(1)\n```"))
+        assertEquals("notes.txt\nBonjour", MarkdownParser.plain("```file:notes.txt\nBonjour\n```"))
+    }
+
+    @Test
     fun commandsAreNotSeenInOrdinaryQuestions() {
         for (t in listOf(
             "Quel est le prix du Galaxy S25 Ultra ?", "Il faut au minimum 3 oeufs", "Mets au minimum 3 oeufs dans la recette", "C'est quoi le mode max ?",
