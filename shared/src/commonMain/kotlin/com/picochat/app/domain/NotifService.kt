@@ -34,7 +34,7 @@ object NotifService {
         private set
 
     /** One download, of a model or of a voice. */
-    private data class Running(val key: String, val name: String, val progress: Float?, val detail: String, val canPause: Boolean)
+    private data class Running(val key: String, val name: String, val progress: Float?, val detail: String, val canPause: Boolean, val waiting: Boolean = false)
 
     private var lastShown = 0L
     private var active = emptyMap<String, String>() // running downloads of models: key to file name
@@ -84,6 +84,7 @@ object NotifService {
             }
             NotifAction.Resume, NotifAction.Retry -> ModelManager.resume(target)
             NotifAction.Cancel -> if (target.startsWith(VOICE)) SherpaModels.cancel() else ModelManager.cancel(target)
+            NotifAction.Stop -> ChatService.stop()
             NotifAction.Chat -> {
                 if (ModelManager.byId(target) != null) ModelManager.setActive(target)
                 LaunchActions.post(LaunchAction.NewChat)
@@ -108,7 +109,7 @@ object NotifService {
         val changed = keys != active.keys
         active = models.associate { it.key to it.fileName }
 
-        val wanted = if (SystemNotifications.keepsAlive) Prefs.notifBackground.value else Prefs.notifProgress.value
+        val wanted = if (!BackgroundService.desktop) Prefs.notifBackground.value else Prefs.notifProgress.value
         if (running.isEmpty() || !wanted) {
             if (downloading) {
                 downloading = false
@@ -152,13 +153,14 @@ object NotifService {
         val size = if (t.totalBytes > 0) "${formatBytes(t.doneBytes)} / ${formatBytes(t.totalBytes)}" else ""
         val speed = if (t.bytesPerSec > 0) "${formatBytes(t.bytesPerSec)}/s" else ""
         val detail = listOf(size, speed).filter { it.isNotEmpty() }.joinToString(" · ")
-        return Running(t.key, t.fileName, t.progress.takeIf { t.totalBytes > 0 }, detail, canPause = !t.isImport)
+        return Running(t.key, t.fileName, t.progress.takeIf { t.totalBytes > 0 }, detail, canPause = !t.isImport, waiting = t.waiting)
     }
 
     private fun progressSpec(r: Running, count: Int): NotificationSpec {
         val percent = r.progress?.let { (it * 100).roundToInt().coerceIn(0, 100) }
         val bar = Prefs.notifProgress.value
         val body = when {
+            r.waiting -> tr("n_reconnecting")
             !bar -> ""
             percent == null -> tr("n_waiting")
             else -> listOf("$percent %", r.detail).filter { it.isNotEmpty() }.joinToString(" · ")

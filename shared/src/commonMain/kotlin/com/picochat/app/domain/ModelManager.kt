@@ -1,5 +1,6 @@
 package com.picochat.app.domain
 
+import com.picochat.app.core.AppVisibility
 import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.hf.HfException
 import com.picochat.app.data.hf.HfService
@@ -32,11 +33,15 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.builtins.ListSerializer
+import okio.IOException
 import okio.Path.Companion.toPath
 import okio.buffer
 
@@ -52,6 +57,8 @@ data class DownloadTask(
     val state: DownloadState = DownloadState.RUNNING,
     val bytesPerSec: Long = 0,
     val error: String = "",
+    /** The connection was lost: it tries again by itself. */
+    val waiting: Boolean = false,
     /** Name in the repo, when it is not [fileName]. */
     val remoteName: String = fileName,
     /** The files of a model cut in pieces: they come one after the other. Empty for a single file. */
@@ -82,9 +89,18 @@ object ModelManager {
     private fun modelsDir() = Disk.dir("models")
     private fun registry() = Disk.dir("data") + "/models.json"
 
-    /** A download that is not finished: it comes back paused at the next start. */
+    /** A download that is not finished: it comes back at the next start, paused unless it was [running]. */
     @Serializable
-    private data class Partial(val repo: String, val fileName: String, val total: Long = 0, val remoteName: String = fileName, val parts: List<HfPart> = emptyList())
+    private data class Partial(
+        val repo: String,
+        val fileName: String,
+        val total: Long = 0,
+        val remoteName: String = fileName,
+        val parts: List<HfPart> = emptyList(),
+        val running: Boolean = false,
+    )
+
+    private var interrupted = emptyList<String>()
 
     private val partials = ListSerializer(Partial.serializer())
     private fun partialsFile() = Disk.dir("data") + "/downloads.json"
@@ -102,13 +118,21 @@ object ModelManager {
         val unfinished = Disk.readText(partialsFile())?.let { runCatching { AppJson.decodeFromString(partials, it) }.getOrNull() }.orEmpty()
         _tasks.value = unfinished.mapNotNull { p ->
             val done = pieces(p.repo, p.fileName, HfFileInfo(p.remoteName, p.total, p.parts)).sumOf { it.done }
-            if (done == 0L || isInstalled(p.repo, p.fileName)) return@mapNotNull null
+            if ((done == 0L && !p.running) || isInstalled(p.repo, p.fileName)) return@mapNotNull null
             DownloadTask(key(p.repo, p.fileName), p.repo, p.fileName, p.total, done, DownloadState.PAUSED, remoteName = p.remoteName, parts = p.parts)
         }.associateBy { it.key }
+        interrupted = unfinished.filter { it.running }.map { key(it.repo, it.fileName) }
+    }
+
+    /** Goes on with the downloads that were running when the app was closed or stopped by the system. */
+    internal fun resumeInterrupted() {
+        interrupted.forEach(::resume)
+        interrupted = emptyList()
     }
 
     private fun savePartials() {
-        val list = _tasks.value.values.filterNot { it.isImport }.map { Partial(it.repo, it.fileName, it.totalBytes, it.remoteName, it.parts) }
+        val list = _tasks.value.values.filterNot { it.isImport }
+            .map { Partial(it.repo, it.fileName, it.totalBytes, it.remoteName, it.parts, running = it.state == DownloadState.RUNNING) }
         runCatching { Disk.writeAtomic(partialsFile(), AppJson.encodeToString(partials, list)) }
     }
 
@@ -233,7 +257,7 @@ object ModelManager {
     fun pause(k: String) {
         if (_tasks.value[k]?.isImport == true) return
         jobs[k]?.cancel()
-        updateTask(k) { it.copy(state = DownloadState.PAUSED, bytesPerSec = 0) }
+        updateTask(k) { it.copy(state = DownloadState.PAUSED, bytesPerSec = 0, waiting = false) }
         savePartials()
     }
 
@@ -241,6 +265,7 @@ object ModelManager {
         val t = _tasks.value[k] ?: return
         if (jobs[k]?.isActive == true) return
         setTask(t.copy(state = DownloadState.RUNNING, error = ""))
+        savePartials()
         val before = jobs[k]
         jobs[k] = scope.launch {
             before?.join() // it may still be closing the file
@@ -287,26 +312,67 @@ object ModelManager {
         _tasks.update { all -> all[k]?.let { all + (k to change(it)) } ?: all }
 
     private suspend fun runDownload(k: String, repo: String, fileName: String, file: HfFileInfo) {
-        try {
-            val pieces = pieces(repo, fileName, file)
-            var before = 0L
-            checkSpace(file.sizeBytes - pieces.sumOf { it.done })
-            for (piece in pieces) {
-                if (!piece.complete) {
-                    checkFile(piece.part, fetchToPart(k, repo, piece.remote, piece.part, before))
-                    if (file.parts.isNotEmpty()) Disk.fs.atomicMove(piece.part.toPath(), piece.path.toPath())
-                }
-                before += piece.remote.sizeBytes
+        var tries = 0
+        while (true) {
+            val before = doneBytes(repo, fileName, file)
+            val problem = try {
+                fetchPieces(k, repo, fileName, file)
+                return
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                e
             }
-            finish(k, repo, fileName, if (file.parts.isEmpty()) pieces.first().part else null)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: HfException) {
-            fail(k, e.kind)
-        } catch (e: Exception) {
-            fail(k, e.message ?: "other")
+            if (doneBytes(repo, fileName, file) > before) tries = 0
+            if (!isTemporary(problem) || tries >= MAX_TRIES) {
+                return fail(k, (problem as? HfException)?.kind ?: problem.message ?: "other")
+            }
+            updateTask(k) { it.copy(waiting = true, bytesPerSec = 0) }
+            waitBeforeRetry(tries++)
         }
     }
+
+    private fun doneBytes(repo: String, fileName: String, file: HfFileInfo) = pieces(repo, fileName, file).sumOf { it.done }
+
+    /** One try: fetches what is still missing, then installs the model. */
+    private suspend fun fetchPieces(k: String, repo: String, fileName: String, file: HfFileInfo) {
+        val pieces = pieces(repo, fileName, file)
+        var before = 0L
+        checkSpace(file.sizeBytes - pieces.sumOf { it.done })
+        for (piece in pieces) {
+            if (!piece.complete) {
+                checkFile(piece.part, fetchToPart(k, repo, piece.remote, piece.part, before))
+                if (file.parts.isNotEmpty()) onDisk { Disk.fs.atomicMove(piece.part.toPath(), piece.path.toPath()) }
+            }
+            before += piece.remote.sizeBytes
+        }
+        onDisk { finish(k, repo, fileName, if (file.parts.isEmpty()) pieces.first().part else null) }
+    }
+
+    /** The file could not be written: trying again does not make room on the disk. */
+    private class DiskException(cause: IOException) : Exception(cause.message, cause)
+
+    private inline fun <T> onDisk(block: () -> T): T = try {
+        block()
+    } catch (e: IOException) {
+        throw DiskException(e)
+    }
+
+    /** Wi-Fi out of reach, a server that is busy, a phone that slept: the download goes on from where it stopped. */
+    private fun isTemporary(e: Exception): Boolean = when (e) {
+        is HfException -> e.kind in setOf("server", "rateLimit", "incomplete")
+        is DiskException -> false
+        else -> true
+    }
+
+    /** Longer each time, but at once when the person comes back to the app. */
+    private suspend fun waitBeforeRetry(tries: Int) {
+        withTimeoutOrNull(minOf(MAX_WAIT_MS, 2_000L shl minOf(tries, 5))) { AppVisibility.visible.drop(1).first { it } }
+    }
+
+    /** About half an hour without any progress. */
+    private const val MAX_TRIES = 34
+    private const val MAX_WAIT_MS = 60_000L
 
     /** A full disk stops everything on a phone: better not to start. */
     private fun checkSpace(needed: Long) {
@@ -315,7 +381,8 @@ object ModelManager {
     }
 
     private fun fail(k: String, message: String) {
-        updateTask(k) { it.copy(state = DownloadState.FAILED, error = message, bytesPerSec = 0) }
+        updateTask(k) { it.copy(state = DownloadState.FAILED, error = message, bytesPerSec = 0, waiting = false) }
+        savePartials()
     }
 
     /** Streams the file into [part] (resuming when it already exists). Returns its size. [before]: bytes of the pieces already here. */
@@ -372,7 +439,8 @@ object ModelManager {
 
     private suspend fun writeBody(k: String, ch: io.ktor.utils.io.ByteReadChannel, part: String, start: Long, total: Long, before: Long) {
         val path = part.toPath()
-        val sink = (if (start > 0) Disk.fs.appendingSink(path) else Disk.fs.sink(path)).buffer()
+        val sink = onDisk { (if (start > 0) Disk.fs.appendingSink(path) else Disk.fs.sink(path)).buffer() }
+        updateTask(k) { it.copy(waiting = false) }
         var done = start
         var lastTick = nowMillis()
         var lastDone = done
@@ -382,7 +450,7 @@ object ModelManager {
                 currentCoroutineContext().ensureActive()
                 val n = ch.readAvailable(buf, 0, buf.size)
                 if (n < 0) break
-                sink.write(buf, 0, n)
+                onDisk { sink.write(buf, 0, n) }
                 done += n
                 val now = nowMillis()
                 if (now - lastTick >= 300) {
@@ -393,7 +461,7 @@ object ModelManager {
                 }
             }
         } finally {
-            sink.close()
+            onDisk { sink.close() }
         }
     }
 

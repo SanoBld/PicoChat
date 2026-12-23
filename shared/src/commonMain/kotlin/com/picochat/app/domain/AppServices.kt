@@ -47,6 +47,7 @@ object AppServices {
         SyncService.init()
         NotifService.attach(scope)
         BackgroundService.attach(scope)
+        ModelManager.resumeInterrupted()
         if (Prefs.locationEnabled.value) scope.launch { LocationService.refresh() }
     }
 

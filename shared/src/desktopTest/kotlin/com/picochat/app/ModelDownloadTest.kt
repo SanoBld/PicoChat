@@ -86,12 +86,13 @@ class ModelDownloadTest {
     }
 
     @Test
-    fun aStoppedDownloadGoesOnWhereItWas() = runBlocking {
+    fun aStoppedDownloadGoesOnWhereItWas() = runBlocking<Unit> {
         broken = names[1]
         val remote = HfService.listFiles(repo).single()
         ModelManager.download(repo, remote)
         val key = ModelManager.key(repo, remote.name)
-        withTimeout(20_000) { ModelManager.tasks.first { it[key]?.error == "server" } }
+        withTimeout(20_000) { ModelManager.tasks.first { it[key]?.waiting == true } }
+        ModelManager.pause(key)
         // part of the second piece came before the connection was lost, then the app was closed
         File(file(1).path + ".part").writeBytes(contents[1].copyOf(50_000))
         ModelManager.init()
@@ -102,7 +103,20 @@ class ModelDownloadTest {
         installed()
         assertEquals(listOf("1:50000", "2:0"), asked.toList())
         contents.forEachIndexed { i, c -> assertContentEquals(c, file(i).readBytes()) }
-        assertTrue(ModelManager.tasks.value.isEmpty())
+        withTimeout(5_000) { ModelManager.tasks.first { it.isEmpty() } } // the model is listed just before the task goes
+    }
+
+    @Test
+    fun aLostConnectionGoesOnByItselfAtTheMissingPiece() = runBlocking {
+        broken = names[1]
+        val remote = HfService.listFiles(repo).single()
+        ModelManager.download(repo, remote)
+        val key = ModelManager.key(repo, remote.name)
+        withTimeout(20_000) { ModelManager.tasks.first { it[key]?.waiting == true } }
+        broken = null
+        installed()
+        assertEquals(listOf("0:0", "1:0", "1:0", "2:0"), asked.toList())
+        contents.forEachIndexed { i, c -> assertContentEquals(c, file(i).readBytes()) }
     }
 
     @Test
@@ -111,7 +125,7 @@ class ModelDownloadTest {
         val remote = HfService.listFiles(repo).single()
         ModelManager.download(repo, remote)
         val key = ModelManager.key(repo, remote.name)
-        withTimeout(20_000) { ModelManager.tasks.first { it[key]?.error == "server" } }
+        withTimeout(20_000) { ModelManager.tasks.first { it[key]?.waiting == true } }
         assertTrue(file(0).exists() && file(1).exists())
         ModelManager.cancel(key)
         withTimeout(5_000) { while (folder.list().orEmpty().isNotEmpty()) kotlinx.coroutines.delay(20) }
