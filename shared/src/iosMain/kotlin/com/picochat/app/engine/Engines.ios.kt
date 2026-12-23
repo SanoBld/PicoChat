@@ -3,6 +3,7 @@
 package com.picochat.app.engine
 
 import cnames.structs.pico_llama
+import com.picochat.app.core.IosAppVisibility
 import com.picochat.cinterop.pico_llama_free
 import com.picochat.cinterop.pico_llama_generate
 import com.picochat.cinterop.pico_llama_has_vision
@@ -21,6 +22,8 @@ import kotlinx.cinterop.toCPointer
 import kotlinx.cinterop.toCStringArray
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.toLong
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 
 actual fun createEngine(): InferenceEngine = LlamaEngine(CinteropLlama)
 
@@ -37,7 +40,30 @@ private object CinteropLlama : LlamaNative {
 
     override fun hasVision(handle: Long) = pico_llama_has_vision(handle.model())
 
-    override fun generate(handle: Long, prompt: LlamaPrompt, options: GenerationOptions, onText: (String) -> Boolean) = memScoped {
+    /** Metal fails while the app is in the background: the answer waits there, and goes on when the person comes back. */
+    private fun awaitActive() = runBlocking { IosAppVisibility.active.first { it } }
+
+    override fun generate(handle: Long, prompt: LlamaPrompt, options: GenerationOptions, onText: (String) -> Boolean) {
+        var started = false
+        val waitThenSend = { text: String ->
+            started = true
+            val more = onText(text)
+            awaitActive()
+            more
+        }
+        while (true) {
+            awaitActive()
+            val pauses = IosAppVisibility.pauses
+            try {
+                return write(handle, prompt, options, waitThenSend)
+            } catch (e: IllegalStateException) {
+                // The app was left while the prompt was being read: nothing is written yet, read it again.
+                if (started || pauses == IosAppVisibility.pauses) throw e
+            }
+        }
+    }
+
+    private fun write(handle: Long, prompt: LlamaPrompt, options: GenerationOptions, onText: (String) -> Boolean) = memScoped {
         val error = allocArray<ByteVar>(ERROR_SIZE)
         val callback = StableRef.create(onText)
         try {

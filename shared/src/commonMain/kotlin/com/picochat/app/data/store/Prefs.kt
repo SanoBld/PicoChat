@@ -207,6 +207,8 @@ object Prefs {
     val notifBackground = reg(BoolPref("notifBackground", true))
     val bgSync = reg(BoolPref("bgSync", false))
     val bgAnswers = reg(BoolPref("bgAnswers", true))
+    /** Desktop: the computer does not go to sleep during an answer or a download. */
+    val bgAwake = reg(BoolPref("bgAwake", true))
     /** Desktop: the close button hides the window. */
     val bgClose = reg(BoolPref("bgClose", false))
 

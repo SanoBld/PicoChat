@@ -4,28 +4,42 @@ package com.picochat.app.ui.screens.settings
 
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Chat
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LayersClear
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.dp
+import com.picochat.app.core.AppVisibility
 import com.picochat.app.data.store.BoolPref
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.NotifService
 import com.picochat.app.l10n.tr
+import com.picochat.app.platform.KeepAwake
 import com.picochat.app.platform.SystemNotifications
+import com.picochat.app.ui.components.M3ButtonKind
+import com.picochat.app.ui.components.M3LabelButton
 import com.picochat.app.ui.navigation.NavController
 import com.picochat.app.util.platformName
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
 fun BackgroundPage(nav: NavController) {
     val android = SystemNotifications.keepsAlive
     val desktop = platformName == "desktop"
-    val on = Prefs.bgSync.value || (android && (Prefs.bgAnswers.value || Prefs.notifBackground.value)) || (desktop && Prefs.bgClose.value)
+    val on = Prefs.bgSync.value || Prefs.bgAnswers.value || Prefs.notifBackground.value || (desktop && Prefs.bgClose.value)
 
     SettingsPageFrame(nav, tr("bg_title")) {
         SettingsStatusCard(
@@ -36,23 +50,59 @@ fun BackgroundPage(nav: NavController) {
             iconOff = Icons.Rounded.LayersClear,
         )
         SettingsSection(tr("bg_what"), footer = tr("bg_note")) {
-            row { BackgroundSwitch(Icons.Rounded.Sync, "sync", Prefs.bgSync, missing = null) }
-            val phoneOnly = if (android) null else "bg_mobile_only"
-            row { BackgroundSwitch(Icons.AutoMirrored.Rounded.Chat, "answers", Prefs.bgAnswers, phoneOnly) }
-            row { BackgroundSwitch(Icons.Rounded.Downloading, "downloads", Prefs.notifBackground, phoneOnly) }
+            row { BackgroundSwitch(Icons.AutoMirrored.Rounded.Chat, "answers", Prefs.bgAnswers, subtitle = workSubtitle("answers", android, desktop)) }
+            row { BackgroundSwitch(Icons.Rounded.Downloading, "downloads", Prefs.notifBackground, subtitle = workSubtitle("downloads", android, desktop)) }
+            row { BackgroundSwitch(Icons.Rounded.Sync, "sync", Prefs.bgSync) }
+            if (KeepAwake.optional) row { BackgroundSwitch(Icons.Rounded.Bedtime, "awake", Prefs.bgAwake) }
             row { BackgroundSwitch(Icons.Rounded.CloseFullscreen, "close", Prefs.bgClose, if (desktop) null else "bg_desktop_only") }
         }
+        if (android) SettingsSection(tr("bg_battery_title")) { row { BatteryRow() } }
     }
+}
+
+/** What "in the background" means on this system. */
+@Composable
+private fun workSubtitle(key: String, android: Boolean, desktop: Boolean): String =
+    tr(if (android) "bg_${key}_sub" else if (desktop) "bg_${key}_pc" else "bg_ios")
+
+/** Many phones stop the apps that work with the screen off, even with a notification. */
+@Composable
+private fun BatteryRow() {
+    val visible by AppVisibility.visible.collectAsState()
+    var restricted by remember { mutableStateOf(KeepAwake.batteryRestricted()) }
+    // The question of the system opens over the app, which is not always told when it closes.
+    LaunchedEffect(visible) {
+        while (visible) {
+            restricted = KeepAwake.batteryRestricted()
+            delay(1000)
+        }
+    }
+    SettingTile(
+        title = tr("bg_battery"),
+        icon = Icons.Rounded.BatteryChargingFull,
+        subtitle = tr(if (restricted) "bg_battery_sub" else "bg_battery_ok"),
+        trailing = if (restricted) {
+            { M3LabelButton(tr("n_allow"), onClick = KeepAwake::askUnrestricted, kind = M3ButtonKind.Tonal, height = 40.dp) }
+        } else {
+            null
+        },
+    )
 }
 
 /** [missing] is the text key that says where the option exists, when it does not exist here. */
 @Composable
-private fun BackgroundSwitch(icon: ImageVector, key: String, pref: BoolPref, missing: String?) {
+private fun BackgroundSwitch(
+    icon: ImageVector,
+    key: String,
+    pref: BoolPref,
+    missing: String? = null,
+    subtitle: String = tr(missing ?: "bg_${key}_sub"),
+) {
     val scope = rememberCoroutineScope()
     SettingSwitchRow(
         icon = icon,
         title = tr("bg_$key"),
-        subtitle = tr(missing ?: "bg_${key}_sub"),
+        subtitle = subtitle,
         value = pref.value && missing == null,
         onChanged = if (missing != null) null else ({ v ->
             pref.set(v)
