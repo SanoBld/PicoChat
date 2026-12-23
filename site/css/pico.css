@@ -15,6 +15,7 @@ body { background: var(--md-background); }
 /* ---------- The face ---------- */
 .face { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 96; stroke-linecap: round; }
 .big-face .face { stroke: url(#logo-ink); } /* the colours of the logo, on the big face only */
+:root:not([data-theme="dark"]) .big-face .face { filter: brightness(.85); } /* as the app does on light pages */
 .face .eyes, .face .mouth { transition: transform .35s var(--effects), d .45s var(--spring-default); transform-box: view-box; }
 .face .eyes { transform: translate(var(--look-x, 0), var(--look-y, 0)); }
 .face .mouth { transform: translate(calc(var(--look-x, 0px) * .35), calc(var(--look-y, 0px) * .35)); }
@@ -124,7 +125,7 @@ details[open] > summary .faq-icon { transform: rotate(45deg); }
 }
 .big-button:hover { border-radius: 20px; }
 .big-button:active { border-radius: 14px; transform: scale(1.03); }
-:is(.big-button, .chip, .send, .pick-dot, .fit-kind button, .foot-links a, .ask-link):focus-visible { outline: 2px solid var(--md-primary); outline-offset: 3px; }
+:is(.big-button, .chip, .pick-dot, .fit-kind button, .foot-links a, .ask-link):focus-visible { outline: 2px solid var(--md-primary); outline-offset: 3px; }
 
 /* ---------- Page not found ---------- */
 .lost { min-height: 78vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1rem; padding: 2rem; text-align: center; }
