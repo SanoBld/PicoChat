@@ -20,3 +20,7 @@
 # Only used on a computer
 -dontwarn org.slf4j.**
 -dontwarn java.lang.management.**
+
+# Created by name: the database of WorkManager (background downloads) and its workers.
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class * extends androidx.work.ListenableWorker { <init>(...); }
