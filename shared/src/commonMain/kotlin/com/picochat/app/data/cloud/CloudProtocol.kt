@@ -53,6 +53,12 @@ enum class CloudProvider(
     @SerialName("xai")
     XAI("xai", "Grok", "Grok (xAI)", "https://api.x.ai/v1", "https://console.x.ai"),
 
+    @SerialName("groq")
+    GROQ("groq", "Groq", "Groq", "https://api.groq.com/openai/v1", "https://console.groq.com/keys"),
+
+    @SerialName("openrouter")
+    OPENROUTER("openrouter", "OpenRouter", "OpenRouter", "https://openrouter.ai/api/v1", "https://openrouter.ai/keys"),
+
     @SerialName("custom")
     CUSTOM("custom", "Compatible", "OpenAI-compatible", "", "");
 
@@ -378,6 +384,7 @@ fun buildListRequest(provider: CloudProvider, baseUrl: String, apiKey: String, p
     val url = when (provider) {
         CloudProvider.ANTHROPIC -> "$base/v1/models?limit=1000" + (page?.let { "&after_id=$it" } ?: "")
         CloudProvider.GEMINI -> "$base/models?pageSize=1000" + (page?.let { "&pageToken=$it" } ?: "")
+        CloudProvider.OPENROUTER -> "$base/models/user" // "/models" is public: a wrong key would look fine
         else -> "$base/models"
     }
     return CloudRequest("GET", url, authHeaders(provider, apiKey))
@@ -401,6 +408,7 @@ private val openAiNot = Regex(
 private val openAiVision = Regex("^(gpt-4o|gpt-4\\.1|gpt-4\\.5|gpt-4-turbo|gpt-5|o3|o4|chatgpt-4o)")
 private val customVision = Regex("vision|-vl|vl-|llava|gpt-4o|gemma-3|pixtral|multimodal|minicpm-v")
 private val customImage = Regex("sd|flux|dall-e|imagen|image-gen")
+private val groqNot = Regex("whisper|guard|tts|orpheus") // speech and moderation, not chats
 private val geminiNot = listOf("tts", "imagen", "veo", "live", "native-audio", "embedding", "aqa")
 
 /** Chat models of one "list models" answer, most useful first. */
@@ -411,6 +419,7 @@ fun parseModelList(provider: CloudProvider, json: JsonElement?): List<CloudModel
         CloudProvider.ANTHROPIC -> rows.mapNotNull(::anthropicModel)
         CloudProvider.GEMINI -> rows.mapNotNull(::geminiModel)
         CloudProvider.OPENAI -> rows.sortedByDescending { it["created"].int() }.mapNotNull(::openAiModel)
+        CloudProvider.GROQ -> rows.mapNotNull(::compatibleModel).filterNot { groqNot.containsMatchIn(it.id.lowercase()) }
         else -> rows.mapNotNull(::compatibleModel)
     }
 }

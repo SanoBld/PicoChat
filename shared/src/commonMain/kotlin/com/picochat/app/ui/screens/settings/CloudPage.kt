@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BubbleChart
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
@@ -99,6 +101,8 @@ private fun fallbackIcon(p: CloudProvider): ImageVector = when (p) {
     CloudProvider.MISTRAL -> Icons.Rounded.Air
     CloudProvider.DEEPSEEK -> Icons.Rounded.Water
     CloudProvider.XAI -> Icons.Rounded.Close
+    CloudProvider.GROQ -> Icons.Rounded.Bolt
+    CloudProvider.OPENROUTER -> Icons.Rounded.Hub
     CloudProvider.CUSTOM -> Icons.Rounded.Dns
 }
 
@@ -109,7 +113,7 @@ private fun logoOf(p: CloudProvider): String? = when (p) {
     CloudProvider.MISTRAL -> "mistral"
     CloudProvider.DEEPSEEK -> "deepseek"
     CloudProvider.XAI -> "grok"
-    CloudProvider.CUSTOM -> null
+    CloudProvider.GROQ, CloudProvider.OPENROUTER, CloudProvider.CUSTOM -> null
 }
 
 /** Brand logo of a provider, or an icon when it has none. */
@@ -127,7 +131,7 @@ internal fun shortTokens(n: Int): String = when {
     else -> "$n"
 }
 
-private fun describe(m: CloudModelInfo): List<String> = listOfNotNull(
+internal fun describe(m: CloudModelInfo): List<String> = listOfNotNull(
     m.id.takeIf { it != m.name },
     if (m.imageOnly) null else shortTokens(m.contextTokens),
     if (m.vision) tr("cloud_vision") else null,
