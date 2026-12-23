@@ -15,6 +15,7 @@ body { background: var(--md-background); }
 /* ---------- The face ---------- */
 .face { display: block; overflow: visible; fill: none; stroke: currentColor; stroke-width: 96; stroke-linecap: round; }
 .big-face .face { stroke: url(#logo-ink); } /* the colours of the logo, on the big face only */
+:root:not([data-theme="dark"]) .big-face .face { filter: brightness(.85); } /* as the app does on light pages */
 .face .eyes, .face .mouth { transition: transform .35s var(--effects), d .45s var(--spring-default); transform-box: view-box; }
 .face .eyes { transform: translate(var(--look-x, 0), var(--look-y, 0)); }
 .face .mouth { transform: translate(calc(var(--look-x, 0px) * .35), calc(var(--look-y, 0px) * .35)); }
