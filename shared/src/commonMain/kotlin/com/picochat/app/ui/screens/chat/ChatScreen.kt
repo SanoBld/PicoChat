@@ -3,7 +3,7 @@ package com.picochat.app.ui.screens.chat
 import androidx.compose.ui.text.font.FontWeight
 import com.picochat.app.data.cloud.CloudProvider
 import com.picochat.app.ui.screens.home.rememberChatActions
-import com.picochat.app.ui.screens.models.makerLogo
+import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.theme.m3Clickable
 import com.picochat.app.platform.AppShare
 import com.picochat.app.domain.PromptLibrary
@@ -99,6 +99,7 @@ import com.picochat.app.ui.components.m3MenuAnchor
 import com.picochat.app.ui.components.showM3Menu
 import com.picochat.app.ui.navigation.PlatformBackHandler
 import com.picochat.app.ui.screens.settings.CloudProviderLogo
+import com.picochat.app.ui.screens.settings.logo
 import com.picochat.app.ui.screens.voice.VoiceModeScreen
 import com.picochat.app.util.LocalFile
 import com.picochat.app.util.droppedFiles
@@ -360,7 +361,7 @@ private fun rememberModelPick(anchor: M3MenuAnchor, onOpenModels: () -> Unit): M
                     })
                 },
                 cloudModels.take(8).map { m ->
-                    M3MenuItem(m.displayName, Icons.Rounded.Cloud, selected = m.id == cloud?.id, onTap = { CloudStore.select(m.id) })
+                    M3MenuItem(m.displayName, Icons.Rounded.Cloud, asset = makerLogo(m.info.id) ?: m.provider.logo, selected = m.id == cloud?.id, onTap = { CloudStore.select(m.id) })
                 },
                 listOf(M3MenuItem(tr("see_more"), Icons.Rounded.Storefront, onTap = onOpenModels)),
             ),
@@ -413,7 +414,7 @@ internal fun ModelMenu(onOpenModels: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (pick.cloud != null) CloudProviderLogo(pick.cloud, size = 18.dp)
-            else BrandIcon(makerLogo(pick.name).orEmpty(), Icons.Rounded.Smartphone, size = 18.dp)
+            else BrandIcon(makerLogo(pick.name), Icons.Rounded.Smartphone, size = 18.dp)
             Text(
                 pick.name,
                 style = MaterialTheme.typography.labelLarge,
