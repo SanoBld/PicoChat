@@ -1,20 +1,20 @@
-// How the assistant answers: instructions, power, creativity, length, internet and keyboard. The fine tuning is in AdvancedSettings.kt.
+// How the assistant answers: recommended values, effort, creativity, length, internet and keyboard. The fine tuning is in AdvancedSettings.kt.
 // Ported from Flutter: lib/screens/settings/chat_settings_page.dart
 package com.picochat.app.ui.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
-import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.FormatAlignLeft
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.RestartAlt
-import androidx.compose.material.icons.rounded.Speed
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Stream
 import androidx.compose.material.icons.rounded.Terminal
 import androidx.compose.material.icons.rounded.Title
@@ -32,7 +32,6 @@ import com.picochat.app.data.store.DEFAULT_SYSTEM_PROMPT
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.M3DialogButtons
-import com.picochat.app.ui.components.PowerPreset
 import com.picochat.app.ui.navigation.NavController
 import kotlin.math.abs
 
@@ -43,7 +42,7 @@ internal enum class WritingStyle(val temperature: Double, val label: String) {
     CREATIVE(1.1, "style_creative");
 
     companion object {
-        /** The closest one: the power presets and the advanced settings use values in between. */
+        /** The closest one: the advanced settings and other versions use values in between. */
         fun current(): WritingStyle = entries.minBy { abs(it.temperature - Prefs.temperature.value) }
     }
 }
@@ -51,8 +50,46 @@ internal enum class WritingStyle(val temperature: Double, val label: String) {
 @Composable
 fun ChatSettingsPage(nav: NavController) {
     var resetting by remember { mutableStateOf(false) }
+    val recommended by rememberRecommended()
+    val best = recommended?.second
     SettingsPageFrame(nav, tr("set_chat")) {
+        RecommendedSection(recommended)
         SettingsSection(tr("cs_behaviour")) {
+            row { EffortRow(best) }
+            row {
+                SettingChoiceRow(
+                    Icons.Rounded.Lightbulb, tr("opt_reasoning"),
+                    listOf(autoOption()) + listOf("on", "off").map { ChoiceOption(it, tr("opt_reason_$it")) }, Prefs.reasoningMode.value,
+                    onChanged = { Prefs.reasoningMode.set(it) },
+                    description = tr("opt_reason_sub"),
+                )
+            }
+            row {
+                SettingChoiceRow(
+                    Icons.Rounded.Palette, tr("cs_temperature"),
+                    listOf(autoOption()) + WritingStyle.entries.map { ChoiceOption(it.name, tr(it.label)) },
+                    if (Prefs.temperature.isAuto) "auto" else WritingStyle.current().name,
+                    onChanged = { id -> WritingStyle.entries.firstOrNull { it.name == id }?.let { Prefs.temperature.set(it.temperature) } ?: Prefs.temperature.resetToDefault() },
+                    description = tr("style_sub"),
+                )
+            }
+            row {
+                SettingChoiceRow(
+                    Icons.Rounded.FormatAlignLeft, tr("answer_len"),
+                    listOf(autoOption()) + listOf("short", "medium", "long").map { ChoiceOption(it, tr("len_$it")) }, Prefs.answerLength.value,
+                    onChanged = { Prefs.answerLength.set(it) },
+                    description = tr("answer_len_sub"),
+                )
+            }
+            row { AutoChoiceRow(Icons.Rounded.History, tr("mem_limit"), Prefs.memoryLimit, listOf(5, 15, 30, 0), best?.memories, tr("mem_limit_sub")) { if (it == 0) tr("mem_all") else "$it" } }
+            row { AutoChoiceRow(Icons.Rounded.Quiz, tr("opt_follow_ups"), Prefs.followUps, listOf(true, false), best?.followUps, tr("opt_follow_ups_sub")) { tr(if (it) "opt_yes" else "opt_no") } }
+        }
+        SettingsSection(tr("cs_tools")) {
+            row { WebModeRow() }
+            switchRow(Icons.Rounded.Shield, "cs_web_ask", Prefs.webAsk)
+            switchRow(Icons.Rounded.Bolt, "ctx_auto_cmd", Prefs.autoCommands)
+        }
+        SettingsSection(tr("cs_personal")) {
             row {
                 SettingTextRow(
                     Icons.Rounded.Badge, tr("ap_name"), tr("ap_name_hint"), Prefs.userName.value,
@@ -65,53 +102,13 @@ fun ChatSettingsPage(nav: NavController) {
                     onChanged = { Prefs.systemPrompt.set(it.trim().ifEmpty { DEFAULT_SYSTEM_PROMPT }) },
                 )
             }
-            row {
-                val preset = PowerPreset.current()
-                SettingChoiceRow(
-                    Icons.Rounded.Speed, tr("power_title"),
-                    PowerPreset.entries.map { ChoiceOption(it.name, it.label, it.icon) } +
-                        if (preset == null) listOf(ChoiceOption("", tr("power_custom"))) else emptyList(),
-                    preset?.name.orEmpty(),
-                    onChanged = { id -> PowerPreset.entries.firstOrNull { it.name == id }?.apply() },
-                    description = tr("power_sub"),
-                )
-            }
-            row {
-                val style = WritingStyle.current()
-                SettingChoiceRow(
-                    Icons.Rounded.Palette, tr("cs_temperature"),
-                    WritingStyle.entries.map { ChoiceOption(it.name, tr(it.label)) },
-                    style.name,
-                    onChanged = { Prefs.temperature.set(WritingStyle.valueOf(it).temperature) },
-                    description = tr("style_sub"),
-                )
-            }
-            switchRow(Icons.Rounded.AllInclusive, "unlimited", Prefs.unlimited)
-            row {
-                SettingChoiceRow(
-                    Icons.Rounded.FormatAlignLeft, tr("answer_len"),
-                    listOf("auto", "short", "medium", "long").map { ChoiceOption(it, tr("len_$it")) }, Prefs.answerLength.value,
-                    onChanged = { Prefs.answerLength.set(it) },
-                    description = tr("answer_len_sub"),
-                )
-            }
-            row {
-                SettingChoiceRow(
-                    Icons.Rounded.History, tr("mem_limit"),
-                    numbers(5, 15, 25, 30) + ChoiceOption("0", tr("mem_all")), "${Prefs.memoryLimit.value}",
-                    onChanged = { Prefs.memoryLimit.set(it.toInt()) },
-                    description = tr("mem_limit_sub"),
-                )
-            }
         }
         SettingsSection(tr("adv_title")) { switchRow(Icons.Rounded.Tune, "adv_show", Prefs.advancedSettings) }
-        AnimatedVisibility(Prefs.advancedSettings.value) { AdvancedSettings() }
-        SettingsSection(tr("cs_internet")) { switchRow(Icons.Rounded.Public, "cs_web_ask", Prefs.webAsk) }
+        AnimatedVisibility(Prefs.advancedSettings.value) { AdvancedSettings(best) }
         SettingsSection(tr("cs_developer")) { switchRow(Icons.Rounded.Terminal, "cs_dev", Prefs.devMode) }
         SettingsSection(tr("cs_interface")) {
             switchRow(Icons.Rounded.Stream, "cs_stream", Prefs.streamResponses)
             switchRow(Icons.Rounded.Title, "cs_auto_title", Prefs.autoTitle)
-            switchRow(Icons.Rounded.Quiz, "opt_follow_ups", Prefs.followUps)
             switchRow(Icons.AutoMirrored.Rounded.KeyboardReturn, "cs_enter", Prefs.sendOnEnter)
         }
         SettingsSection(tr("cs_reset")) {

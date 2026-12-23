@@ -3,6 +3,7 @@ package com.picochat.app.data.sync
 import com.picochat.app.data.store.Pref
 import com.picochat.app.data.store.Prefs
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
@@ -24,12 +25,13 @@ object SyncCategory {
 class SyncPref internal constructor(val key: String, val category: String, private val pref: Pref<*>) {
     val localKey: String get() = pref.key
 
-    fun read(): JsonElement = encode(pref)
+    /** Null when the setting is automatic: each device then chooses its own value. */
+    fun read(): JsonElement = if (pref.isAuto) JsonNull else encode(pref)
 
     private fun <T> encode(p: Pref<T>): JsonElement = p.encode(p.value).let { if (p === Prefs.accent) colorToHex(it) else it }
 
     /** Ignores a value of the wrong type. */
-    fun write(v: JsonElement) = decode(pref, v)
+    fun write(v: JsonElement) = if (v is JsonNull && pref.canBeAuto) pref.resetToDefault() else decode(pref, v)
 
     private fun <T> decode(p: Pref<T>, v: JsonElement) {
         val local = if (p === Prefs.accent) hexToColor(v) else v
@@ -84,7 +86,7 @@ object SyncPrefs {
         "pc_reasoning" to "reasoningMode",
         "pc_show_steps" to "showSteps",
         "pc_steps_open" to "stepsOpen",
-        "pc_ultra" to "ultraMode",
+        "pc_effort" to "effort",
         "pc_web_auto" to "webAuto",
         "pc_web_ask" to "webAsk",
         "pc_web_max" to "webMaxSources",

@@ -35,16 +35,20 @@ object CorePrompt {
         localRepo: String = "",
         hasResults: Boolean = false,
         chatInstructions: String = "",
+        /** How many memories are given, 0 = all. */
+        memories: Int = 30,
+        /** The model may think at length before it answers. */
+        thinking: Boolean = false,
     ): String = buildString {
         if (small) appendSmallRules(cloud, hasResults) else if (compact) appendCompactRules(cloud, canSearch, canImage) else appendRules(cloud, canSearch, canImage, hasResults)
         lengthRule()?.let(::appendLine)
-        appendMemory(cloud, compact, mayWrite = !small)
+        appendMemory(cloud, compact, memories, mayWrite = !small)
         appendContext(cloud, today = !small || hasResults)
         val own = Prefs.systemPrompt.value.trim().takeIf { it != DEFAULT_SYSTEM_PROMPT }.orEmpty()
         val asked = listOf(own, chatInstructions.trim()).filter { it.isNotEmpty() }
         if (asked.isNotEmpty()) appendLine("The user's own instructions, to follow in every answer:\n${asked.joinToString("\n")}")
         val repo = localRepo.lowercase()
-        if (cloud == null && "qwen3" in repo && "2507" !in repo && !Prefs.ultraMode.value) appendLine("/no_think")
+        if (cloud == null && "qwen3" in repo && "2507" !in repo && !thinking) appendLine("/no_think")
     }.trim()
 
     /** Reminders for this message only, written just before the question. "" when there is nothing to say. */
@@ -246,11 +250,11 @@ object CorePrompt {
         )
     }
 
-    private fun StringBuilder.appendMemory(cloud: CloudModel?, compact: Boolean, mayWrite: Boolean) {
+    private fun StringBuilder.appendMemory(cloud: CloudModel?, compact: Boolean, memories: Int, mayWrite: Boolean) {
         if (!Prefs.memoryEnabled.value || (cloud != null && !Prefs.cloudCtxMemory.value)) return
         val name = Prefs.userName.value.trim()
         if (name.isNotEmpty()) appendLine("The user's name is $name.")
-        val facts = MemoryStore.recent(if (Prefs.unlimited.value) 0 else Prefs.memoryLimit.value).asReversed()
+        val facts = MemoryStore.recent(memories).asReversed()
         if (facts.isNotEmpty()) {
             appendLine("What the user told you about themselves before (use it only when it helps):")
             facts.forEach { appendLine("- $it") }

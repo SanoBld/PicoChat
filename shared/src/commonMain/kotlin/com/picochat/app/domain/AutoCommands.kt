@@ -3,29 +3,6 @@ package com.picochat.app.domain
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.tr
 
-/** Power presets of the chat (also used by the chat tools sheet). */
-enum class PowerMode(val id: String, val temperature: Double, val maxTokens: Int, val contextSize: Int) {
-    ECO("eco", 0.5, 512, 2048),
-    BALANCED("balanced", 0.7, 1024, 4096),
-    MAX("max", 0.8, 3072, 8192),
-    ULTRA("ultra", 0.6, 4096, 16384);
-
-    fun apply() {
-        Prefs.unlimited.set(this == ULTRA)
-        Prefs.ultraMode.set(this == ULTRA)
-        Prefs.temperature.set(temperature)
-        Prefs.maxTokens.set(maxTokens)
-        Prefs.contextSize.set(contextSize)
-    }
-
-    companion object {
-        /** The preset that matches the current settings, or null. */
-        fun current(): PowerMode? = entries.firstOrNull {
-            Prefs.ultraMode.value == (it == ULTRA) && Prefs.maxTokens.value == it.maxTokens && Prefs.contextSize.value == it.contextSize
-        }
-    }
-}
-
 /** Understands short commands typed or spoken in a message ("go to max", "turn off web search") and applies them. */
 object AutoCommands {
     private const val MAX_LENGTH = 160
@@ -61,12 +38,12 @@ object AutoCommands {
     private val webOn = re("\\b(?:active|allume|mets?|enable|turn on|activa)\\s+$WEB")
     private val webOff = re("(?:d[ée]sactive|coupe|[ée]teins|arr[êe]te|turn off|disable|stop|desactiva)\\s+$WEB")
 
-    fun powerMode(text: String): PowerMode? = when {
+    fun effort(text: String): Effort? = when {
         text.length > MAX_LENGTH || question.containsMatchIn(text) -> null
-        ultra.containsMatchIn(text) -> PowerMode.ULTRA
-        max.containsMatchIn(text) -> PowerMode.MAX
-        eco.containsMatchIn(text) -> PowerMode.ECO
-        balanced.containsMatchIn(text) -> PowerMode.BALANCED
+        ultra.containsMatchIn(text) -> Effort.ULTRA
+        max.containsMatchIn(text) -> Effort.MAX
+        eco.containsMatchIn(text) -> Effort.ECO
+        balanced.containsMatchIn(text) -> Effort.BALANCED
         else -> null
     }
 
@@ -74,7 +51,7 @@ object AutoCommands {
     fun apply(text: String): String? {
         if (!Prefs.autoCommands.value || text.length > MAX_LENGTH || question.containsMatchIn(text)) return null
         val done = mutableListOf<String>()
-        powerMode(text)?.let {
+        effort(text)?.let {
             it.apply()
             done += tr("cmd_mode", mapOf("mode" to tr("power_${it.id}")))
         }

@@ -12,7 +12,6 @@ import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.engine.GenerationOptions
 import com.picochat.app.engine.InferenceEngine
-import com.picochat.app.engine.Sampling
 import com.picochat.app.l10n.tr
 import com.picochat.app.util.localDateTimeString
 import com.picochat.app.util.nowMillis
@@ -104,10 +103,11 @@ internal class AnswerPipeline(
         ?.takeIf { it.id != userMessage.id && request.files.isEmpty() && (cloud == null || Prefs.cloudCtxFiles.value) }
     private val base = request.continued?.let { Continuation.base(it.text) }
 
-    private val ultra = Prefs.ultraMode.value
-    private val unlimited = Prefs.unlimited.value
-    private val contextTokens = cloud?.let { minOf(it.info.contextTokens, 128_000) } ?: (model as AnswerModel.Local).model.let(ModelFit::context)
-    private val answerTokens = Prefs.maxTokens.value.coerceAtMost((contextTokens / 2).coerceAtLeast(256))
+    private val tuned = Tuning.of(model)
+    private val ultra = tuned.effort == Effort.ULTRA
+    private val unlimited = ultra || Prefs.unlimited.value
+    private val contextTokens = tuned.contextTokens
+    private val answerTokens = tuned.maxTokens.coerceAtMost((contextTokens / 2).coerceAtLeast(256))
     private val compact = cloud == null && (model.isSmall || contextTokens - answerTokens < COMPACT_BELOW)
     private val wantsFile = FileOutput.requested(
         question,
@@ -173,6 +173,8 @@ internal class AnswerPipeline(
         small = model.isSmall,
         chatInstructions = ChatStore.get(chatId)?.instructions.orEmpty(),
         localRepo = (model as? AnswerModel.Local)?.model?.repo.orEmpty(),
+        memories = tuned.memories,
+        thinking = ultra,
     )
 
     private fun tokens(text: String) = text.length / 3 + 8
@@ -451,7 +453,7 @@ internal class AnswerPipeline(
     /** Runs the searches, keeps the sources and adds the results to the context. */
     private suspend fun search(queries: List<String>): Boolean {
         step("step_search", queries.joinToString("\n"))
-        val per = if (ultra) 8 else if (unlimited) 0 else Prefs.webMaxSources.value
+        val per = if (ultra) 8 else if (unlimited) 0 else tuned.webSources
         val found = searching {
             coroutineScope { queries.map { async { WebSearch.run(it, per) } }.awaitAll() }.flatten().distinctBy { it.url }
         }.filter { r -> sources.none { it.url == r.url } }.take(if (ultra) 20 else if (per == 0) 40 else per)
@@ -515,7 +517,7 @@ internal class AnswerPipeline(
     private suspend fun reason() {
         val mode = Prefs.reasoningMode.value
         if (request.spoken) return // nobody waits that long in a conversation
-        if (!(unlimited || mode == "on" || (mode == "auto" && (ultra || Prefs.maxTokens.value >= 3072)))) return
+        if (!(unlimited || mode == "on" || (mode == "auto" && tuned.effort >= Effort.MAX))) return
         step("step_reason")
         val task = "$question\n\n[Task] Do NOT answer yet. Think step by step: 1) what exactly is asked and every constraint, " +
             "2) the key facts you can rely on (only from the provided data), 3) contradictions or missing information, " +
@@ -535,20 +537,14 @@ internal class AnswerPipeline(
 
     private fun options(): GenerationOptions = GenerationOptions(
         // Facts are copied from the pages: a small model that is free to invent changes the figures.
-        temperature = Prefs.temperature.value.toFloat().let { if (model.isSmall && sources.isNotEmpty()) minOf(it, 0.2f) else it },
+        temperature = tuned.temperature.toFloat().let { if (model.isSmall && sources.isNotEmpty()) minOf(it, 0.2f) else it },
         maxTokens = when {
             unlimited -> maxOf(answerTokens, (contextTokens - 800).coerceIn(1024, 32_768).coerceAtMost(contextTokens / 2))
             Prefs.answerLength.value == "short" -> minOf(answerTokens, 400)
             Prefs.answerLength.value == "medium" -> minOf(answerTokens, 900)
             else -> answerTokens
         },
-        sampling = Sampling(
-            topK = Prefs.topK.value,
-            topP = Prefs.topP.value.toFloat(),
-            minP = Prefs.minP.value.toFloat(),
-            repeatPenalty = Prefs.repeatPenalty.value.toFloat(),
-            seed = Prefs.seed.value,
-        ),
+        sampling = tuned.sampling,
     )
 
     private fun shown(): String {

@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ShortText
+import androidx.compose.material.icons.rounded.AllInclusive
 import androidx.compose.material.icons.rounded.Casino
 import androidx.compose.material.icons.rounded.Compress
 import androidx.compose.material.icons.rounded.DeveloperBoard
@@ -18,14 +19,19 @@ import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Thermostat
 import androidx.compose.material.icons.rounded.Timer
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.domain.DeviceMemory
 import com.picochat.app.domain.ModelFit
 import com.picochat.app.domain.ModelManager
+import com.picochat.app.domain.Tuned
+import com.picochat.app.domain.Tuning
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.util.fixed
@@ -47,72 +53,57 @@ private fun shortenedContext(): Int? {
     val compress = Prefs.engineKvCompress.value
     return produceState<Int?>(null, model, wanted, compress) {
         value = model?.let { m -> withContext(Dispatchers.Default) { ModelFit.context(m, wanted) }.takeIf { it < wanted } }
-    }.value
+    }.value.takeIf { !Prefs.contextSize.isAuto }
 }
 
 @Composable
-internal fun AdvancedSettings() {
+internal fun AdvancedSettings(best: Tuned?) {
     val shortened = shortenedContext()
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         SettingsSection(tr("adv_writing"), footer = tr("adv_local_only")) {
             row {
-                val t = Prefs.temperature.value
-                SettingSliderRow(
-                    Icons.Rounded.Thermostat, tr("adv_temperature"), fixed(t, 1), t.toFloat(), min = 0f, max = 2f, divisions = 20,
-                    onChanged = { Prefs.temperature.set((it * 10).roundToInt() / 10.0) },
-                    onChangeEnd = {},
-                    description = tr("adv_temperature_sub"),
+                AutoSliderRow(
+                    Icons.Rounded.Thermostat, tr("adv_temperature"), Prefs.temperature, best?.temperature, 0f..2f, 20, tr("adv_temperature_sub"),
+                    toValue = { (it * 10).roundToInt() / 10.0 },
+                ) { fixed(it, 1) }
+            }
+            row {
+                AutoChoiceRow(
+                    Icons.AutoMirrored.Rounded.ShortText, tr("cs_max_tokens"), Prefs.maxTokens,
+                    listOf(256, 512, 1024, 2048, 4096, 8192), best?.maxTokens, tr("cs_max_tokens_sub"),
                 )
             }
             row {
-                SettingChoiceRow(
-                    Icons.AutoMirrored.Rounded.ShortText, tr("cs_max_tokens"), numbers(256, 512, 1024, 2048, 4096, 8192), "${Prefs.maxTokens.value}",
-                    onChanged = { Prefs.maxTokens.set(it.toInt()) },
-                    description = tr("cs_max_tokens_sub"),
+                AutoChoiceRow(
+                    Icons.Rounded.Memory, tr("cs_context"), Prefs.contextSize, contextSizes, best?.contextTokens,
+                    if (shortened == null) tr("cs_context_sub") else tr("adv_context_cut", mapOf("n" to "$shortened")),
                 )
             }
+            row { AutoChoiceRow(Icons.Rounded.TravelExplore, tr("web_sources"), Prefs.webMaxSources, listOf(3, 5, 8, 12, 20, 0), best?.webSources, tr("web_sources_sub")) { if (it == 0) "∞" else "$it" } }
+            row { SettingSwitchRow(Icons.Rounded.AllInclusive, tr("unlimited"), Prefs.unlimited.value, { Prefs.unlimited.set(it) }, subtitle = tr("unlimited_sub")) }
             row {
-                SettingChoiceRow(
-                    Icons.Rounded.Memory, tr("cs_context"), contextSizes.map { ChoiceOption("$it", "$it") }, "${Prefs.contextSize.value}",
-                    onChanged = { Prefs.contextSize.set(it.toInt()) },
-                    description = if (shortened == null) tr("cs_context_sub") else tr("adv_context_cut", mapOf("n" to "$shortened")),
-                )
+                AutoSliderRow(
+                    Icons.Rounded.PieChart, tr("adv_top_p"), Prefs.topP, best?.topP, 0.05f..1f, 19, tr("adv_top_p_sub"),
+                    toValue = { (it * 100).roundToInt() / 100.0 },
+                ) { fixed(it, 2) }
             }
             row {
-                val p = Prefs.topP.value
-                SettingSliderRow(
-                    Icons.Rounded.PieChart, tr("adv_top_p"), fixed(p, 2), p.toFloat(), min = 0.05f, max = 1f, divisions = 19,
-                    onChanged = { Prefs.topP.set((it * 100).roundToInt() / 100.0) },
-                    onChangeEnd = {},
-                    description = tr("adv_top_p_sub"),
-                )
+                AutoSliderRow(
+                    Icons.Rounded.FormatListNumbered, tr("adv_top_k"), Prefs.topK, best?.topK, 0f..100f, 20, tr("adv_top_k_sub"),
+                    toValue = { it.roundToInt() },
+                ) { if (it == 0) tr("adv_off") else "$it" }
             }
             row {
-                val k = Prefs.topK.value
-                SettingSliderRow(
-                    Icons.Rounded.FormatListNumbered, tr("adv_top_k"), if (k == 0) tr("adv_off") else "$k", k.toFloat(), min = 0f, max = 100f, divisions = 20,
-                    onChanged = { Prefs.topK.set(it.roundToInt()) },
-                    onChangeEnd = {},
-                    description = tr("adv_top_k_sub"),
-                )
+                AutoSliderRow(
+                    Icons.Rounded.FilterAlt, tr("adv_min_p"), Prefs.minP, best?.minP, 0f..0.3f, 30, tr("adv_min_p_sub"),
+                    toValue = { (it * 100).roundToInt() / 100.0 },
+                ) { if (it == 0.0) tr("adv_off") else fixed(it, 2) }
             }
             row {
-                val p = Prefs.minP.value
-                SettingSliderRow(
-                    Icons.Rounded.FilterAlt, tr("adv_min_p"), if (p == 0.0) tr("adv_off") else fixed(p, 2), p.toFloat(), min = 0f, max = 0.3f, divisions = 30,
-                    onChanged = { Prefs.minP.set((it * 100).roundToInt() / 100.0) },
-                    onChangeEnd = {},
-                    description = tr("adv_min_p_sub"),
-                )
-            }
-            row {
-                val r = Prefs.repeatPenalty.value
-                SettingSliderRow(
-                    Icons.Rounded.Repeat, tr("adv_repeat"), if (r <= 1.0) tr("adv_off") else fixed(r, 2), r.toFloat(), min = 1f, max = 1.5f, divisions = 10,
-                    onChanged = { Prefs.repeatPenalty.set((it * 100).roundToInt() / 100.0) },
-                    onChangeEnd = {},
-                    description = tr("adv_repeat_sub"),
-                )
+                AutoSliderRow(
+                    Icons.Rounded.Repeat, tr("adv_repeat"), Prefs.repeatPenalty, best?.repeatPenalty, 1f..1.5f, 10, tr("adv_repeat_sub"),
+                    toValue = { (it * 100).roundToInt() / 100.0 },
+                ) { if (it <= 1.0) tr("adv_off") else fixed(it, 2) }
             }
             row {
                 SettingTextRow(
@@ -148,12 +139,10 @@ internal fun AdvancedSettings() {
                 )
             }
             row {
-                SettingChoiceRow(
-                    Icons.Rounded.Timer, tr("adv_idle"),
-                    listOf(2, 5, 10, 30, 60, 0).map { ChoiceOption("$it", if (it == 0) tr("adv_idle_never") else "$it min") }, "${Prefs.engineIdleMinutes.value}",
-                    onChanged = { Prefs.engineIdleMinutes.set(it.toInt()) },
-                    description = tr("adv_idle_sub"),
-                )
+                AutoChoiceRow(
+                    Icons.Rounded.Timer, tr("adv_idle"), Prefs.engineIdleMinutes, listOf(2, 5, 10, 30, 60, 0),
+                    remember { Tuning.recommendedIdleMinutes(DeviceMemory.ofThisDevice()) }, tr("adv_idle_sub"),
+                ) { if (it == 0) tr("adv_idle_never") else "$it min" }
             }
             row {
                 SettingActionRow(Icons.Rounded.RestartAlt, tr("adv_reset"), subtitle = tr("adv_reset_sub"), onClick = {

@@ -233,7 +233,13 @@ fun SettingActionRow(
 }
 
 /** One option of a [SettingChoiceRow]. */
-data class ChoiceOption(val id: String, val label: String, val icon: ImageVector? = null)
+data class ChoiceOption(
+    val id: String,
+    val label: String,
+    val icon: ImageVector? = null,
+    /** Shown on the row when it is chosen, when the label is not enough. */
+    val pill: String? = null,
+)
 
 /** Pick one value. Short lists open a bubble menu, long lists and font previews open a sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -250,7 +256,7 @@ fun SettingChoiceRow(
 ) {
     var sheet by remember { mutableStateOf(false) }
     var bubble by remember { mutableStateOf(false) }
-    val current = options.firstOrNull { it.id == value }?.label
+    val current = options.firstOrNull { it.id == value }?.let { it.pill ?: it.label }
     // Short lists open in a bubble menu that pops out with a bounce (Metrolist style).
     // It sits in the same Box as the value pill, so it opens right under the pill.
     val menu: @Composable () -> Unit = {
@@ -293,7 +299,7 @@ fun SettingChoiceRow(
     }
 }
 
-/** A number picked with a slider. [onChangeEnd] is called when the finger is lifted. */
+/** A number picked with a slider. [onChangeEnd] is called when the finger is lifted. [resetLabel]: a link under the title. */
 @Composable
 fun SettingSliderRow(
     icon: ImageVector,
@@ -308,6 +314,8 @@ fun SettingSliderRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     description: String? = null,
+    resetLabel: String? = null,
+    onReset: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptic = rememberHaptics()
@@ -327,6 +335,13 @@ fun SettingSliderRow(
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (description != null) Text(description, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                if (resetLabel != null) {
+                    Text(
+                        resetLabel,
+                        Modifier.m3Clickable(onClick = { haptic(M3Haptic.Light); onReset() }, shape = RoundedCornerShape(8.dp)).padding(vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge, color = scheme.primary,
+                    )
+                }
             }
             Text(
                 valueLabel,
