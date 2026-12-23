@@ -97,6 +97,9 @@ object ChatStore {
 
     fun rename(id: String, title: String) = update(id) { it.copy(title = title.trim(), autoTitle = false) }
 
+    /** Keeps the chat at the top of the list, or lets it go back to its place. */
+    fun setPinned(id: String, on: Boolean) = update(id, touch = false) { it.copy(pinned = on) }
+
     /** Title found by the app: ignored once the person has renamed the chat. */
     fun setAutoTitle(id: String, title: String) = update(id) { if (it.autoTitle) it.copy(title = title) else it }
 

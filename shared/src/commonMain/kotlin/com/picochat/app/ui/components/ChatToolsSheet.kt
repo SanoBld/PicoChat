@@ -2,6 +2,7 @@
 // Ported from Flutter: lib/widgets/chat_tools_sheet.dart
 package com.picochat.app.ui.components
 
+import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -164,6 +165,7 @@ fun ChatToolsSheet(onDismiss: () -> Unit, onLocation: (Boolean) -> Unit) {
                 }
                 row { SettingSwitchRow(Icons.Rounded.Schedule, tr("ctx_time"), Prefs.contextTime.value, { Prefs.contextTime.set(it) }) }
                 row { SettingSwitchRow(Icons.Rounded.Bolt, tr("ctx_auto_cmd"), Prefs.autoCommands.value, { Prefs.autoCommands.set(it) }) }
+                row { SettingSwitchRow(Icons.Rounded.Quiz, tr("opt_follow_ups"), Prefs.followUps.value, { Prefs.followUps.set(it) }, subtitle = tr("opt_follow_ups_sub")) }
                 row { SettingSwitchRow(Icons.AutoMirrored.Rounded.VolumeUp, tr("tools_auto_speak"), Prefs.autoSpeak.value, { Prefs.autoSpeak.set(it) }) }
             }
         }

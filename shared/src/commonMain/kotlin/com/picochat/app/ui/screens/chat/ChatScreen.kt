@@ -1,5 +1,16 @@
 package com.picochat.app.ui.screens.chat
 
+import com.picochat.app.ui.theme.AppTooltip
+import com.picochat.app.platform.AppShare
+import com.picochat.app.domain.PromptLibrary
+import com.picochat.app.domain.ChatExport
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
@@ -79,6 +90,7 @@ import com.picochat.app.ui.components.M3MorphSurface
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.m3MenuAnchor
 import com.picochat.app.ui.components.showM3Menu
+import com.picochat.app.ui.navigation.PlatformBackHandler
 import com.picochat.app.ui.screens.settings.CloudProviderLogo
 import com.picochat.app.ui.screens.voice.VoiceModeScreen
 import com.picochat.app.util.LocalFile
@@ -136,11 +148,24 @@ fun ChatScreen(
     }
     var files by remember(chatId) { mutableStateOf<List<Attachment>>(emptyList()) }
     val nav = currentNav()
+    /** Question being changed: its id, and what was in the field before. */
+    var editing by remember(chatId) { mutableStateOf<Pair<String, String>?>(null) }
+    var prompts by remember { mutableStateOf(false) }
+    var instructions by remember { mutableStateOf(false) }
 
     fun write(value: TextFieldValue) {
         input = value
-        ChatDrafts[chatId] = value.text
+        if (editing == null) ChatDrafts[chatId] = value.text
     }
+
+    fun cancelEdit() {
+        val before = editing?.second.orEmpty()
+        editing = null
+        write(TextFieldValue(before, TextRange(before.length)))
+    }
+
+    // Back and Escape leave the change of a question first, then the chat.
+    PlatformBackHandler(editing != null) { cancelEdit() }
 
     fun target(): String = chat?.id ?: ChatStore.create().id.also(onChatCreated)
 
@@ -148,6 +173,11 @@ fun ChatScreen(
         val t = text.trim()
         if (t.isEmpty() || busy) return
         if (!canChat) return onOpenModels()
+        editing?.let { (id, before) ->
+            editing = null
+            write(TextFieldValue(before, TextRange(before.length)))
+            return ChatService.edit(chat?.id ?: return, id, t)
+        }
         val attached = files
         write(TextFieldValue())
         files = emptyList()
@@ -178,13 +208,30 @@ fun ChatScreen(
             M3AppBar(
                 title = chat?.title?.ifBlank { null } ?: tr("new_chat"),
                 onBack = onBack,
-                trailing = { ModelMenu(onOpenModels) },
+                trailing = {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        ModelMenu(onOpenModels)
+                        ChatMenu(chat, onPrompts = { prompts = true }, onInstructions = { instructions = true })
+                    }
+                },
             )
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (chat == null || chat.messages.isEmpty()) {
                     EmptyChat(canChat, onSuggest = { send(it) }, onOpenModels = onOpenModels, onOpenChat = onOpenChat)
                 } else {
-                    MessageList(chat, generating, busy, width) { if (canChat) ChatService.regenerate(chat) else onOpenModels() }
+                    MessageList(
+                        chat, generating, busy, width,
+                        MessageActions(
+                            onRegenerate = { model, style, web -> if (canChat) ChatService.regenerate(chat, model, style, web) else onOpenModels() },
+                            onContinue = { if (canChat) ChatService.continueAnswer(chat.id) else onOpenModels() },
+                            onEdit = { m ->
+                                editing = m.id to (editing?.second ?: input.text)
+                                input = TextFieldValue(m.text, TextRange(m.text.length))
+                            },
+                            onBranch = { m -> ChatService.branch(chat.id, m.id)?.let(onOpenChat) },
+                            onAsk = { send(it) },
+                        ),
+                    )
                 }
             }
             Box(Modifier.widthIn(max = width)) {
@@ -198,6 +245,8 @@ fun ChatScreen(
                     generating = generating,
                     canSend = input.text.isNotBlank() && canChat && !busy,
                     dictateNow = start?.dictate == true && canChat,
+                    editing = editing != null,
+                    onCancelEdit = ::cancelEdit,
                     onSend = { send() },
                     onVoiceMode = {
                         val id = target()
@@ -216,6 +265,56 @@ fun ChatScreen(
     }
 
     LaunchedEffect(chatId) { scope.launch { ChatStore.flush() } }
+    if (prompts) {
+        PromptsSheet(
+            onPick = { p ->
+                prompts = false
+                // What is already typed becomes the text to work on.
+                val text = p.text.withRoom() + input.text.takeUnless { PromptLibrary.command(it) != null }.orEmpty()
+                write(TextFieldValue(text, TextRange(text.length)))
+            },
+            onDismiss = { prompts = false },
+        )
+    }
+    if (instructions) {
+        ChatInstructionsDialog(chat?.instructions.orEmpty(), onSave = { text ->
+            if (chat != null || text.isNotEmpty()) ChatStore.update(target()) { it.copy(instructions = text) }
+        }) { instructions = false }
+    }
+}
+
+/** What can be done with the whole chat. On a new one, only what helps to start. */
+@Composable
+private fun ChatMenu(chat: Conversation?, onPrompts: () -> Unit, onInstructions: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val anchor = remember { M3MenuAnchor() }
+    fun open() = showM3Menu(
+        listOf(
+            listOf(
+                M3MenuItem(tr("prompts_title"), Icons.Rounded.Bookmarks, onTap = onPrompts),
+                M3MenuItem(tr("chat_instructions"), Icons.Rounded.Tune, onTap = onInstructions, selected = !chat?.instructions.isNullOrEmpty()),
+            ),
+            if (chat == null || chat.messages.isEmpty()) emptyList() else listOf(
+                M3MenuItem(tr(if (chat.pinned) "chat_unpin" else "chat_pin"), Icons.Rounded.PushPin, onTap = { ChatStore.setPinned(chat.id, !chat.pinned) }),
+                M3MenuItem(
+                    tr(if (AppShare.supported) "chat_share_text" else "chat_export_text"),
+                    if (AppShare.supported) Icons.Rounded.Share else Icons.Rounded.Download,
+                    onTap = { scope.launch { if (ChatExport.send(chat) && !AppShare.supported) M3Overlay.toast(tr("file_saved")) } },
+                ),
+            ),
+        ),
+        anchor = anchor.rect,
+    )
+    AppTooltip(tr("more")) {
+        M3MorphSurface(
+            rest = M3Corners.all(20.dp),
+            pressed = M3Corners.all(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            height = 40.dp,
+            onClick = { open() },
+            modifier = Modifier.width(40.dp).m3MenuAnchor(anchor),
+        ) { Icon(Icons.Rounded.MoreVert, contentDescription = tr("more"), modifier = Modifier.size(20.dp)) }
+    }
 }
 
 /** Pill with the model in use: opens the installed models, the cloud ones, and the store. */
@@ -272,7 +371,7 @@ internal fun ModelMenu(onOpenModels: () -> Unit) {
 
 /** The messages. The list follows the answer being written until the person scrolls up; an arrow brings back to the end. */
 @Composable
-private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, width: Dp, onRegenerate: () -> Unit) {
+private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, width: Dp, actions: MessageActions) {
     val messages = chat.messages
     val scroll = rememberLazyListState()
     val scope = rememberCoroutineScope()
@@ -328,7 +427,8 @@ private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, 
                             showAvatar = i == lastAnswer,
                             generating = generating && last && m.role == ChatRole.ASSISTANT,
                             last = last && !busy,
-                            onRegenerate = onRegenerate,
+                            busy = busy,
+                            actions = actions,
                         )
                     }
                 }

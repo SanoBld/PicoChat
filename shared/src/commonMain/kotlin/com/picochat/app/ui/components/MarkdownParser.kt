@@ -14,15 +14,19 @@ sealed interface MdBlock {
     data class Code(val lang: String, val text: String) : MdBlock
     data class Header(val level: Int, val text: String) : MdBlock
     data class Quote(val text: String) : MdBlock
-    data class Numbered(val number: String, val text: String) : MdBlock
-    data class Bullet(val text: String) : MdBlock
+    /** [depth]: 0 for the main list, 1 for a list inside it... */
+    data class Numbered(val number: String, val text: String, val depth: Int = 0) : MdBlock
+
+    /** [checked] is set for a task: "- [x] done". */
+    data class Bullet(val text: String, val depth: Int = 0, val checked: Boolean? = null) : MdBlock
+    data object Rule : MdBlock
     data class Paragraph(val text: String) : MdBlock
 }
 
 /**
  * Minimal markdown reader for the answers.
  * Supports **bold**, *italic*, _italic_, __underline__, ~~strike~~, ==mark==, `code`,
- * links, bare web addresses, code blocks, headers, quotes, lists, tables and standalone images.
+ * links, bare web addresses, code blocks, headers, quotes, lists (nested, numbered, tasks), rules, tables and standalone images.
  */
 object MarkdownParser {
     /**
@@ -59,6 +63,8 @@ object MarkdownParser {
     private val quoteRegex = Regex("^>\\s?(.*)")
     private val numberRegex = Regex("^(\\d+)[.)]\\s+(.*)")
     private val bulletRegex = Regex("^[-*+]\\s+(.*)")
+    private val taskRegex = Regex("^\\[([ xX])]\\s+(.*)")
+    private val ruleRegex = Regex("^\\s{0,3}(?:-{3,}|\\*{3,}|_{3,})$")
     private val trailingUrlJunk = Regex("[)\\].,;!?]+$")
 
     private class Token(val start: Int, val end: Int, val type: MdInlineType, val text: String, val url: String? = null)
@@ -148,10 +154,19 @@ object MarkdownParser {
         return l.split('|').map { it.trim() }
     }
 
+    /** Level of a list item written [margin] characters from the left: models use 2, 3 or 4 of them for each level. */
+    private fun depthOf(margin: Int, margins: ArrayList<Int>): Int {
+        while (margins.isNotEmpty() && margins.last() > margin) margins.removeAt(margins.lastIndex)
+        if (margins.isEmpty() || margin >= margins.last() + 2) margins.add(margin)
+        return (margins.size - 1).coerceAtMost(4)
+    }
+
     /** Reads [text] into blocks. */
     fun parse(text: String): List<MdBlock> {
         val lines = text.replace("\r\n", "\n").split('\n')
         val blocks = ArrayList<MdBlock>()
+        // Margins of the lists that are open, from the outside in
+        val margins = ArrayList<Int>()
         var i = 0
         while (i < lines.size) {
             val line = lines[i].trimEnd()
@@ -187,7 +202,12 @@ object MarkdownParser {
                 i++
                 continue
             }
-            val h = headerRegex.find(line)
+            if (ruleRegex.matches(line)) {
+                blocks.add(MdBlock.Rule)
+                i++
+                continue
+            }
+            val h = headerRegex.find(line.trimStart())
             if (h != null) {
                 blocks.add(MdBlock.Header(h.groupValues[1].length, h.groupValues[2]))
                 i++
@@ -199,18 +219,23 @@ object MarkdownParser {
                 i++
                 continue
             }
-            val n = numberRegex.find(line)
-            if (n != null) {
-                blocks.add(MdBlock.Numbered(n.groupValues[1], n.groupValues[2]))
+            val item = line.trimStart()
+            val margin = line.length - item.length
+            val n = numberRegex.find(item)
+            val b = if (n == null) bulletRegex.find(item) else null
+            if (n != null || b != null) {
+                val depth = depthOf(margin, margins)
+                if (n != null) {
+                    blocks.add(MdBlock.Numbered(n.groupValues[1], n.groupValues[2], depth))
+                } else {
+                    val text = b!!.groupValues[1]
+                    val task = taskRegex.find(text)
+                    blocks.add(MdBlock.Bullet(task?.groupValues?.get(2) ?: text, depth, task?.let { it.groupValues[1] != " " }))
+                }
                 i++
                 continue
             }
-            val b = bulletRegex.find(line)
-            if (b != null) {
-                blocks.add(MdBlock.Bullet(b.groupValues[1]))
-                i++
-                continue
-            }
+            if (margin == 0) margins.clear()
             blocks.add(MdBlock.Paragraph(line))
             i++
         }
