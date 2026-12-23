@@ -57,7 +57,7 @@ import com.picochat.app.ui.components.M3EmptyState
 import com.picochat.app.ui.components.M3FilterGroup
 import com.picochat.app.ui.components.M3LabelButton
 import com.picochat.app.ui.components.M3PressCard
-import com.picochat.app.ui.components.M3Spinner
+import com.picochat.app.ui.components.M3WavyCircle
 import com.picochat.app.ui.navigation.NavController
 import com.picochat.app.ui.screens.settings.CloudPage
 import com.picochat.app.ui.screens.settings.CloudProviderLogo
@@ -154,7 +154,7 @@ fun CloudStoreTab(nav: NavController, modifier: Modifier = Modifier) {
             when {
                 listing?.error != null -> item("error:${a.id}") { Text(listing.error, Modifier.padding(4.dp), style = t.bodyMedium, color = s.error) }
                 models == null -> item("wait:${a.id}") {
-                    Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { M3Spinner(Modifier.size(32.dp), s.primary) }
+                    Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { M3WavyCircle() }
                 }
                 else -> items(models.filter { keep(filter, a, it) }, key = { "${a.id}/${it.id}" }) { StoreModel(a, it, Modifier.animateItem()) }
             }

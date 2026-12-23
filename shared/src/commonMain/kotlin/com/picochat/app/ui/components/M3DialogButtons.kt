@@ -71,7 +71,7 @@ fun M3DialogButtons(
             onClick = if (confirmEnabled) onConfirm else null,
         ) {
             if (busy) {
-                androidx.compose.material3.CircularProgressIndicator(Modifier.size(20.dp), color = s.primary, strokeWidth = 2.5.dp)
+                M3WavyCircle(size = 24.dp)
             } else Text(
                 confirmLabel, color = confirmFg, fontWeight = FontWeight.Bold,
                 maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,

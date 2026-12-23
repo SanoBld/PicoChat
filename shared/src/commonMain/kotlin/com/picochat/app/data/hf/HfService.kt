@@ -56,10 +56,11 @@ object HfService {
         }
     }
 
-    /** GGUF repos, most downloaded first. Empty query = popular models. */
-    suspend fun search(query: String, limit: Int = 30): List<HfModelSummary> {
+    /** GGUF repos, most downloaded first ([sort]). Empty query = popular models. [task] keeps one kind of model (a Hugging Face pipeline tag). */
+    suspend fun search(query: String, limit: Int = 30, sort: String = "downloads", task: String = ""): List<HfModelSummary> {
         val q = if (query.isBlank()) "" else "&search=${query.trim().encodeURLParameter()}"
-        val json = getJson("${endpoint()}/api/models?filter=gguf&sort=downloads&direction=-1&limit=$limit$q")
+        val kind = if (task.isEmpty()) "" else "&pipeline_tag=$task"
+        val json = getJson("${endpoint()}/api/models?filter=gguf&sort=$sort&direction=-1&limit=$limit$q$kind")
         return (json as? JsonArray ?: throw HfException("parse")).mapNotNull { e ->
             val o = e as? JsonObject ?: return@mapNotNull null
             val id = o["id"]?.jsonPrimitive?.contentOrNull ?: o["modelId"]?.jsonPrimitive?.contentOrNull ?: return@mapNotNull null

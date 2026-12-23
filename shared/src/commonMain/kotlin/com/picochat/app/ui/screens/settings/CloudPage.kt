@@ -85,7 +85,7 @@ import com.picochat.app.ui.components.M3LabelButton
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.M3SearchField
 import com.picochat.app.ui.components.M3SegmentTile
-import com.picochat.app.ui.components.M3Spinner
+import com.picochat.app.ui.components.M3WavyCircle
 import com.picochat.app.ui.navigation.NavController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -351,7 +351,7 @@ fun CloudAccountPage(nav: NavController, accountId: String) {
                     Icons.Rounded.CloudSync, tr("cloud_fetch"),
                     subtitle = tr(if (busy) "cloud_fetching" else "cloud_fetch_sub"),
                     onClick = if (busy) null else ::fetch,
-                    trailing = if (busy) ({ M3Spinner(Modifier.size(24.dp), MaterialTheme.colorScheme.primary) }) else null,
+                    trailing = if (busy) ({ M3WavyCircle(size = 28.dp) }) else null,
                 )
             }
             row {

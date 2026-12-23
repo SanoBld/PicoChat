@@ -11,12 +11,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -26,7 +25,6 @@ import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -35,10 +33,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -54,7 +50,6 @@ import androidx.compose.ui.unit.dp
 import com.picochat.app.data.hf.HfService
 import com.picochat.app.data.model.HfModelSummary
 import com.picochat.app.data.model.RecommendedModel
-import com.picochat.app.data.model.formatBytes
 import com.picochat.app.data.model.recommendedModels
 import com.picochat.app.domain.DeviceSpecs
 import com.picochat.app.domain.DownloadState
@@ -65,17 +60,16 @@ import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3CookieBadge
 import com.picochat.app.ui.components.M3FilterGroup
 import com.picochat.app.ui.components.M3LabelButton
-import com.picochat.app.ui.components.M3LinearProgress
+import com.picochat.app.ui.components.M3WavyProgress
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.M3PressCard
 import com.picochat.app.ui.components.M3SearchField
-import com.picochat.app.ui.components.M3Spinner
+import com.picochat.app.ui.components.M3WavyCircle
 import com.picochat.app.ui.components.WavyLoader
 import com.picochat.app.ui.components.staggerDelay
 import com.picochat.app.util.fixed
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
 private val sizes = listOf("cat_all", "cat_light", "cat_balanced", "cat_power")
@@ -136,9 +130,8 @@ internal fun StoreAction(repo: String, busy: Boolean = false, kind: M3ButtonKind
             Text(tr("store_installed"), style = t.labelLarge, fontWeight = FontWeight.Bold, color = s.primary)
         }
         task != null -> Column(Modifier.width(92.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-            val known = task.totalBytes > 0
-            M3LinearProgress(Modifier.fillMaxWidth(), value = if (known) task.progress else null)
-            Text(if (known) "${(task.progress * 100).roundToInt()} %" else "…", style = t.labelSmall, color = s.onSurfaceVariant)
+            M3WavyProgress(task.shownProgress, paused = task.state == DownloadState.PAUSED)
+            Text(if (task.totalBytes > 0) "${(task.progress * 100).roundToInt()} %" else "…", style = t.labelSmall, color = s.onSurfaceVariant)
         }
         else -> M3LabelButton(tr("store_get"), onGet, kind = kind, icon = Icons.Rounded.Download, height = 40.dp, loading = busy)
     }
@@ -185,25 +178,21 @@ internal fun DiscoverTab() {
         loading = false
     }
 
+    if (store) LoadShelves(attempt)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = ListPadding.calculateBottomPadding())) {
         item(key = "search") { M3SearchField(tr("hf_search_hint"), { query = it }, initial = query) }
         if (store) {
             item(key = "featured") {
                 Column(Modifier.animateItem()) {
+                    ForYouCard { detail = it }
                     SectionTitle(tr("store_featured"), Modifier.padding(horizontal = 14.dp))
                     M3FilterGroup(sizes, size, { size = it }, { tr(it) }, Modifier.padding(top = 6.dp))
-                    ForYouCard { detail = it }
-                    // A new key per size plays the entrance of the cards again.
-                    key(size) {
-                        LazyRow(
-                            Modifier.fillMaxWidth().padding(top = 12.dp),
-                            contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            itemsIndexed(recommendedModels.filter { it.isOfSize(size) }, key = { _, m -> m.repo }) { i, m ->
-                                FadeSlideIn(delayMs = staggerDelay(i, 70), dx = 0.08f) { FeaturedCard(m) { detail = m } }
-                            }
-                        }
-                    }
+                    FeaturedCarousel(recommendedModels.filter { it.isOfSize(size) }, group = size) { detail = it }
+                }
+            }
+            items(Shelf.entries, key = { it.name }) { ShelfCarousel(it) { repo -> files = repo } }
+            item(key = "popular") {
+                Column(Modifier.animateItem()) {
                     SectionTitle(tr("hf_popular"), Modifier.padding(start = 14.dp, end = 14.dp, bottom = 8.dp))
                 }
             }
@@ -218,7 +207,7 @@ internal fun DiscoverTab() {
             }
             found == null -> item(key = "wait") { WavyLoader(label = tr("searching")) }
             else -> {
-                if (loading) item(key = "busy") { Box(Modifier.fillMaxWidth().padding(bottom = 10.dp), Alignment.Center) { M3Spinner(Modifier.size(32.dp), s.primary) } }
+                if (loading) item(key = "busy") { Box(Modifier.fillMaxWidth().padding(bottom = 10.dp), Alignment.Center) { M3WavyCircle(size = 40.dp) } }
                 else if (found.isEmpty()) item(key = "none") {
                     Text(tr("no_results"), Modifier.fillMaxWidth().padding(24.dp), textAlign = TextAlign.Center, color = s.onSurfaceVariant)
                 }
@@ -256,48 +245,6 @@ private fun ForYouCard(onOpen: (RecommendedModel) -> Unit) {
                 Text(tr("store_ram", mapOf("gb" to "${ram.roundToInt()}")), style = t.bodySmall, color = s.onPrimaryContainer)
             }
             Icon(Icons.Rounded.ChevronRight, null, tint = s.onPrimaryContainer)
-        }
-    }
-}
-
-@Composable
-private fun FeaturedCard(m: RecommendedModel, onOpen: () -> Unit) {
-    val s = MaterialTheme.colorScheme
-    val t = MaterialTheme.typography
-    val tint = tintOf(m.repo, s)
-    val scope = rememberCoroutineScope()
-    var starting by remember { mutableStateOf(false) }
-    M3PressCard(Modifier.width(264.dp), color = tint.container, onClick = onOpen) {
-        Column {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                ModelBadge(m.title, tint, 52.dp)
-                Spacer(Modifier.weight(1f))
-                if (m.vision) Icon(Icons.Rounded.Visibility, tr("tag_vision"), Modifier.padding(end = 8.dp).size(18.dp), tint = tint.accent)
-                Text(
-                    m.params, Modifier.clip(RoundedCornerShape(10.dp)).background(tint.accent.copy(alpha = 0.22f)).padding(horizontal = 10.dp, vertical = 5.dp),
-                    style = t.labelMedium, fontWeight = FontWeight.ExtraBold,
-                )
-            }
-            Text(m.title, Modifier.padding(top = 14.dp), maxLines = 1, overflow = TextOverflow.Ellipsis, style = t.titleMedium, fontWeight = FontWeight.ExtraBold)
-            Text(m.maker, style = t.labelSmall, fontWeight = FontWeight.Bold, color = tint.accent)
-            Text(
-                tr(m.blurbKey), Modifier.padding(top = 4.dp, bottom = 8.dp), minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                style = t.bodySmall, color = s.onSurfaceVariant,
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { m.tags.take(3).forEach { MiniTag(tr(it), tint.accent) } }
-            Row(Modifier.padding(top = 10.dp).height(44.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("~${formatBytes(m.approxMb * 1024L * 1024L)}", Modifier.weight(1f), style = t.labelLarge, fontWeight = FontWeight.Bold)
-                StoreAction(m.repo, starting, M3ButtonKind.Filled) { // tonal would melt into the card
-                    if (!starting) scope.launch {
-                        starting = true
-                        try {
-                            installRecommended(m, vision = false)
-                        } finally {
-                            starting = false
-                        }
-                    }
-                }
-            }
         }
     }
 }

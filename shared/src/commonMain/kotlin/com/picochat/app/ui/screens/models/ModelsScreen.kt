@@ -69,7 +69,7 @@ import com.picochat.app.ui.components.M3DialogButtons
 import com.picochat.app.ui.components.M3EmptyState
 import com.picochat.app.ui.components.M3FilterGroup
 import com.picochat.app.ui.components.M3LabelButton
-import com.picochat.app.ui.components.M3LinearProgress
+import com.picochat.app.ui.components.M3WavyProgress
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.M3PressCard
 import com.picochat.app.ui.components.M3SegmentTile
@@ -305,13 +305,16 @@ internal fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 
 // ── Downloads ────────────────────────────────────────────────────────────────
 
-/** Bar and numbers of a download. */
+/** Share done of a download, null while its size is not known. */
+internal val DownloadTask.shownProgress: Float? get() = if (totalBytes > 0 || state != DownloadState.RUNNING) progress else null
+
+/** Wavy line and numbers of a download. */
 @Composable
 internal fun TaskProgress(t: DownloadTask) {
     val s = MaterialTheme.colorScheme
     val failed = t.state == DownloadState.FAILED
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        M3LinearProgress(value = if (t.totalBytes > 0 || t.state != DownloadState.RUNNING) t.progress else null, modifier = Modifier.fillMaxWidth())
+        M3WavyProgress(t.shownProgress, paused = t.state != DownloadState.RUNNING, color = if (failed) s.error else s.primary)
         val info = listOf(
             quantOf(t.fileName),
             formatBytes(t.doneBytes) + if (t.totalBytes > 0) " / ${formatBytes(t.totalBytes)}" else "",
