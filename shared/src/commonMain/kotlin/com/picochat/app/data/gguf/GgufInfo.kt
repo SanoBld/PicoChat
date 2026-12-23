@@ -4,6 +4,7 @@ import com.picochat.app.util.Disk
 import okio.BufferedSource
 import okio.Path.Companion.toPath
 import okio.buffer
+import okio.use
 
 /** What the header of a GGUF file says about the model. Zero = not written. */
 data class GgufInfo(
