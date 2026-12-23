@@ -34,3 +34,6 @@ key.properties
 
 # Prebuilt iOS libraries (native/ios/fetch-frameworks.sh)
 native/ios/frameworks/
+
+# Website: made by .github/workflows/deploy-site.yml, never committed
+site/data/

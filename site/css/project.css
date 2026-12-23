@@ -1,0 +1,238 @@
+/* extra styles just for the project detail pages (like laststats.html) */
+/* this file loads AFTER style.css, so it reuse all the same M3 color tokens */
+
+.project-page-header {
+  /* the generic "section" rule caps width at 1200px, which was clamping the
+     gradient blobs to that same box too, so they hard-cut before the real
+     screen edge instead of fading out. force it full width here. */
+  max-width: none;
+  width: 100%;
+  margin: 0;
+  padding-top: 8rem;
+  padding-bottom: 5rem;
+  text-align: center;
+  position: relative;
+  overflow-x: clip;
+  overflow-y: visible;
+}
+/* keep the actual text content readable and centered like a normal section
+   again (skip the two full-bleed background layers, they need the real width) */
+.project-page-header > *:not(.project-hero-bg):not(.project-hero-grid) {
+  max-width: 1200px;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+/* full-bleed gradient behind the whole header, same recipe as the main hero
+   (radial blobs + faint grid), fading out smoothly at the bottom instead of
+   cutting off in a hard line like it did before */
+.project-hero-bg {
+  position: absolute;
+  inset: 0 0 -9rem 0;
+  background:
+    radial-gradient(circle at 20% 10%, var(--md-primary-container), transparent 55%),
+    radial-gradient(circle at 85% 15%, var(--md-tertiary-container), transparent 45%),
+    radial-gradient(circle at 50% 100%, var(--md-secondary-container), transparent 50%);
+  opacity: .8;
+  z-index: -2;
+  animation: drift 22s ease-in-out infinite alternate;
+  will-change: transform;
+  -webkit-mask-image: linear-gradient(to bottom, #000 25%, rgba(0,0,0,.55) 60%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 25%, rgba(0,0,0,.55) 60%, transparent 100%);
+}
+.project-hero-grid {
+  position: absolute;
+  inset: 0 0 -3rem 0;
+  background-image: linear-gradient(color-mix(in srgb, var(--md-primary) 60%, var(--md-outline-variant)) 1.5px, transparent 1.5px), linear-gradient(90deg, color-mix(in srgb, var(--md-primary) 60%, var(--md-outline-variant)) 1.5px, transparent 1.5px);
+  background-size: 64px 64px;
+  mask-image: radial-gradient(ellipse 90% 65% at 50% 15%, #000 30%, transparent 85%);
+  opacity: .5;
+  z-index: -1;
+}
+
+/* the app logo, drawn as an inline svg so "currentColor" actually works
+   (it does not when the svg is loaded through an <img> tag, learned that too) */
+.project-logo {
+  width: 120px;
+  height: 120px;
+  margin: 0 auto 1.5rem;
+  border-radius: var(--shape-xl);
+  background: var(--md-surface-container-high);
+  color: var(--md-primary);
+  box-shadow: 0 1px 3px rgba(var(--md-shadow), .3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.project-logo svg, .project-logo img { width: 85%; height: 85%; object-fit: contain; }
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .88rem;
+  font-weight: 500;
+  color: var(--md-primary);
+  padding: .5rem .9rem;
+  border-radius: var(--shape-full);
+  transition: background .25s var(--m3-standard);
+}
+.back-link:hover { background: var(--md-primary-container); }
+
+.project-page-title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(2.2rem, 6vw, 3.6rem);
+  margin: 1.2rem 0 1rem;
+}
+
+.project-page-desc {
+  max-width: 42rem;
+  margin: 0 auto 1.6rem;
+  color: var(--md-on-surface-variant);
+  font-size: 1.05rem;
+}
+
+/* action buttons row (github, discord, etc) */
+.project-actions { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; margin-bottom: 3rem; }
+.project-actions a, .project-actions button {
+  display: inline-flex; align-items: center; gap: .5rem;
+  font-size: .95rem; font-weight: 500;
+  padding: .8rem 1.5rem;
+  border-radius: var(--shape-full);
+  background: var(--md-primary); color: var(--md-on-primary);
+  transition: transform .2s var(--m3-standard);
+  border: none; cursor: pointer; font-family: inherit;
+}
+.project-actions a.tonal, .project-actions button.tonal { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
+
+/* download dialog: styled in expressive.css (Material 3 dialog / bottom sheet) */
+
+
+/* "About the app" text block, plain and readable */
+.about-app { max-width: 46rem; margin: 0 auto 4rem; text-align: left; }
+.about-app p { color: var(--md-on-surface-variant); font-size: 1.05rem; margin-bottom: 1rem; }
+.about-app p:last-child { margin-bottom: 0; }
+
+/* feature list, small M3 chips grid to sum up main features */
+.feature-chips { display: flex; flex-wrap: wrap; gap: .6rem; margin-bottom: 2.5rem; justify-content: center; }
+.feature-chips span {
+  font-size: .82rem; font-weight: 500;
+  padding: .5rem 1rem;
+  border-radius: var(--shape-sm);
+  background: var(--md-tertiary-container);
+  color: var(--md-on-tertiary-container);
+  transition: transform .25s var(--m3-standard);
+}
+.feature-chips span:hover { transform: translateY(-2px); }
+
+.gallery-section-title {
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: clamp(1.5rem, 3.5vw, 2rem);
+  margin-bottom: 1.5rem;
+  color: var(--md-on-background);
+}
+
+@media (max-width: 640px) {
+  .project-page-header { padding-top: 6rem; }
+  .about-app { text-align: left; }
+}
+
+/* bottom gallery: Material 3 hero carousel. Items keep a fixed layout size
+   (scroll-snap stays stable); js only adds transform/opacity falloff. */
+.m3-carousel { --item-w: min(58vw, 236px); --gap: 14px; position: relative; max-width: 780px; margin: 0 auto 1rem; }
+.m3-carousel-track {
+  position: relative;
+  display: flex;
+  gap: var(--gap);
+  padding: 1.4rem calc(50% - var(--item-w) / 2) 1.8rem;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  scrollbar-width: none;
+  cursor: grab;
+  outline: none;
+}
+.m3-carousel-track::-webkit-scrollbar { display: none; }
+.m3-carousel-track:focus-visible { box-shadow: inset 0 0 0 2px var(--md-primary); border-radius: var(--shape-xl); }
+.m3-carousel-track.is-dragging { scroll-snap-type: none; scroll-behavior: auto; cursor: grabbing; }
+.m3-carousel-item {
+  position: relative;
+  flex: 0 0 var(--item-w);
+  aspect-ratio: 740 / 1656;
+  margin: 0;
+  border-radius: 28px;
+  overflow: hidden;
+  background: var(--md-surface-container-low);
+  box-shadow: 0 1px 3px rgba(var(--md-shadow), .2);
+  scroll-snap-align: center;
+  scroll-snap-stop: always;
+  will-change: transform, opacity;
+  transition: box-shadow .3s var(--m3-standard);
+}
+.m3-carousel-item.is-active { box-shadow: 0 16px 32px -14px rgba(var(--md-shadow), .5); }
+.m3-carousel-item img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  -webkit-user-drag: none; user-select: none;
+}
+.m3-carousel-item:not(.is-active) img { cursor: pointer !important; }
+.m3-carousel-item video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.m3-carousel-item:not(.is-active) video { cursor: pointer; }
+
+.m3-carousel-controls { display: flex; align-items: center; justify-content: center; gap: .9rem; }
+.m3-carousel-btn {
+  width: 48px; height: 48px; flex: none;
+  display: grid; place-items: center;
+  border: none; border-radius: 50%; cursor: pointer;
+  background: var(--md-secondary-container); color: var(--md-on-secondary-container);
+  transition: border-radius .5s var(--spring-default), transform .35s var(--spring-fast),
+              opacity .2s var(--effects), background-color .2s var(--effects);
+}
+@media (hover: hover) and (pointer: fine) { .m3-carousel-btn:hover:not(:disabled) { border-radius: 18px; } }
+.m3-carousel-btn:disabled { opacity: .38; cursor: default; }
+.m3-carousel-btn:focus-visible { outline: 2px solid var(--md-primary); outline-offset: 2px; }
+
+.m3-carousel-dots { display: flex; align-items: center; justify-content: center; flex-wrap: nowrap; gap: 5px; min-width: 0; }
+.m3-carousel-dot {
+  position: relative; flex: none; width: 7px; height: 7px; padding: 0; border: none; border-radius: 99px; cursor: pointer;
+  background: var(--md-outline-variant);
+  transition: width .5s var(--spring-default), background-color .2s var(--effects);
+}
+.m3-carousel-dot::after { content: ''; position: absolute; inset: -9px -3px; } /* bigger touch target */
+.m3-carousel-dot.is-active { width: 22px; background: var(--md-primary); }
+
+.m3-carousel-hint {
+  text-align: center;
+  font-size: .85rem;
+  color: var(--md-on-surface-variant);
+  margin: .9rem auto 4rem;
+  max-width: 28rem;
+}
+@media (prefers-reduced-motion: reduce) { .m3-carousel-track { scroll-behavior: auto; } }
+
+/* github stats strip: stars and latest release, pulled live from the API */
+.gh-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  justify-content: center;
+  margin-bottom: 2.5rem;
+}
+.gh-stats .gh-stat {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+  font-size: .88rem;
+  font-weight: 500;
+  padding: .6rem 1.1rem;
+  border-radius: var(--shape-full);
+  background: var(--md-surface-container-high);
+  color: var(--md-on-surface-variant);
+}
+.gh-stats .gh-stat svg { flex: none; color: var(--md-primary); }
+
+/* nav hides on scroll down, comes back on scroll up */
+.nav { transition: transform .3s var(--m3-standard); }
+.nav.nav-hidden { transform: translateY(-120%); }
