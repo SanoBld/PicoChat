@@ -95,6 +95,15 @@ object Prefs {
     val temperature = reg(DoublePref("temperature", 0.7))
     val maxTokens = reg(IntPref("maxTokens", 1024))
     val contextSize = reg(IntPref("contextSize", 4096))
+
+    // Local engine, by hand. The default is always "the app chooses".
+    /** Processor threads, 0 = automatic. */
+    val engineThreads = reg(IntPref("engineThreads", 0))
+    /** "auto" or "off". */
+    val engineGpu = reg(StringPref("engineGpu", "auto"))
+    /** Compresses the memory of the conversation: "auto", "on" or "off". */
+    val engineKvCompress = reg(StringPref("engineKvCompress", "auto"))
+
     /** "auto", "short", "medium" or "long". */
     val answerLength = reg(StringPref("answerLength", "auto"))
     val autoTitle = reg(BoolPref("autoTitle", true))
