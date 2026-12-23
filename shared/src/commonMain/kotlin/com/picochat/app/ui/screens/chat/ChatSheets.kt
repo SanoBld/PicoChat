@@ -28,6 +28,7 @@ import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -59,6 +60,7 @@ import com.picochat.app.domain.FileOutput
 import com.picochat.app.domain.GeneratedFile
 import com.picochat.app.domain.WebSearch
 import com.picochat.app.l10n.tr
+import com.picochat.app.platform.AppShare
 import com.picochat.app.ui.components.FadeSlideIn
 import com.picochat.app.ui.components.M3BarAction
 import com.picochat.app.ui.components.M3CookieBadge
@@ -209,7 +211,11 @@ internal fun WrittenFileCard(file: GeneratedFile) {
                         style = MaterialTheme.typography.bodySmall, color = s.onSecondaryContainer.copy(alpha = 0.7f),
                     )
                 }
-                M3BarAction(Icons.Rounded.Download, tr("download"), onClick = { scope.launch { saveFile(file) } }, index = 0, groupSize = 1)
+                val count = if (AppShare.supported) 2 else 1
+                if (AppShare.supported) {
+                    M3BarAction(Icons.Rounded.Share, tr("share"), onClick = { scope.launch { FileOutput.share(file) } }, index = 0, groupSize = count)
+                }
+                M3BarAction(Icons.Rounded.Download, tr("download"), onClick = { scope.launch { saveFile(file) } }, index = count - 1, groupSize = count)
             }
         }
     }

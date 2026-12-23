@@ -23,15 +23,6 @@ actual object PhoneData {
     actual fun notifications(): List<String> = emptyList()
 }
 
-/** A desktop app keeps running with its window hidden: nothing to do. */
-actual object KeepAlive {
-    actual val supported = false
-    actual suspend fun requestNotifications() = false
-    actual fun show(title: String, text: String, percent: Int) = Unit
-    actual fun stop() = Unit
-    actual fun done(title: String, text: String) = Unit
-}
-
 /** No position sensor: LocationService falls back to the city of the internet connection. */
 actual object Geo {
     actual suspend fun current(): GeoPoint? = null

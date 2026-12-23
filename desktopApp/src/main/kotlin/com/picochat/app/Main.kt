@@ -15,6 +15,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.picochat.app.core.AppVisibility
+import com.picochat.app.platform.DesktopNotificationHost
 import com.picochat.app.ui.App
 import java.awt.Dimension
 import kotlinx.coroutines.delay
@@ -38,7 +39,12 @@ fun main() {
         ) {
             DisposableEffect(window) {
                 presence.window = window
-                onDispose { presence.window = null }
+                DesktopNotificationHost.window = window
+                DesktopNotificationHost.open = presence::open
+                onDispose {
+                    presence.window = null
+                    DesktopNotificationHost.window = null
+                }
             }
             window.minimumSize = Dimension(420, 640)
             // A minimized window, or one closed to the tray, counts as hidden: looping animations pause.

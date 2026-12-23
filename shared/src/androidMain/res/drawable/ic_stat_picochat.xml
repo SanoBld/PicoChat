@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status bar and notification icon: the smile of the launcher icon, white on transparent as Android asks
+     (only the alpha is used, the system tints it). Same shapes as ic_launcher_foreground.png (432 px),
+     about 20dp wide in the 24dp icon: the 2dp margin of the Android guidelines. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="264" android:viewportHeight="264">
+    <group android:translateX="-84" android:translateY="-84">
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M144,140a16.5,16.5 0 0 1 33,0v52a16.5,16.5 0 0 1 -33,0z
+                M255,140a16.5,16.5 0 0 1 33,0v52a16.5,16.5 0 0 1 -33,0z" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="33" android:strokeLineCap="round"
+            android:pathData="M123,248Q216,335 309,248" />
+    </group>
+</vector>

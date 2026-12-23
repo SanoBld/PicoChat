@@ -6,6 +6,7 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 
 - Everything the chat could do in the Flutter version is back: cloud AI with your own key (Claude, Gemini, ChatGPT, Mistral, DeepSeek, Grok, or a compatible server such as Ollama), web search with sources, calculator, weather, score and map cards, attached files and images, files written by the AI (Word, Excel, PDF...), generated pictures, reasoning and Ultra mode.
 - Sync between your devices on the local network, encrypted, without a server. It also works with the Flutter version.
+- Native notifications like LastStats on every system: live download progress on Android (status bar chip on Android 16) with pause and cancel buttons, taskbar or Dock progress on Windows and macOS, "model ready", "download failed" and "answer ready" everywhere, buttons and taps that act in the app. Share button for answers and files on phones.
 - Voice: answers read aloud by natural offline voices (Piper) or the system voice, dictation with offline Whisper or the recognizer of the phone.
 - iPhone: the local AI engine (llama.cpp) now runs on the device, with images. iOS 16.4 or later.
 - Android assistant: opens over any app and on the lock screen, can look at the screen. Launcher shortcuts, "Share" and text selection menus.

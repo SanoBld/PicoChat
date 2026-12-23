@@ -12,14 +12,20 @@ import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.contentLength
 import io.ktor.http.isSuccess
 import io.ktor.utils.io.readAvailable
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import okio.IOException
 import okio.Path.Companion.toPath
 import okio.buffer
@@ -29,6 +35,7 @@ object SherpaModels {
     private const val BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
     private const val ASR = "sherpa-onnx-whisper-tiny"
     private const val READY = ".ok"
+    const val ASR_KEY = "asr"
     private val voices = mapOf(
         "fr" to "vits-piper-fr_FR-siwis-medium",
         "en" to "vits-piper-en_US-lessac-medium",
@@ -43,6 +50,18 @@ object SherpaModels {
     private val _label = MutableStateFlow("")
     /** Name of the file being downloaded. */
     val label: StateFlow<String> = _label
+
+    private val _current = MutableStateFlow<String?>(null)
+    /** What is being downloaded: [ASR_KEY] or the language of a voice, null when idle. */
+    val current: StateFlow<String?> = _current
+
+    private val _results = MutableSharedFlow<Pair<String, Boolean>>(extraBufferCapacity = 4)
+    /** A download is over: the same key as [current], and true when it worked. Nothing when it was cancelled. */
+    val results: SharedFlow<Pair<String, Boolean>> = _results
+
+    // A download goes on when the page that asked for it is closed.
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var job: Job? = null
 
     private val lock = Mutex() // one download at a time: they share [progress]
     private val http by lazy {
@@ -101,7 +120,7 @@ object SherpaModels {
     }
 
     /** Downloads the speech recognition if needed. Throws when the download fails. */
-    suspend fun ensureAsr() = working {
+    suspend fun ensureAsr() = working(ASR_KEY, ::hasAsr) {
         if (!Disk.exists(vadPath())) {
             _label.value = "VAD"
             val part = vadPath() + ".part"
@@ -113,18 +132,37 @@ object SherpaModels {
     }
 
     /** Downloads the natural voice of a language if needed. Throws when the download fails. */
-    suspend fun ensureVoice(lang: String) = working { pack("tts-models", voiceName(lang), 0f) { true } }
+    suspend fun ensureVoice(lang: String) = working(lang, { hasVoice(lang) }) { pack("tts-models", voiceName(lang), 0f) { true } }
 
-    private suspend fun working(block: suspend () -> Unit) = withContext(Dispatchers.Default) {
-        lock.withLock {
-            try {
-                _progress.value = 0f
-                block()
-            } finally {
-                _progress.value = null
-                _label.value = ""
+    /** Stops the download in progress. The page that waits for it sees a cancellation. */
+    fun cancel() {
+        job?.cancel()
+    }
+
+    private suspend fun working(what: String, ready: () -> Boolean, block: suspend () -> Unit) {
+        val work = scope.async {
+            lock.withLock {
+                if (ready()) return@withLock
+                job = coroutineContext[Job]
+                try {
+                    _progress.value = 0f
+                    _current.value = what
+                    block()
+                    _results.tryEmit(what to true)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _results.tryEmit(what to false)
+                    throw e
+                } finally {
+                    job = null
+                    _current.value = null
+                    _progress.value = null
+                    _label.value = ""
+                }
             }
         }
+        work.await()
     }
 
     private suspend fun pack(group: String, name: String, from: Float, keep: (String) -> Boolean) {

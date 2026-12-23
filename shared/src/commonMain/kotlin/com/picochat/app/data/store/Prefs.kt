@@ -200,6 +200,10 @@ object Prefs {
     // Notifications and background
     val notifProgress = reg(BoolPref("notifProgress", true))
     val notifDone = reg(BoolPref("notifDone", true))
+    /** Tells when an answer is ready while the app is not on screen. */
+    val notifAnswers = reg(BoolPref("notifAnswers", true))
+    /** The system permission was asked once, at the first download. */
+    val notifAsked = reg(BoolPref("notifAsked", false))
     val notifBackground = reg(BoolPref("notifBackground", true))
     val bgSync = reg(BoolPref("bgSync", false))
     val bgAnswers = reg(BoolPref("bgAnswers", true))
