@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title data-i18n-title="commits.title">Pushs | PicoChat</title>
+<meta name="description" content="Chaque modification du code de PicoChat, avec une archive ZIP du projet à ce moment-là.">
+<meta name="theme-color" content="#0b0e17">
+<link rel="canonical" href="https://sanobld.github.io/PicoChat/commits.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pushs | PicoChat">
+<meta property="og:description" content="Chaque modification du code de PicoChat, avec une archive ZIP du projet à ce moment-là.">
+<meta property="og:image" content="https://sanobld.github.io/PicoChat/assets/img/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<script src="js/page-transition.js"></script>
+<script src="js/palette-data.js"></script>
+<script src="js/palette.js"></script>
+<link rel="preload" href="assets/fonts/material-symbols-rounded.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/GoogleSansFlex-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/GoogleSansFlex-Headline.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="icon" href="assets/img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="assets/img/apple-touch-icon.png">
+<link rel="stylesheet" href="css/animations.css">
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/project.css">
+<link rel="stylesheet" href="css/help.css">
+<link rel="stylesheet" href="css/releases.css">
+<link rel="stylesheet" href="css/commits.css">
+<link rel="stylesheet" href="css/expressive.css">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/pico.css">
+</head>
+<body class="p-commits">
+
+  <!-- the frame of the app: a rail on wide windows, a bar at the bottom on phones -->
+  <header class="side">
+    <a href="index.html" class="brand"><svg class="face" viewBox="140 190 744 660" aria-hidden="true"><g class="eyes"><path d="M348 280V434"/><path d="M676 280V434"/></g><path class="mouth" d="M236 600Q512 860 788 600"/></svg><span>PicoChat</span></a>
+    <nav class="tabbar" aria-label="Pages du site" data-i18n-aria="common.menu"><a href="index.html" class="tab"><span class="tab-pill"><span class="ms" aria-hidden="true">home</span></span><span class="tab-label" data-i18n="common.home">Accueil</span></a><a href="releases.html" class="tab"><span class="tab-pill"><span class="ms" aria-hidden="true">deployed_code</span></span><span class="tab-label" data-i18n="releases.nav">Versions</span></a><a href="help.html" class="tab"><span class="tab-pill"><span class="ms" aria-hidden="true">help</span></span><span class="tab-label" data-i18n="common.help">Aide</span></a></nav>
+    <div class="nav-toggles">
+      <button type="button" class="lang-toggle md-ripple" aria-label="Français">FR</button>
+      <button id="theme-toggle" class="theme-toggle md-ripple" aria-label="Thème"><span class="ms theme-icon" aria-hidden="true">contrast</span></button>
+    </div>
+  </header>
+
+  <div class="sheet">
+    <section class="page-head">
+      <a href="index.html" class="back-link md-ripple"><span class="ms" aria-hidden="true">chevron_left</span><span data-i18n="common.back">Retour à l’accueil</span></a>
+      <h1 class="project-page-title" data-i18n="commits.title">Pushs</h1>
+      <p class="page-lead" data-i18n="commits.desc">Chaque modification du code de PicoChat, avec une archive ZIP du projet à ce moment-là.</p>
+    </section>
+    <section class="help-section releases-section">
+      <div id="cm-latest"></div>
+      <div class="rel-toolbar">
+        <div class="rel-filter" id="cm-filter" role="group"><button class="rel-filter-btn md-ripple is-active" type="button" data-filter="all" data-i18n="commits.filter_all">Tous</button><button class="rel-filter-btn md-ripple" type="button" data-filter="feat" data-i18n="commits.filter_feat">Nouveautés</button><button class="rel-filter-btn md-ripple" type="button" data-filter="fix" data-i18n="commits.filter_fix">Correctifs</button><button class="rel-filter-btn md-ripple" type="button" data-filter="tag" data-i18n="commits.filter_tag">Versions</button></div>
+        <input type="search" class="rel-search cm-search" id="cm-search" autocomplete="off" spellcheck="false" aria-label="Rechercher…" data-i18n-aria="releases.search">
+        <a class="rel-gh md-ripple" href="https://github.com/SanoBld/PicoChat/commits" target="_blank" rel="noopener"><span data-i18n="releases.all_on_github">Voir sur GitHub</span><span class="ms arrow-icon" aria-hidden="true">arrow_forward</span></a>
+      </div>
+      <p class="rel-status" id="cm-status" data-i18n="commits.loading">Chargement des pushs…</p>
+      <div id="cm-list"></div>
+      <button class="rel-more md-ripple" type="button" id="cm-more" hidden data-i18n="releases.show_more">Afficher plus</button>
+    </section>
+
+    <footer class="footer">
+      <nav class="foot-links">
+        <a href="releases.html" data-i18n="releases.nav">Versions</a>
+        <a href="commits.html" data-i18n="commits.nav">Pushs</a>
+        <a href="help.html" data-i18n="common.help">Aide</a>
+        <a href="about.html" data-i18n="common.project_description">Description du projet</a>
+        <a href="https://github.com/SanoBld/PicoChat" target="_blank" rel="noopener">GitHub</a>
+        <a href="legal.html" data-i18n="common.legal_notice">Mentions légales</a>
+      </nav>
+      <p>© 2026 Sano Bld</p>
+    </footer>
+  </div>
+
+  <script src="js/theme.js"></script>
+  <script src="js/i18n-load.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/vendor/gsap.min.js"></script>
+  <script src="js/vendor/ScrollTrigger.min.js"></script>
+  <script src="js/vendor/SplitText.min.js"></script>
+  <script src="js/animations.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/ripple.js"></script>
+  <script src="js/smooth.js"></script>
+  <script src="js/expressive.js"></script>
+  <script src="js/pico.js"></script>
+  <script src="js/commits.js" data-repo="SanoBld/PicoChat"></script>
+  <script src="js/page-ready.js"></script>
+  <i id="page-end" hidden></i>
+</body>
+</html>

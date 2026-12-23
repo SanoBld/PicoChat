@@ -1,0 +1,66 @@
+/* ==========================================================
+   APP SHELL: what every page of the site shares with the app.
+   Loaded after expressive.css. Colours: js/palette.js. Springs: expressive.css.
+   ========================================================== */
+
+/* Titles: the app's headline cut of Google Sans Flex (Type.kt), wide, heavy and a little round.
+   Declared at 700 so no browser fakes a bold on top. */
+@font-face {
+  font-family: 'Pico Headline'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url(../assets/fonts/GoogleSansFlex-Headline.woff2) format('woff2');
+}
+:root {
+  --font-headline: 'Pico Headline', var(--font-display);
+}
+
+.project-page-header h1:not(.brand-title), .gallery-section-title, .help-hub-title, .rel-tag, .nw-title, .cm-day-title,
+.help-card h3, .film-text h2, .showcase-text h3 { font-family: var(--font-headline); font-weight: 700; letter-spacing: -.01em; }
+/* page and section titles take the accent colour, as in the app */
+.project-page-header h1, .gallery-section-title, .help-hub-title, .cm-day-title { color: var(--md-primary); }
+
+/* ---------- Press ---------- */
+/* a button that widens in its group does not swell as well */
+.in-group.is-pressed, .in-group:active { --press: 1; }
+.is-giving { min-width: 0 !important; overflow: hidden; transition: width .35s var(--spring-fast), border-radius .35s var(--spring-fast), background-color .2s var(--effects) !important; }
+.dl-option, .dl-rec, .rel-asset, .rel-plat-sum { --press: 1.015; } /* full-width rows: a hint is enough */
+.color-sw { --press: 1.15; }
+.color-sw:active { transform: scale(var(--press)); }
+.gh-stats .gh-stat:active, .gh-stats .gh-stat.is-pressed { border-radius: var(--r-press) !important; transform: scale(var(--press, 1.04)); }
+
+/* ---------- Filters: a connected group, the picked one a full pill (M3FilterGroup) ---------- */
+.rel-filter { gap: 2px !important; }
+.rel-filter .rel-filter-btn:not(.cm-tr-btn), .color-modes button {
+  min-height: 40px; padding: 0 18px; border-radius: 8px; font-size: .9rem; font-weight: 700;
+  background: var(--md-secondary-container); color: var(--md-on-secondary-container);
+}
+.rel-filter .rel-filter-btn:not(.cm-tr-btn):first-child { border-start-start-radius: 20px; border-end-start-radius: 20px; }
+.rel-filter .rel-filter-btn:not(.cm-tr-btn):last-child { border-start-end-radius: 20px; border-end-end-radius: 20px; }
+.rel-filter .rel-filter-btn.is-active:not(.cm-tr-btn), .rel-filter .rel-filter-btn.is-active:not(.cm-tr-btn):hover,
+.color-modes button.is-active { border-radius: 20px; background: var(--md-primary); color: var(--md-on-primary); }
+/* the accent colour and the pill already tell which one is picked: no check mark, as in the app */
+.rel-filter .rel-filter-btn:not(.cm-tr-btn)::before, .color-modes button::before { content: none; }
+.color-modes { gap: 2px; }
+.color-modes button { justify-content: center; }
+
+/* ---------- From one page to another, and from one colour to another (js/page-transition.js) ---------- */
+@view-transition { navigation: auto; }
+/* tabs of the app: 24 px slide and fade, 340 ms */
+/* the old page stays whole underneath and the new one fades in above it: with both fading, the
+   light dipped for an instant, which looked like a blink */
+::view-transition { background: var(--md-background); }
+html:is(.vt-forward, .vt-back)::view-transition-image-pair(root) { isolation: auto; }
+html:is(.vt-forward, .vt-back)::view-transition-old(root) { animation: tab-out .34s linear both; mix-blend-mode: normal; }
+html:is(.vt-forward, .vt-back)::view-transition-new(root) { animation: tab-in .34s cubic-bezier(.05, .7, .1, 1) both; mix-blend-mode: normal; }
+html.vt-forward { --slide: 24px; }
+html.vt-back { --slide: -24px; }
+@keyframes tab-out { from, to { opacity: 1; } }
+@keyframes tab-in { from { opacity: 0; transform: translateX(var(--slide)); } }
+html.page-wait body { visibility: hidden; }
+::view-transition-group(tabbar), ::view-transition-group(tab-open) { animation-duration: .5s; animation-timing-function: var(--spring-default); }
+/* colours: a plain cross-fade */
+/* the new look is taken as a whole: no colour of its own still moving inside the picture */
+html.vt-soft *, html.vt-soft *::before, html.vt-soft *::after { transition: none !important; }
+html.vt-soft::view-transition-group(*), html.vt-soft::view-transition-old(*), html.vt-soft::view-transition-new(*) { animation-duration: .45s; animation-timing-function: ease; }
+@media (prefers-reduced-motion: reduce) {
+  @view-transition { navigation: none; }
+}
