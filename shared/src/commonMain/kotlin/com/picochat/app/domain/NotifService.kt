@@ -42,7 +42,11 @@ object NotifService {
 
     fun hasPermission(): Boolean = supported && SystemNotifications.hasPermission()
 
-    suspend fun requestPermission(): Boolean = supported && SystemNotifications.requestPermission()
+    suspend fun requestPermission(): Boolean {
+        if (!supported) return false
+        Prefs.notifAsked.set(true) // asked in the introduction: not again at the first download
+        return SystemNotifications.requestPermission()
+    }
 
     internal fun attach(scope: CoroutineScope) {
         if (!supported) return
@@ -206,5 +210,5 @@ object NotifService {
 
     /** The system cannot draw markdown: this gives a clean text copy. */
     internal fun plainText(text: String): String =
-        text.replace(mdLink, "$1").replace(mdLead, "").replace(mdMarks, "").trim()
+        Citations.remove(text).replace(mdLink, "$1").replace(mdLead, "").replace(mdMarks, "").trim()
 }

@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import okio.IOException
@@ -62,6 +64,7 @@ object SherpaModels {
     // A download goes on when the page that asked for it is closed.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var job: Job? = null
+    private val asked = MutableStateFlow<Map<Job, String>>(emptyMap()) // running and waiting downloads: what each one is for
 
     private val lock = Mutex() // one download at a time: they share [progress]
     private val http by lazy {
@@ -139,6 +142,9 @@ object SherpaModels {
         job?.cancel()
     }
 
+    /** Stops the downloads of [what] (a key of [current]), also one that still waits for its turn. */
+    fun cancel(what: String) = asked.value.forEach { (work, key) -> if (key == what) work.cancel() }
+
     private suspend fun working(what: String, ready: () -> Boolean, block: suspend () -> Unit) {
         val work = scope.async {
             lock.withLock {
@@ -162,6 +168,9 @@ object SherpaModels {
                 }
             }
         }
+        asked.update { it + (work to what) }
+        work.invokeOnCompletion { asked.update { it - work } }
+        if (!currentCoroutineContext().isActive) work.cancel() // given up before it was listed
         work.await()
     }
 
@@ -169,19 +178,25 @@ object SherpaModels {
         if (isReady(name)) return
         _label.value = name
         val archive = folder(name) + ".tar.bz2"
+        val context = currentCoroutineContext()
         try {
             download("$BASE$group/$name.tar.bz2", archive, from, from + (1 - from) * 0.8f)
             _progress.value = from + (1 - from) * 0.85f
             Disk.fs.deleteRecursively(folder(name).toPath())
             val tar = Bzip2Source(Disk.fs.source(archive.toPath()).buffer()).buffer()
             try {
-                Tar.unpack(tar, folder(name), keep)
+                Tar.unpack(tar, folder(name)) {
+                    context.ensureActive() // unpacking takes long too: it must stop with the download
+                    keep(it)
+                }
+                context.ensureActive()
             } finally {
                 tar.close()
             }
             Disk.writeAtomic(folder(name) + "/" + READY, "1")
         } finally {
             Disk.delete(archive)
+            if (!isReady(name)) Disk.fs.deleteRecursively(folder(name).toPath()) // half unpacked
         }
     }
 

@@ -13,6 +13,7 @@ class NotificationsTest {
     @Test
     fun answersAreShownWithoutMarkdown() {
         assertEquals("Title\nBold and code\nitem\na link", NotifService.plainText("## Title\n**Bold** and `code`\n- item\n[a link](https://example.org)\n"))
+        assertEquals("It rains today.", NotifService.plainText("It rains today ([meteo.fr](https://meteo.fr/x))."))
     }
 
     @Test

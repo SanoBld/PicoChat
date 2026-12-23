@@ -61,6 +61,7 @@ object VoiceDownloads {
 
     fun cancel(key: String) {
         jobs.remove(key)?.cancel()
+        SherpaModels.cancel(key) // the download itself goes on without the one who asked for it
         _tasks.update { it - key }
     }
 }
