@@ -30,15 +30,6 @@ actual object PhoneData {
     actual fun notifications(): List<String> = emptyList()
 }
 
-/** iOS suspends apps in the background. */
-actual object KeepAlive {
-    actual val supported = false
-    actual suspend fun requestNotifications() = false
-    actual fun show(title: String, text: String, percent: Int) = Unit
-    actual fun stop() = Unit
-    actual fun done(title: String, text: String) = Unit
-}
-
 actual object Geo {
     private var manager: CLLocationManager? = null // the system does not keep it alive
     private var delegate: Delegate? = null

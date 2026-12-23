@@ -24,24 +24,6 @@ expect object PhoneData {
     fun notifications(): List<String>
 }
 
-/** Android foreground service: keeps the app alive with a notification. Does nothing elsewhere. */
-expect object KeepAlive {
-    val supported: Boolean
-
-    /** Android 13+ asks before showing notifications. True when allowed. */
-    suspend fun requestNotifications(): Boolean
-
-    /** [percent]: 0 to 100 = bar, [PERCENT_UNKNOWN] = moving bar, [PERCENT_NO_BAR] = no bar. Starts or updates. */
-    fun show(title: String, text: String, percent: Int)
-    fun stop()
-
-    /** Separate notification that stays: "finished" or "failed". */
-    fun done(title: String, text: String)
-}
-
-const val PERCENT_UNKNOWN = -1
-const val PERCENT_NO_BAR = -2
-
 data class GeoPoint(val lat: Double, val lon: Double)
 
 /** Position of the device (GPS or network). */

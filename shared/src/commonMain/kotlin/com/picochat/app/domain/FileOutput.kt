@@ -1,5 +1,6 @@
 package com.picochat.app.domain
 
+import com.picochat.app.platform.AppShare
 import com.picochat.app.util.FilePick
 
 data class GeneratedFile(val name: String, val content: String)
@@ -58,6 +59,10 @@ object FileOutput {
     fun strip(text: String): String = text.replace(openingLoose, "```\n")
 
     /** Asks where to save. False when cancelled. */
-    suspend fun save(file: GeneratedFile): Boolean =
-        FilePick.save(file.name, FileConvert.build(file.name, file.content) ?: file.content.encodeToByteArray())
+    suspend fun save(file: GeneratedFile): Boolean = FilePick.save(file.name, bytes(file))
+
+    /** Opens the share sheet of the phone with the file. */
+    suspend fun share(file: GeneratedFile): Boolean = AppShare.file(file.name, bytes(file))
+
+    private fun bytes(file: GeneratedFile) = FileConvert.build(file.name, file.content) ?: file.content.encodeToByteArray()
 }

@@ -16,13 +16,14 @@ import com.picochat.app.data.store.BoolPref
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.NotifService
 import com.picochat.app.l10n.tr
+import com.picochat.app.platform.SystemNotifications
 import com.picochat.app.ui.navigation.NavController
 import com.picochat.app.util.platformName
 import kotlinx.coroutines.launch
 
 @Composable
 fun BackgroundPage(nav: NavController) {
-    val android = NotifService.supported
+    val android = SystemNotifications.keepsAlive
     val desktop = platformName == "desktop"
     val on = Prefs.bgSync.value || (android && (Prefs.bgAnswers.value || Prefs.notifBackground.value)) || (desktop && Prefs.bgClose.value)
 
@@ -56,7 +57,7 @@ private fun BackgroundSwitch(icon: ImageVector, key: String, pref: BoolPref, mis
         onChanged = if (missing != null) null else ({ v ->
             pref.set(v)
             // The work shows a notification on Android: ask for the right to post it.
-            if (v && NotifService.supported) scope.launch { NotifService.requestPermission() }
+            if (v && SystemNotifications.keepsAlive) scope.launch { NotifService.requestPermission() }
         }),
     )
 }
