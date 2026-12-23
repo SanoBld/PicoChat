@@ -1,7 +1,6 @@
-// Home page: the question box, the model picker and the colour block.
+// Home page: the questions to tap, the model picker and the colour block.
 (function () {
   const t = (k) => i18n.t(k);
-  const plain = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -10,43 +9,26 @@
     return n;
   };
 
-  /* ---------- The question box: answers are in the page (q.* in i18n), nothing is sent ---------- */
-  const form = document.getElementById('ask');
-  const input = document.getElementById('ask-input');
+  /* ---------- The questions to tap: answers are in the page (q.* in i18n) ---------- */
   const log = document.getElementById('ask-log');
   const chips = Array.from(document.querySelectorAll('#ask-chips .chip'));
   let run = 0; // a new question stops the previous answer
 
-  // the answer that shares the most words with the question; its own keywords count double
-  function match(question) {
-    const words = plain(question).split(/[^a-z0-9]+/).filter((w) => w.length > 2);
-    const same = (list, w) => list.some((x) => x === w || (w.length > 4 && x.length > 4 && x.slice(0, 5) === w.slice(0, 5)));
-    let best = null, top = 0;
-    chips.forEach((c) => {
-      const id = c.dataset.q;
-      const keys = plain(t('q.' + id + '.k')).split(' ');
-      const asked = plain(t('q.' + id + '.q')).split(/[^a-z0-9]+/).filter((w) => w.length > 3);
-      const score = words.reduce((n, w) => n + (same(keys, w) ? 2 : 0) + (same(asked, w) ? 1 : 0), 0);
-      if (score > top) { top = score; best = c; }
-    });
-    return top > 1 ? best : null;
-  }
-
-  function answer(question, chip) {
+  function answer(chip) {
     const mine = ++run;
-    const text = chip ? t('q.' + chip.dataset.q + '.a') : t('ask.none');
+    const text = t('q.' + chip.dataset.q + '.a');
     const q = el('p', 'ask-me');
-    q.append(el('span', '', question));
+    q.append(el('span', '', t('q.' + chip.dataset.q + '.q')));
     const a = el('div', 'ask-answer');
     const p = el('p');
-    const link = el('a', 'ask-link', t(chip ? 'ask.more' : 'ask.none_link'));
-    link.href = chip ? chip.dataset.link : 'help.html?q=' + encodeURIComponent(question);
+    const link = el('a', 'ask-link', t('ask.more'));
+    link.href = chip.dataset.link;
     a.append(p);
     log.replaceChildren(q, a);
     log.hidden = false;
     PicoFace.mood('thinking');
     const words = text.split(/(?<=\s)/);
-    const end = () => { a.append(link); PicoFace.mood(chip ? 'happy' : null); setTimeout(() => { if (mine === run) PicoFace.mood(null); }, 2400); };
+    const end = () => { a.append(link); PicoFace.mood('happy'); setTimeout(() => { if (mine === run) PicoFace.mood(null); }, 2400); };
     if (still.matches) { p.textContent = text; end(); return; }
     // the whole answer is laid out at once, then its words appear: the page does not move while it is written
     const spans = words.map((w) => { const s = el('span', 'word', w); p.append(s); return s; });
@@ -60,14 +42,7 @@
     setTimeout(step, 420);
   }
 
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();
-    const q = input.value.trim();
-    if (!q) { input.focus(); return; }
-    answer(q, match(q));
-    input.value = '';
-  });
-  chips.forEach((c) => c.addEventListener('click', () => answer(c.textContent.trim(), c)));
+  chips.forEach((c) => c.addEventListener('click', () => answer(c)));
 
   /* ---------- Which model for my device: the rule of the app (domain/ModelFit.kt) and its catalogue ----------
      need = weights + 400 MB for the engine + 100 KB for each of the 4096 tokens of a usual conversation. */
@@ -171,7 +146,7 @@
     p.textContent = t('end.soon');
   }).catch(() => {});
 
-  const texts = () => { input.placeholder = t('ask.placeholder'); log.hidden = true; pick(); colours(); };
+  const texts = () => { log.hidden = true; pick(); colours(); };
   onPage(texts);
   i18n.onChange(texts);
 })();

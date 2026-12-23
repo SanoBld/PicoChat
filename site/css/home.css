@@ -12,16 +12,11 @@ h2 { font-family: var(--font-headline); font-weight: 700; letter-spacing: -.015e
 .big-face { width: 96px; }
 .hello h1 { font-family: var(--font-headline); font-weight: 700; font-size: clamp(3.2rem, 8vw, 6rem); line-height: 1; letter-spacing: -.035em; margin-top: 1.4rem; color: var(--md-on-background); }
 .hello .lead { margin-top: 1.1rem; max-width: 34rem; font-size: clamp(1.08rem, 1.7vw, 1.28rem); line-height: 1.5; color: var(--md-on-surface-variant); text-wrap: pretty; }
-.hello .composer { margin-top: 2rem; }
-.send { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--md-primary); color: var(--md-on-primary); cursor: pointer; transition: border-radius .5s var(--spring-default), transform .35s var(--spring-fast); }
-.send .ms { font-size: 24px; }
-.send:hover { border-radius: 16px; }
-.send:active { transform: scale(1.08); }
-.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .chip { min-height: 40px; padding: 0 16px; border: 0; border-radius: 20px; background: var(--md-surface-container); color: var(--md-on-surface); font: inherit; font-size: .92rem; cursor: pointer; transition: border-radius .5s var(--spring-default), transform .35s var(--spring-fast), background-color .2s var(--effects); }
 .chip:hover { background: var(--md-secondary-container); color: var(--md-on-secondary-container); }
 .chip:active { border-radius: 12px; transform: scale(1.03); }
-.hello-main > .small { margin-top: 12px; }
+.hello-main > .ask-note { margin-top: 2rem; }
 .hello-get { margin-top: 1.6rem; }
 .hello-get > .small { margin-top: 12px; }
 .project-actions { display: flex; justify-content: flex-start; margin: 0; }
