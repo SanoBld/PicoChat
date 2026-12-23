@@ -18,8 +18,11 @@ They show the real app with a real local model answering, drawn off screen by a 
    ```
    export PICO_SHOTS=/tmp/shots PICO_TEST_GGUF=/path/to/Qwen3-4B-Instruct-2507-Q4_K_M.gguf
    export LD_LIBRARY_PATH=$PWD/desktopApp/native-libs/linux-x64
-   ./gradlew :shared:desktopTest --tests '*SiteShots*'
+   rm -rf shared/build/test-data
+   ./gradlew :shared:desktopTest --tests '*SiteShots*' --rerun
    ```
+
+   Without the `rm`, the chats of earlier takes show in the pictures. Without `--rerun`, Gradle may skip the test.
 
    `PICO_SHOTS_ONLY=table,code` takes a few scenes only, `PICO_SHOTS_LANG=en` uses another language.
 
