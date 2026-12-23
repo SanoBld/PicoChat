@@ -34,7 +34,12 @@ import androidx.compose.ui.node.DrawModifierNode
 import androidx.compose.ui.node.invalidateDraw
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.PopupPositionProvider
 import kotlinx.coroutines.launch
 
 /** How strong the "pressed" fill is. It fills the exact shape of the widget. */
@@ -156,7 +161,7 @@ fun Modifier.m3Clickable(
 fun AppTooltip(text: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     val cs = MaterialTheme.colorScheme
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        positionProvider = insideWindow(TooltipDefaults.rememberPlainTooltipPositionProvider()),
         tooltip = {
             PlainTooltip(
                 containerColor = cs.surfaceContainerHighest,
@@ -170,4 +175,15 @@ fun AppTooltip(text: String, modifier: Modifier = Modifier, content: @Composable
         modifier = modifier,
         content = content,
     )
+}
+
+/** A button near the edge of a narrow window: its tooltip moves sideways instead of being cut. */
+@Composable
+private fun insideWindow(base: PopupPositionProvider): PopupPositionProvider = remember(base) {
+    object : PopupPositionProvider {
+        override fun calculatePosition(anchorBounds: IntRect, windowSize: IntSize, layoutDirection: LayoutDirection, popupContentSize: IntSize): IntOffset {
+            val at = base.calculatePosition(anchorBounds, windowSize, layoutDirection, popupContentSize)
+            return at.copy(x = at.x.coerceIn(0, (windowSize.width - popupContentSize.width).coerceAtLeast(0)))
+        }
+    }
 }

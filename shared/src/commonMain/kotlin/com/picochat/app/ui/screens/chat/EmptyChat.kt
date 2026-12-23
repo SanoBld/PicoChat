@@ -232,7 +232,7 @@ private fun InUse(city: String?, memories: Int) {
             if (sync.enabled) {
                 val linked = devices.count { it.connected }
                 if (linked > 0) Pill(Icons.Rounded.Sync, tr("sync_pill_n", mapOf("n" to "$linked")))
-                else Pill(Icons.Rounded.SyncDisabled, tr("sync_pill_wait"), Modifier.alpha(0.55f))
+                else if (sync.open) Pill(Icons.Rounded.SyncDisabled, tr("sync_pill_wait"), Modifier.alpha(0.55f))
             }
         }
     }

@@ -19,6 +19,7 @@ object SettingsKeywords {
     val startup = listOf("écran", "screen", "accueil", "home", "ouverture", "launch", "pantalla", "bildschirm", "schermata", "tela", "экран", "画面", "屏幕", "شاشة")
     val battery = listOf("batterie", "battery", "éco", "eco", "allégé", "lite", "léger", "light mode", "performance", "fluide", "lent", "slow", "peu puissant", "low-end", "économie", "saver", "batería", "akku", "batteria", "bateria", "батарея", "バッテリー", "电池", "بطارية")
     val language = listOf("langue", "language", "français", "french", "english", "anglais", "idioma", "sprache", "lingua", "язык", "言語", "语言", "اللغة")
+    val updates = listOf("mise à jour", "update", "version", "nouveauté", "changelog", "beta", "bêta", "actualización", "aktualisierung")
     val about = listOf("à propos", "about", "contact", "crédit", "acerca de", "über", "informazioni", "sobre", "о приложении", "アプリについて", "关于", "حول")
     val toggleOled = listOf("oled", "noir pur", "pure black", "amoled", "negro puro", "reines schwarz", "nero puro", "preto puro", "чистый чёрный", "純黒", "纯黑", "أسود خالص")
     val toggleEco = listOf("éco", "eco", "batterie", "battery", "batería", "akku", "batteria", "bateria", "батарея", "バッテリー", "电池", "بطارية")
