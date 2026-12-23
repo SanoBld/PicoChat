@@ -17,8 +17,8 @@ import com.picochat.app.ui.screens.models.makerLogo
 import com.picochat.app.ui.screens.models.shortName
 import com.picochat.app.ui.screens.settings.maskToken
 import com.picochat.app.ui.screens.settings.shortTokens
-import com.picochat.app.ui.screens.voice.nextSentence
-import com.picochat.app.ui.screens.voice.speakable
+import com.picochat.app.domain.nextSentence
+import com.picochat.app.domain.speakable
 import com.picochat.app.util.localHourMinute
 import com.picochat.app.util.weekdayOf
 import kotlinx.serialization.json.Json

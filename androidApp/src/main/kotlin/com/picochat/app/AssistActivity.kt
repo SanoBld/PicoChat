@@ -17,6 +17,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class AssistActivity : ComponentActivity(), AssistHost {
     override val screenshot = AssistScreenshot.path
     override val locked = MutableStateFlow(false)
+    private var unlocking = false // the code of the phone is being asked
 
     override fun onCreate(savedInstanceState: Bundle?) {
         if (Build.VERSION.SDK_INT >= 27) {
@@ -36,6 +37,12 @@ class AssistActivity : ComponentActivity(), AssistHost {
     override fun onResume() {
         super.onResume()
         checkLock()
+    }
+
+    /** Another app or the home screen is in front: an assistant that nobody sees must not keep the microphone. */
+    override fun onStop() {
+        super.onStop()
+        if (!isChangingConfigurations && !isFinishing && !unlocking) finish()
     }
 
     private fun checkLock() {
@@ -65,8 +72,11 @@ class AssistActivity : ComponentActivity(), AssistHost {
         val keyguard = getSystemService(KeyguardManager::class.java)
         if (!keyguard.isKeyguardLocked) return open()
         // asks for the PIN or the fingerprint first
+        unlocking = true
         keyguard.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
             override fun onDismissSucceeded() = open()
+            override fun onDismissCancelled() = finish()
+            override fun onDismissError() = finish()
         })
     }
 

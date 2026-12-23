@@ -216,9 +216,15 @@ object Prefs {
     /** "tiny", "base" or "small". */
     val voiceModel = reg(StringPref("voiceModel", "base"))
     val voiceNeural = reg(BoolPref("voiceNeural", true))
+    /** "slow", "normal" or "fast". */
+    val voiceSpeed = reg(StringPref("voiceSpeed", "normal"))
+    /** Voice mode: the person can speak over the answer to stop it. */
+    val voiceBargeIn = reg(BoolPref("voiceBargeIn", false))
     val autoSpeak = reg(BoolPref("autoSpeak", false))
     /** Model of the Android assistant, "" = same as the app. */
     val assistModel = reg(StringPref("assistModel", ""))
+    /** The Android assistant says its answers and listens again, like a conversation. */
+    val assistTalk = reg(BoolPref("assistTalk", true))
 
     // Phone access (Android)
     val accContacts = reg(BoolPref("accContacts", false))

@@ -81,6 +81,8 @@ char *pico_stt_next(pico_stt *h) {
     return text ? text : strdup("");
 }
 
+int32_t pico_stt_speaking(pico_stt *h) { return SherpaOnnxVoiceActivityDetectorDetected(h->vad); }
+
 void pico_stt_reset(pico_stt *h) {
     SherpaOnnxVoiceActivityDetectorReset(h->vad);
     SherpaOnnxVoiceActivityDetectorClear(h->vad);
@@ -110,8 +112,8 @@ pico_tts *pico_tts_open(const char *model, const char *tokens, const char *data_
     return h;
 }
 
-float *pico_tts_generate(pico_tts *h, const char *text, int32_t *count, int32_t *sample_rate) {
-    const SherpaOnnxGeneratedAudio *audio = SherpaOnnxOfflineTtsGenerate(h->tts, text, 0, 1.0f);
+float *pico_tts_generate(pico_tts *h, const char *text, float speed, int32_t *count, int32_t *sample_rate) {
+    const SherpaOnnxGeneratedAudio *audio = SherpaOnnxOfflineTtsGenerate(h->tts, text, 0, speed);
     if (!audio) return NULL;
     float *samples = NULL;
     if (audio->n > 0 && (samples = malloc(sizeof(float) * (size_t)audio->n))) {

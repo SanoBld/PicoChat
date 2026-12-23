@@ -34,6 +34,7 @@ object ChatService {
     private var job: Job? = null
     private var titleJob: Job? = null
     private var idleJob: Job? = null
+    private var prepareJob: Job? = null
 
     private val _generatingChatId = MutableStateFlow<String?>(null)
     /** Id of the conversation being answered, or null. */
@@ -81,7 +82,7 @@ object ChatService {
     /**
      * Adds the message and starts the answer. Does nothing when another answer is being written or when no model
      * can answer (see [canChat]). [model]: see [canChat]. [web]: search the internet first, null = decided from the
-     * message and the settings.
+     * message and the settings. [spoken]: said in a voice conversation, the answer will be read out loud.
      */
     fun send(
         chatId: String,
@@ -89,6 +90,7 @@ object ChatService {
         files: List<Attachment> = emptyList(),
         model: String = "",
         web: Boolean? = null,
+        spoken: Boolean = false,
     ) {
         val clean = text.trim()
         val conv = ChatStore.get(chatId) ?: return
@@ -116,6 +118,7 @@ object ChatService {
             web = web ?: wantsWeb(clean, conv.messages, with),
             command = AutoCommands.apply(clean),
             memories = if (Prefs.memoryEnabled.value) memoryCommands(clean, with) else emptyList(),
+            spoken = spoken,
         )
         start(chatId, with, request, title = first && Prefs.autoTitle.value)
     }
@@ -225,9 +228,27 @@ object ChatService {
 
     /** Stops the answer and frees the memory used by the local model. */
     suspend fun release() {
+        prepareJob?.cancelAndJoin()
         job?.cancelAndJoin()
         titleJob?.cancelAndJoin()
         localEngine.unload()
+    }
+
+    /** Loads the local model before the question is asked, so that the answer starts sooner. Nothing for a cloud model. */
+    fun prepare(model: String = "") {
+        val local = (modelFor(model) as? AnswerModel.Local)?.model ?: return
+        if (_generatingChatId.value != null || prepareJob?.isActive == true || localEngine.loadedModelId == local.id) return
+        idleJob?.cancel()
+        prepareJob = scope.launch {
+            try {
+                localEngine.load(local, ModelFit.context(local), ModelManager.projectorFor(local))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // the answer itself will show the error
+            }
+            if (_generatingChatId.value == null) unloadWhenIdle()
+        }
     }
 
     /** A model takes gigabytes: they go back to the other apps when nobody has asked anything for a while. */
@@ -265,6 +286,7 @@ object ChatService {
         idleJob?.cancel()
         val engine = engineFor(model, localEngine)
         val previousTitle = titleJob
+        val followUps = Prefs.followUps.value && !request.spoken
         val work = scope.launch {
             previousTitle?.cancelAndJoin()
             AnswerPipeline(
@@ -277,10 +299,10 @@ object ChatService {
         // Also runs when the answer was stopped before it started.
         work.invokeOnCompletion { error ->
             _generatingChatId.value = null
-            if (error == null && (title || Prefs.followUps.value)) {
+            if (error == null && (title || followUps)) {
                 titleJob = scope.launch {
                     if (title) writeTitle(chatId, engine)
-                    if (Prefs.followUps.value) writeFollowUps(chatId, answerId, engine)
+                    if (followUps) writeFollowUps(chatId, answerId, engine)
                 }
             }
             unloadWhenIdle()

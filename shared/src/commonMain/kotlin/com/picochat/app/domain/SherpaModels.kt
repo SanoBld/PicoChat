@@ -36,8 +36,11 @@ import okio.buffer
 object SherpaModels {
     private const val BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
     private const val ASR = "sherpa-onnx-whisper-tiny"
+    private const val PRECISE = "sherpa-onnx-whisper-base"
     private const val READY = ".ok"
     const val ASR_KEY = "asr"
+    /** The bigger recognition model: fewer mistakes, a little slower. Used as soon as it is there. */
+    const val PRECISE_KEY = "asr-base"
     private val voices = mapOf(
         "fr" to "vits-piper-fr_FR-siwis-medium",
         "en" to "vits-piper-en_US-lessac-medium",
@@ -87,14 +90,15 @@ object SherpaModels {
     private fun isReady(name: String) = Disk.exists(folder(name) + "/" + READY)
     private fun voiceName(lang: String) = voices[lang] ?: voices.getValue("en")
 
-    fun hasAsr(): Boolean = supported && Disk.exists(vadPath()) && isReady(ASR)
+    fun hasAsr(): Boolean = supported && Disk.exists(vadPath()) && (isReady(ASR) || isReady(PRECISE))
+    fun hasPreciseAsr(): Boolean = supported && Disk.exists(vadPath()) && isReady(PRECISE)
     fun hasVoice(lang: String): Boolean = supported && isReady(voiceName(lang))
 
     /** Space used by all the voice models, in bytes. */
     fun totalBytes(): Long = Disk.fs.listRecursively(root().toPath()).sumOf { Disk.fs.metadataOrNull(it)?.size ?: 0L }
 
     fun deleteAsr() {
-        Disk.fs.deleteRecursively(folder(ASR).toPath())
+        for (name in listOf(ASR, PRECISE)) Disk.fs.deleteRecursively(folder(name).toPath())
         Disk.delete(vadPath())
     }
 
@@ -108,12 +112,15 @@ object SherpaModels {
         return folder(name) + "/" + file
     }
 
-    internal fun asrFiles() = SttFiles(
-        vad = vadPath(),
-        encoder = find(ASR, "encoder.int8.onnx"),
-        decoder = find(ASR, "decoder.int8.onnx"),
-        tokens = find(ASR, "tokens.txt"),
-    )
+    internal fun asrFiles(): SttFiles {
+        val name = if (isReady(PRECISE)) PRECISE else ASR
+        return SttFiles(
+            vad = vadPath(),
+            encoder = find(name, "encoder.int8.onnx"),
+            decoder = find(name, "decoder.int8.onnx"),
+            tokens = find(name, "tokens.txt"),
+        )
+    }
 
     internal class VoiceFiles(val model: String, val tokens: String, val dataDir: String)
 
@@ -123,7 +130,12 @@ object SherpaModels {
     }
 
     /** Downloads the speech recognition if needed. Throws when the download fails. */
-    suspend fun ensureAsr() = working(ASR_KEY, ::hasAsr) {
+    suspend fun ensureAsr() = asr(ASR_KEY, ASR, ::hasAsr)
+
+    /** The same with the bigger model. */
+    suspend fun ensurePreciseAsr() = asr(PRECISE_KEY, PRECISE, ::hasPreciseAsr)
+
+    private suspend fun asr(key: String, name: String, ready: () -> Boolean) = working(key, ready) {
         if (!Disk.exists(vadPath())) {
             _label.value = "VAD"
             val part = vadPath() + ".part"
@@ -131,7 +143,7 @@ object SherpaModels {
             Disk.fs.atomicMove(part.toPath(), vadPath().toPath())
         }
         // The archive also holds the bigger float model and test sounds: they are not used.
-        pack("asr-models", ASR, 0.02f) { it.endsWith(".int8.onnx") || it.endsWith("tokens.txt") }
+        pack("asr-models", name, 0.02f) { it.endsWith(".int8.onnx") || it.endsWith("tokens.txt") }
     }
 
     /** Downloads the natural voice of a language if needed. Throws when the download fails. */

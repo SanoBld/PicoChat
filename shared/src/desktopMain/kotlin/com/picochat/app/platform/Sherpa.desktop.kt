@@ -64,6 +64,8 @@ actual class SherpaRecognizer actual constructor(files: SttFiles, lang: String) 
             .build(),
     )
 
+    actual val speaking: Boolean get() = vad.isSpeechDetected
+
     actual fun accept(samples: FloatArray): List<String> {
         vad.acceptWaveform(samples)
         return drain()
@@ -113,8 +115,8 @@ actual class SherpaSynth actual constructor(model: String, tokens: String, dataD
             .build(),
     )
 
-    actual fun generate(text: String): SynthAudio? {
-        val a = tts.generate(text, 0, 1f)
+    actual fun generate(text: String, speed: Float): SynthAudio? {
+        val a = tts.generate(text, 0, speed)
         return if (a.samples.isEmpty()) null else SynthAudio(a.samples, a.sampleRate)
     }
 

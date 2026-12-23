@@ -25,6 +25,8 @@ object VoiceDownloads {
 
     /** Key of the speech recognition. The key of a voice is its language code. */
     const val ASR = "asr"
+    /** Key of the more precise recognition. */
+    const val PRECISE = SherpaModels.PRECISE_KEY
 
     private val _tasks = MutableStateFlow<Map<String, Task>>(emptyMap())
     /** By key. A finished item leaves the map. The share done of the running one is [SherpaModels.progress]. */
@@ -34,7 +36,11 @@ object VoiceDownloads {
     private val turn = Mutex() // one at a time, in the order they were asked
     private val jobs = mutableMapOf<String, Job>()
 
-    fun isReady(key: String): Boolean = if (key == ASR) SherpaModels.hasAsr() else SherpaModels.hasVoice(key)
+    fun isReady(key: String): Boolean = when (key) {
+        ASR -> SherpaModels.hasAsr()
+        PRECISE -> SherpaModels.hasPreciseAsr()
+        else -> SherpaModels.hasVoice(key)
+    }
 
     /** Does nothing when it is already waiting or running. */
     fun start(key: String) {
@@ -46,7 +52,11 @@ object VoiceDownloads {
                 currentCoroutineContext().ensureActive()
                 _tasks.update { it + (key to Task(State.RUNNING)) }
                 val failure = try {
-                    if (key == ASR) SherpaModels.ensureAsr() else SherpaModels.ensureVoice(key)
+                    when (key) {
+                        ASR -> SherpaModels.ensureAsr()
+                        PRECISE -> SherpaModels.ensurePreciseAsr()
+                        else -> SherpaModels.ensureVoice(key)
+                    }
                     null
                 } catch (e: CancellationException) {
                     currentCoroutineContext().ensureActive() // cancelled from here: [cancel] has removed the item

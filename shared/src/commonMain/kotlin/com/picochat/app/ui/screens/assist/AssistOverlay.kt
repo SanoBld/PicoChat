@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -52,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -74,6 +76,7 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.keepScreenOn
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -97,7 +100,10 @@ import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.DeviceData
 import com.picochat.app.domain.FileOutput
 import com.picochat.app.domain.ModelManager
+import com.picochat.app.domain.VoiceCommands
 import com.picochat.app.domain.VoiceInput
+import com.picochat.app.domain.VoiceService
+import com.picochat.app.domain.VoiceTalk
 import com.picochat.app.l10n.tr
 import com.picochat.app.platform.AssistHost
 import com.picochat.app.ui.components.AssistGlow
@@ -123,8 +129,9 @@ import com.picochat.app.util.nowMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -139,6 +146,10 @@ private enum class AssistPhase { Listening, Thinking, Answered }
 
 /** Longest side of the circled picture sent to the AI. */
 private const val MAX_CROP = 1280
+
+/** Time to start speaking: when the card opens, then after each answer. */
+private const val FIRST_PATIENCE_MS = 15_000L
+private const val NEXT_PATIENCE_MS = 8_000L
 
 /** Cuts [area] (fractions of the picture, 0 to 1) out of the screenshot, at most [MAX_CROP] px on its long side. */
 private fun crop(shot: ImageBitmap, area: Rect): ImageBitmap {
@@ -156,7 +167,7 @@ private fun crop(shot: ImageBitmap, area: Rect): ImageBitmap {
 }
 
 /** The question being asked, by voice or by text, and what was circled on the screen. */
-private class AssistState(private val scope: CoroutineScope) {
+private class AssistState(private val scope: CoroutineScope, private val onGoodbye: () -> Unit) {
     val chatId = ChatStore.create().id
     var phase by mutableStateOf(AssistPhase.Listening)
         private set
@@ -178,6 +189,10 @@ private class AssistState(private val scope: CoroutineScope) {
     var closing = false
     private var cropSent = false
 
+    private var voice: Job? = null
+    private val talk = VoiceTalk(chatId) { model }
+    val voicePhase = talk.phase
+
     val micOn get() = phase == AssistPhase.Listening && !typing && !micFailed
 
     /** The model of the setting if it still exists, else the one of the app. */
@@ -193,75 +208,92 @@ private class AssistState(private val scope: CoroutineScope) {
         Prefs.assistModel.set(id)
     }
 
-    fun listen() = scope.launch {
-        field = ""
-        phase = AssistPhase.Listening
-        typing = false
-        micFailed = false
-        val ok = VoiceInput.start()
-        // The person started writing while the engine was still loading: the microphone must not stay on.
-        if (typing || closing) return@launch VoiceInput.cancel()
-        if (!ok) {
-            micFailed = true
-            return@launch
+    /** Opens the microphone. With the "conversation" setting, answers are read out loud and it listens again after each one. */
+    fun listen() {
+        voice?.cancel()
+        voice = scope.launch {
+            launch { if (Prefs.assistTalk.value) talk.prepare() else ChatService.prepare(model) }
+            converse()
         }
-        sendAfterSilence()
     }
 
-    /** Sends by itself after a short silence, once something was said. */
-    private suspend fun sendAfterSilence() {
-        var last = ""
-        var changed = nowMillis()
-        while (micOn && !closing) {
-            delay(200)
-            val now = VoiceInput.transcript.value.trim()
-            if (now != last) {
-                last = now
-                changed = nowMillis()
+    private suspend fun converse() {
+        while (true) {
+            field = ""
+            phase = AssistPhase.Listening
+            typing = false
+            micFailed = false
+            when (val said = talk.listen(if (question.isEmpty()) FIRST_PATIENCE_MS else NEXT_PATIENCE_MS)) {
+                VoiceTalk.Heard.Unavailable -> micFailed = true
+                // Nobody goes on: the last answer stays on screen, the microphone button starts again.
+                VoiceTalk.Heard.Silence -> if (question.isEmpty()) micFailed = true else phase = AssistPhase.Answered
+                is VoiceTalk.Heard.Words -> {
+                    if (VoiceCommands.isGoodbye(said.text)) return onGoodbye()
+                    if (said.text.isEmpty() && cropPath.takeUnless { cropSent } == null) continue
+                    phase = AssistPhase.Thinking
+                    val aloud = Prefs.assistTalk.value
+                    if (ask(said.text, aloud) && aloud) continue
+                }
             }
-            if (now.isNotEmpty() && !VoiceInput.loading.value && nowMillis() - changed > 2000) return send()
+            return
         }
     }
 
     /** The person taps the field: stop the microphone, keep what was already heard. */
     fun startTyping() {
         if (typing || phase == AssistPhase.Thinking) return
+        voice?.cancel()
         field = if (phase == AssistPhase.Answered) "" else field.ifBlank { VoiceInput.transcript.value }
         typing = true
         phase = AssistPhase.Listening
-        scope.launch { VoiceInput.cancel() }
+        scope.launch { talk.close() }
     }
 
     fun send() {
         if (phase == AssistPhase.Thinking) return
+        if (micOn) return talk.finishTurn()
         phase = AssistPhase.Thinking
-        scope.launch { ask() }
+        scope.launch { ask(field, aloud = false) }
     }
 
-    private suspend fun ask() {
-        if (!typing) {
-            VoiceInput.stop() // the last words arrive while it closes
-            field = VoiceInput.transcript.value
-        }
+    /** Stops the answer being read, then listens again. */
+    fun interrupt() = talk.interrupt()
+
+    /** Asks and waits for the answer. False when nothing was sent. */
+    private suspend fun ask(words: String, aloud: Boolean): Boolean {
         val picture = cropPath.takeUnless { cropSent }
-        val text = field.trim().ifEmpty { if (picture != null) tr("assist_lens_q") else "" }
+        val text = words.trim().ifEmpty { if (picture != null) tr("assist_lens_q") else "" }
         if (text.isEmpty()) {
-            if (typing) phase = AssistPhase.Listening else listen()
-            return
+            phase = AssistPhase.Listening
+            return false
         }
         if (picture != null && !ensureVision()) {
             M3Overlay.toast(tr("assist_need_vision"))
-            return backToField(text)
+            backToField(text)
+            return false
         }
-        val before = ChatStore.get(chatId)?.messages?.size ?: 0
+        val files = listOfNotNull(picture?.let { Attachment("screen.png", "", imagePath = it) })
+        val before = question
         question = text
         field = ""
-        ChatService.send(chatId, text, listOfNotNull(picture?.let { Attachment("screen.png", "", imagePath = it) }), model)
-        // Nothing was sent: no model ready, or the AI is busy with another chat.
-        if ((ChatStore.get(chatId)?.messages?.size ?: 0) == before) return backToField(text)
         if (picture != null) cropSent = true
+        val sent = if (aloud) {
+            talk.answer(text, files)
+        } else {
+            val count = ChatStore.get(chatId)?.messages?.size ?: 0
+            ChatService.send(chatId, text, files, model)
+            (ChatStore.get(chatId)?.messages?.size ?: 0) > count
+        }
+        // No model ready, or the AI is busy with another chat.
+        if (!sent) {
+            question = before
+            if (picture != null) cropSent = false
+            backToField(text)
+            return false
+        }
         typing = false
         awaitAnswer()
+        return true
     }
 
     private fun backToField(text: String) {
@@ -274,6 +306,14 @@ private class AssistState(private val scope: CoroutineScope) {
         ChatService.generatingChatId.first { it != chatId }
         ChatStore.flush() // kept in the history of the app
         phase = AssistPhase.Answered
+    }
+
+    /** The card closes: nothing may go on listening or speaking. */
+    suspend fun stop() {
+        voice?.cancel()
+        talk.interrupt()
+        VoiceInput.release()
+        VoiceService.release()
     }
 
     fun retry() {
@@ -353,7 +393,8 @@ fun AssistOverlay(host: AssistHost) {
     val s = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val focus = LocalFocusManager.current
-    val state = remember { AssistState(scope) }
+    val leave = remember { mutableStateOf({}) }
+    val state = remember { AssistState(scope) { leave.value() } }
     val eco = Prefs.ecoMode.value
     val enter = remember { Animatable(if (eco) 1f else 0f) }
     val glow = remember { Animatable(0f) }
@@ -375,8 +416,13 @@ fun AssistOverlay(host: AssistHost) {
         if (!state.typing && !state.closing) state.listen()
     }
 
+    // The window can also be closed by Android, without the closing animation.
+    DisposableEffect(state) {
+        onDispose { CoroutineScope(SupervisorJob() + Dispatchers.Default).launch { state.stop() } }
+    }
+
     suspend fun freeMemory() {
-        VoiceInput.release()
+        state.stop()
         ChatService.release()
         ChatStore.flush()
     }
@@ -399,6 +445,7 @@ fun AssistOverlay(host: AssistHost) {
             host.close()
         }
     }
+    leave.value = ::close
 
     fun openApp() {
         if (state.closing) return
@@ -411,7 +458,7 @@ fun AssistOverlay(host: AssistHost) {
 
     PlatformBackHandler(true) { close() }
 
-    Box(Modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize().keepScreenOn()) {
         Crossfade(state.shot.takeIf { state.selecting }, animationSpec = tween(if (eco) 0 else 320), label = "lens") { shot ->
             if (shot != null) LensSelect(shot, tr("assist_lens_hint"), onDone = state::circled, onCancel = state::cancelCircle)
         }
@@ -518,8 +565,9 @@ private fun SmallButton(icon: ImageVector, label: String, onClick: () -> Unit) {
 /** Voice waves while listening, then the question with its answer. */
 @Composable
 private fun Body(state: AssistState) {
-    if (state.micOn) return ListeningView()
-    if (state.phase == AssistPhase.Listening) return
+    // In a conversation the last answer stays above the waves.
+    if (state.micOn && state.question.isEmpty()) return ListeningView()
+    if (state.question.isEmpty() || (state.phase == AssistPhase.Listening && !state.micOn)) return
     val s = MaterialTheme.colorScheme
     val t = MaterialTheme.typography
     val chats by ChatStore.chats.collectAsState()
@@ -536,6 +584,7 @@ private fun Body(state: AssistState) {
             }
             else -> Answer(if (writing == state.chatId) reply.text else FileOutput.hide(reply.text))
         }
+        if (state.micOn) ListeningView()
     }
 }
 
@@ -577,6 +626,7 @@ private fun ListeningView() {
 @Composable
 private fun InputRow(state: AssistState) {
     val s = MaterialTheme.colorScheme
+    val voice by state.voicePhase.collectAsState()
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         TextField(
             value = state.field,
@@ -598,6 +648,7 @@ private fun InputRow(state: AssistState) {
             ),
         )
         when {
+            voice == VoiceTalk.Phase.Speaking -> RoundButton(Icons.Rounded.Stop, tr("voice_stop"), filled = true, onClick = state::interrupt)
             state.phase == AssistPhase.Thinking -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { ThinkingDots() }
             state.micOn -> RoundButton(Icons.Rounded.ArrowUpward, tr("assist_send"), filled = true, pulse = true, onClick = state::send)
             else -> {

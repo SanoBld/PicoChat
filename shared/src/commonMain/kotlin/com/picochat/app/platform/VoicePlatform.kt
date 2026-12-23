@@ -2,8 +2,8 @@ package com.picochat.app.platform
 
 /** The voice of the system (Android TTS, Apple speech, Windows SAPI, Linux speech-dispatcher). */
 expect object SystemTts {
-    /** Reads [text] and returns at the end. False when this device has no system voice. */
-    suspend fun speak(text: String, lang: String): Boolean
+    /** Reads [text] and returns at the end. [speed]: 1 = normal. False when this device has no system voice. */
+    suspend fun speak(text: String, lang: String, speed: Float = 1f): Boolean
     fun stop()
 }
 
@@ -29,8 +29,11 @@ expect object SystemStt {
 
 /** Microphone, as 16 kHz mono samples between -1 and 1. */
 expect class MicRecorder() {
-    /** Asks the permission and starts. [onAudio] is called on a background thread. */
-    suspend fun start(onAudio: (FloatArray) -> Unit): Boolean
+    /**
+     * Asks the permission and starts. [onAudio] is called on a background thread. [cancelEcho]: the app is speaking at the
+     * same time, the system removes its voice from the sound when it can.
+     */
+    suspend fun start(cancelEcho: Boolean = false, onAudio: (FloatArray) -> Unit): Boolean
     fun stop()
 }
 
@@ -54,6 +57,8 @@ expect object SherpaRuntime {
 
 /** Voice detector + Whisper. Not thread safe: always call it from the same coroutine. */
 expect class SherpaRecognizer(files: SttFiles, lang: String) {
+    /** Someone is speaking at the end of the audio given so far. */
+    val speaking: Boolean
     /** Gives audio, returns the phrases that just ended. */
     fun accept(samples: FloatArray): List<String>
     /** Decodes what is left. */
@@ -66,8 +71,8 @@ class SynthAudio(val samples: FloatArray, val sampleRate: Int)
 
 /** Piper neural voice. Not thread safe. */
 expect class SherpaSynth(model: String, tokens: String, dataDir: String) {
-    /** Null when the sentence could not be read. */
-    fun generate(text: String): SynthAudio?
+    /** Null when the sentence could not be read. [speed]: 1 = normal, 2 = twice as fast. */
+    fun generate(text: String, speed: Float = 1f): SynthAudio?
     fun close()
 }
 
