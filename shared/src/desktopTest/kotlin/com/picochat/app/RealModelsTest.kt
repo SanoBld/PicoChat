@@ -3,7 +3,11 @@ package com.picochat.app
 import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.model.InstalledModel
+import com.picochat.app.domain.CorePrompt
 import com.picochat.app.domain.SherpaModels
+import com.picochat.app.domain.WebPages
+import com.picochat.app.domain.WebResult
+import com.picochat.app.domain.WebSearch
 import com.picochat.app.engine.GenerationOptions
 import com.picochat.app.engine.createEngine
 import com.picochat.app.platform.MIC_SAMPLE_RATE
@@ -71,5 +75,23 @@ class RealModelsTest {
         assertTrue(engine.generate(history, GenerationOptions(maxTokens = 8)).toList().isNotEmpty())
         engine.unload()
         assertNull(engine.loadedModelId)
+    }
+
+    /** Same model: the answer must come from the web page, not from what the model believes. */
+    @Test
+    fun localModelReadsWebResults() = runBlocking {
+        val path = System.getenv("PICO_TEST_GGUF") ?: return@runBlocking
+        val engine = createEngine()
+        engine.load(InstalledModel(id = "test", path = path, fileName = File(path).name, sizeBytes = File(path).length()), 2048)
+        val question = "How tall is the Brenn tower?"
+        val lines = listOf("The Brenn tower is in the town of Brenn and was opened in 1987 by the mayor.", "The tower is 347 metres tall.")
+        val page = WebResult("Brenn tower", "", "https://brenn.org/", passages = WebPages.passages(lines, question, 500, "Brenn tower"))
+        val history = listOf(
+            ChatMessage(role = ChatRole.SYSTEM, text = CorePrompt.build(compact = true, hasResults = true, localRepo = "qwen3")),
+            ChatMessage(role = ChatRole.USER, text = question, context = WebSearch.format(listOf(page), 800) + "\n\n" + CorePrompt.webRules(small = true)),
+        )
+        val answer = engine.generate(history, GenerationOptions(temperature = 0f, maxTokens = 200)).toList().joinToString("")
+        engine.unload()
+        assertTrue("347" in answer, answer)
     }
 }
