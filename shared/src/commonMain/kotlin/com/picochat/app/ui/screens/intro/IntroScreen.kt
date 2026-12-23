@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
@@ -38,31 +39,34 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ArrowForward
+import androidx.compose.material.icons.rounded.AirplanemodeActive
+import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.BrightnessAuto
-import androidx.compose.material.icons.rounded.ChatBubble
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.LightMode
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PersonOff
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhonelinkLock
-import androidx.compose.material.icons.rounded.RocketLaunch
+import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sms
 import androidx.compose.material.icons.rounded.Sync
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -94,17 +98,15 @@ import com.picochat.app.core.PlatformCaps
 import com.picochat.app.core.SupportedLocales
 import com.picochat.app.core.rememberHaptics
 import com.picochat.app.core.tx
-import com.picochat.app.data.model.formatBytes
-import com.picochat.app.data.model.recommendedModels
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.collectAsState
 import com.picochat.app.data.sync.SyncCategory
 import com.picochat.app.data.sync.SyncService
 import com.picochat.app.domain.DeviceData
-import com.picochat.app.domain.DownloadState
-import com.picochat.app.domain.ModelManager
+import com.picochat.app.domain.LocationService
 import com.picochat.app.domain.NotifService
+import com.picochat.app.domain.SherpaModels
 import com.picochat.app.domain.WebSearch
 import com.picochat.app.l10n.tr
 import com.picochat.app.platform.PhoneSource
@@ -116,11 +118,8 @@ import com.picochat.app.ui.components.M3CookieBadge
 import com.picochat.app.ui.components.M3LabelButton
 import com.picochat.app.ui.components.M3LinearProgress
 import com.picochat.app.ui.components.M3Overlay
-import com.picochat.app.ui.components.M3PressCard
 import com.picochat.app.ui.components.PicoFace
 import com.picochat.app.ui.navigation.PlatformBackHandler
-import com.picochat.app.ui.screens.models.TaskProgress
-import com.picochat.app.ui.screens.models.errorText
 import com.picochat.app.ui.screens.settings.SettingField
 import com.picochat.app.ui.screens.settings.SettingTile
 import com.picochat.app.ui.screens.settings.SettingsSection
@@ -130,23 +129,30 @@ import com.picochat.app.ui.screens.settings.categoryRows
 import com.picochat.app.ui.theme.AccentSwatches
 import com.picochat.app.ui.theme.LocalReducedMotion
 import com.picochat.app.ui.theme.m3Clickable
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.put
 
-private enum class IntroStep { Welcome, Privacy, Style, About, Access, Sync, Model, Ready }
+private enum class IntroStep { Welcome, Features, Privacy, Style, About, Web, Access, Model, Voice, Sync, Ready }
 
 /**
- * First launch: welcome and language, privacy, style, about you, access to the phone, sync, first model, ready.
+ * First launch: welcome and language, what the app does, privacy, style, about you, Internet, access to the
+ * phone, first model, voices, sync, ready. Every download is optional and goes on behind the tour.
  * Choices are saved at once. What the person wrote about themselves is saved when the tour closes, skipped or not.
  */
 @Composable
 fun IntroScreen(onDone: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val reduced = LocalReducedMotion.current
-    // Only a phone has contacts, messages and a calendar to share.
-    val steps = remember { IntroStep.entries.filter { it != IntroStep.Access || DeviceData.supported } }
+    val steps = remember {
+        IntroStep.entries.filter {
+            when (it) {
+                IntroStep.Access -> DeviceData.supported // only a phone has contacts, messages and a calendar to share
+                IntroStep.Voice -> SherpaModels.supported
+                else -> true
+            }
+        }
+    }
     var page by rememberSaveable { mutableStateOf(0) }
     var name by rememberSaveable { mutableStateOf(Prefs.userName.value) }
     var work by rememberSaveable { mutableStateOf("") }
@@ -181,7 +187,8 @@ fun IntroScreen(onDone: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("${page + 1}/${steps.size}", color = scheme.onSurfaceVariant, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(10.dp))
+                Box(Modifier.weight(1f)) { DownloadsPill() }
                 if (page < steps.lastIndex) {
                     M3LabelButton(label = tr("intro_skip"), onClick = { finish() }, kind = M3ButtonKind.Text, height = 40.dp)
                 }
@@ -203,12 +210,15 @@ fun IntroScreen(onDone: () -> Unit) {
             ) { index ->
                 when (steps[index]) {
                     IntroStep.Welcome -> WelcomeStep()
+                    IntroStep.Features -> FeaturesStep()
                     IntroStep.Privacy -> PrivacyStep()
                     IntroStep.Style -> StyleStep()
                     IntroStep.About -> AboutStep(name, { name = it }, work, { work = it }, likes, { likes = it }, instructions, { instructions = it })
+                    IntroStep.Web -> WebStep()
                     IntroStep.Access -> AccessStep()
-                    IntroStep.Sync -> SyncStep()
                     IntroStep.Model -> ModelStep()
+                    IntroStep.Voice -> VoiceStep()
+                    IntroStep.Sync -> SyncStep()
                     IntroStep.Ready -> ReadyStep()
                 }
             }
@@ -257,6 +267,20 @@ private fun WelcomeStep() {
     }
 }
 
+/** What the app can do, before any choice. */
+@Composable
+private fun FeaturesStep() {
+    Step(Icons.Rounded.AutoAwesome, tr("intro_f_t"), tr("intro_f_s")) {
+        SettingsSection("") {
+            point(Icons.Rounded.AirplanemodeActive, "intro_f_chat_t", "intro_f_chat_s")
+            point(Icons.Rounded.Mic, "intro_f_voice_t", "intro_f_voice_s")
+            point(Icons.Rounded.AttachFile, "intro_f_files_t", "intro_f_files_s")
+            point(Icons.Rounded.TravelExplore, "intro_f_web_t", "intro_f_web_s")
+            point(Icons.Rounded.Psychology, "intro_f_mem_t", "intro_f_mem_s")
+        }
+    }
+}
+
 @Composable
 private fun PrivacyStep() {
     Step(Icons.Rounded.Lock, tr("intro2_t"), tr("intro2_s")) {
@@ -268,7 +292,7 @@ private fun PrivacyStep() {
     }
 }
 
-private fun SettingsSectionScope.point(icon: ImageVector, title: String, text: String) = row {
+internal fun SettingsSectionScope.point(icon: ImageVector, title: String, text: String) = row {
     SettingTile(title = tr(title), subtitle = tr(text), icon = icon)
 }
 
@@ -280,7 +304,7 @@ private fun Chips(options: List<Pair<String, String>>, selected: String, onSelec
     }
 }
 
-/** Optional answers that go to the memory, and the search engine. */
+/** Optional answers that go to the memory, and the length of the answers. */
 @Composable
 private fun AboutStep(
     name: String, onName: (String) -> Unit,
@@ -299,10 +323,31 @@ private fun AboutStep(
         Spacer(Modifier.height(12.dp))
         M3LabelButton(tr("im_btn"), { importing = true }, kind = M3ButtonKind.Tonal, icon = Icons.Rounded.AutoAwesome, height = 48.dp)
         Spacer(Modifier.height(20.dp))
+        Label(tr("answer_len"))
+        Chips(listOf("auto", "short", "medium", "long").map { it to tr("len_$it") }, Prefs.answerLength.value) { Prefs.answerLength.set(it) }
+    }
+    if (importing) ImportMemorySheet { importing = false }
+}
+
+/** When the assistant may go online, with which search engine, and whether it knows where the person is. */
+@Composable
+private fun WebStep() {
+    val scope = rememberCoroutineScope()
+    Step(Icons.Rounded.TravelExplore, tr("intro_web_t"), tr("intro_web_s")) {
+        OnbSwitch(tr("ctx_web_auto"), Prefs.webAuto.value, { Prefs.webAuto.set(it) }, icon = Icons.Rounded.Search, sub = tr("ctx_web_auto_sub"))
+        OnbSwitch(tr("cs_web_ask"), Prefs.webAsk.value, { Prefs.webAsk.set(it) }, icon = Icons.Rounded.Public, sub = tr("cs_web_ask_sub"))
+        OnbSwitch(
+            tr("ctx_location"), Prefs.locationEnabled.value,
+            { on ->
+                Prefs.locationEnabled.set(on)
+                if (on) scope.launch { LocationService.refresh() } else LocationService.clear()
+            },
+            icon = Icons.Rounded.LocationOn, sub = tr("ctx_location_sub"),
+        )
+        Spacer(Modifier.height(20.dp))
         Label(tr("engine_title"))
         Chips(WebSearch.engines.toList(), Prefs.searchEngine.value) { Prefs.searchEngine.set(it) }
     }
-    if (importing) ImportMemorySheet { importing = false }
 }
 
 /** What the assistant may read on the phone. Everything starts off. */
@@ -362,7 +407,7 @@ private fun SyncStep() {
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(text, Modifier.padding(start = 4.dp, top = 12.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
@@ -431,74 +476,9 @@ private fun StyleStep() {
     }
 }
 
-/** Offers the smallest recommended model so a first chat works right away. */
-@Composable
-private fun ModelStep() {
-    val installed by ModelManager.installed.collectFlowAsState()
-    val tasks by ModelManager.tasks.collectFlowAsState()
-    val scope = rememberCoroutineScope()
-    val model = remember { recommendedModels.minBy { it.approxMb } }
-    val all = tasks.values.filter { it.repo == model.repo }
-    val task = all.firstOrNull { it.state != DownloadState.FAILED }
-    val done = installed.any { it.repo == model.repo }
-    var error by remember { mutableStateOf<String?>(null) }
-    var starting by remember { mutableStateOf(false) }
-    Step(Icons.Rounded.CloudDownload, tr("intro3_t"), tr("intro3_s")) {
-        M3PressCard {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(model.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text(
-                    "${tr(model.blurbKey)} · ${model.params} · ~${formatBytes(model.approxMb * 1024L * 1024L)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                when {
-                    done -> M3Chip(tr("intro3_done"), selected = true, onSelected = null, icon = Icons.Rounded.Check)
-                    task != null -> TaskProgress(task)
-                    else -> M3LabelButton(
-                        tr("intro3_download"),
-                        kind = M3ButtonKind.Tonal,
-                        icon = Icons.Rounded.Download,
-                        expand = true,
-                        loading = starting,
-                        onClick = {
-                            error = null
-                            if (!starting) scope.launch {
-                                starting = true
-                                try {
-                                    ModelManager.downloadDefault(model.repo)
-                                } catch (e: CancellationException) {
-                                    throw e
-                                } catch (e: Exception) {
-                                    error = errorText(e)
-                                } finally {
-                                    starting = false
-                                }
-                            }
-                        },
-                    )
-                }
-                val problem = error ?: all.firstOrNull()?.takeIf { task == null && !done }?.let { errorText(it.error) }
-                if (problem != null) Text(problem, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            }
-        }
-        Hint(tr("intro3_later"))
-    }
-}
-
-@Composable
-private fun ReadyStep() {
-    Step(Icons.Rounded.RocketLaunch, tr("intro4_t"), tr("intro4_s")) {
-        SettingsSection("") {
-            point(Icons.Rounded.ChatBubble, "intro4_a_t", "intro4_a_s")
-            point(Icons.Rounded.Tune, "intro4_b_t", "intro4_b_s")
-        }
-    }
-}
-
 /** Fade and slide-up entrance. */
 @Composable
-private fun OnbReveal(delayMs: Int = 0, content: @Composable () -> Unit) {
+internal fun OnbReveal(delayMs: Int = 0, content: @Composable () -> Unit) {
     val reduced = LocalReducedMotion.current
     val progress = remember { Animatable(if (reduced) 1f else 0f) }
     LaunchedEffect(Unit) {
@@ -519,7 +499,7 @@ private fun OnbReveal(delayMs: Int = 0, content: @Composable () -> Unit) {
 
 /** Scaffold of one step: a header card, then the content. */
 @Composable
-private fun Step(
+internal fun Step(
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -580,7 +560,7 @@ private fun Label(text: String) {
 
 /** Switch tile used by every step. */
 @Composable
-private fun OnbSwitch(
+internal fun OnbSwitch(
     title: String,
     value: Boolean,
     onChange: (Boolean) -> Unit,
