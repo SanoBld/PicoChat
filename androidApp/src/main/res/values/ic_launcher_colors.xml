@@ -1,4 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Colours of the main LastStats icon -->
 <resources>
-    <color name="pico_icon_bg">#0F766E</color>
+    <color name="pico_icon_bg">#000000</color>
+    <color name="pico_icon_eyes">#F5F5F5</color>
+    <color name="pico_icon_smile">#FF2020</color>
 </resources>

@@ -146,12 +146,16 @@ kotlin {
                 implementation("com.k2fsa.sherpa:sherpa-onnx:${libs.versions.sherpa.get()}@jar") // offline voice
                 sherpaNative()?.let { runtimeOnly("com.k2fsa.sherpa:$it:${libs.versions.sherpa.get()}@jar") }
                 implementation(libs.coroutines.swing)
+                implementation(libs.compose.backhandler) // Escape
                 implementation(libs.pdfbox)
             }
         }
         // Android + desktop: the engine is named in code (see Http.kt), the CIO one is for device sync only
         named("jvmCommonMain") { dependencies { implementation(libs.ktor.okhttp) } }
-        iosMain.dependencies { implementation(libs.ktor.darwin) }
+        iosMain.dependencies {
+            implementation(libs.ktor.darwin)
+            implementation(libs.compose.backhandler) // swipe from the edge
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
             implementation(libs.coroutines.test)

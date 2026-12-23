@@ -77,14 +77,15 @@ object ChatService {
 
     /**
      * Adds the message and starts the answer. Does nothing when another answer is being written or when no model
-     * can answer (see [canChat]). [model]: see [canChat]. [web]: search the internet first.
+     * can answer (see [canChat]). [model]: see [canChat]. [web]: search the internet first, null = decided from the
+     * message and the settings.
      */
     fun send(
         chatId: String,
         text: String,
         files: List<Attachment> = emptyList(),
         model: String = "",
-        web: Boolean = Prefs.webSearch.value || (Prefs.webAuto.value && WebIntent.needsWeb(text)),
+        web: Boolean? = null,
     ) {
         val clean = text.trim()
         val conv = ChatStore.get(chatId) ?: return
@@ -109,11 +110,16 @@ object ChatService {
         val request = AnswerRequest(
             query = clean,
             files = files,
-            web = web,
+            web = web ?: wantsWeb(clean, conv.messages, with),
             command = AutoCommands.apply(clean),
             memories = if (Prefs.memoryEnabled.value) memoryCommands(clean) else emptyList(),
         )
         start(chatId, with, request, title = first && Prefs.autoTitle.value)
+    }
+
+    private fun wantsWeb(text: String, previous: List<ChatMessage>, model: AnswerModel): Boolean {
+        val always = Prefs.webSearch.value
+        return (always || Prefs.webAuto.value) && WebIntent.needsWeb(text, previous, small = model.isSmall, always = always)
     }
 
     /** "Remember that..." and "forget that..." are done by the app: small models are unreliable. */
@@ -129,8 +135,9 @@ object ChatService {
         val lastUser = messages.indexOfLast { it.role == ChatRole.USER }
         if (lastUser < 0 || !_generatingChatId.compareAndSet(null, chat.id)) return
         ChatHooks.stopSpeaking()
+        val sources = messages.lastOrNull()?.sources.orEmpty()
         ChatStore.update(chat.id) { it.copy(messages = it.messages.take(lastUser + 1), modelId = with.id) }
-        start(chat.id, with, AnswerRequest(), title = false)
+        start(chat.id, with, AnswerRequest(sources = sources), title = false)
     }
 
     /** Stops the answer, whatever it is doing. The text already written stays. */
@@ -154,7 +161,7 @@ object ChatService {
 
     private fun start(chatId: String, model: AnswerModel, request: AnswerRequest, title: Boolean) {
         val history = ChatStore.get(chatId)?.messages.orEmpty()
-        val answer = ChatMessage(role = ChatRole.ASSISTANT)
+        val answer = ChatMessage(role = ChatRole.ASSISTANT, sources = request.sources)
         ChatStore.addMessages(chatId, answer)
         val engine = engineFor(model, localEngine)
         val previousTitle = titleJob

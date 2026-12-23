@@ -143,7 +143,7 @@ fun PicoImage(url: String, description: String?, modifier: Modifier = Modifier, 
         contentScale = contentScale,
         loading = {
             Box(Modifier.fillMaxWidth().height(220.dp).background(s.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                M3Spinner(Modifier.size(28.dp), s.primary)
+                M3WavyCircle(size = 40.dp)
             }
         },
         error = {
@@ -239,7 +239,7 @@ fun ImageViewer(url: String, source: String = "", alt: String = "", onDismiss: (
                 contentDescription = alt.ifEmpty { null },
                 contentScale = ContentScale.Fit,
                 onSuccess = { picture = it.painter.intrinsicSize },
-                loading = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { M3Spinner(Modifier.size(36.dp), Color.White) } },
+                loading = { Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { M3WavyCircle(color = Color.White) } },
                 error = {
                     Column(
                         Modifier.fillMaxSize(),

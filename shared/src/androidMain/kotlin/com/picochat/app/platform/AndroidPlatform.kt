@@ -7,6 +7,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
+import com.picochat.app.core.AppVisibility
 import com.picochat.app.util.AndroidContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
@@ -19,6 +20,7 @@ import kotlin.coroutines.resume
 object AndroidPlatform : Application.ActivityLifecycleCallbacks {
     private var visible = WeakReference<ComponentActivity>(null)
     private val requests = AtomicInteger()
+    private var started = 0 // windows on screen: the app and the assistant card
 
     /** The activity in front, or the last one that was. */
     val activity: ComponentActivity? get() = visible.get()?.takeUnless { it.isDestroyed }
@@ -26,6 +28,7 @@ object AndroidPlatform : Application.ActivityLifecycleCallbacks {
     /** Called by the application class, before anything else. */
     fun init(app: Application) {
         AndroidContext.app = app
+        AppVisibility.set(false) // a notification button can start the app without any window
         app.registerActivityLifecycleCallbacks(this)
     }
 
@@ -53,10 +56,14 @@ object AndroidPlatform : Application.ActivityLifecycleCallbacks {
     }
 
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = remember(activity)
-    override fun onActivityStarted(activity: Activity) = remember(activity)
+    override fun onActivityStarted(activity: Activity) {
+        remember(activity)
+        AppVisibility.set(++started > 0)
+    }
+
     override fun onActivityResumed(activity: Activity) = remember(activity)
     override fun onActivityPaused(activity: Activity) = Unit
-    override fun onActivityStopped(activity: Activity) = Unit
+    override fun onActivityStopped(activity: Activity) = AppVisibility.set(--started > 0)
     override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) = Unit
     override fun onActivityDestroyed(activity: Activity) {
         if (visible.get() === activity) visible.clear()

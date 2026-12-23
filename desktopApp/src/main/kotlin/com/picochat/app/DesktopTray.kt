@@ -1,6 +1,7 @@
 package com.picochat.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -8,12 +9,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.window.ApplicationScope
+import androidx.compose.ui.window.Notification
 import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.isTraySupported
+import androidx.compose.ui.window.rememberTrayState
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.AppServices
 import com.picochat.app.l10n.tr
+import com.picochat.app.platform.DesktopNotificationHost
 import java.awt.Frame
 import java.awt.Window
 import javax.imageio.ImageIO
@@ -55,7 +59,14 @@ fun ApplicationScope.PicoTray(presence: WindowPresence) {
     if (!isTraySupported || !AppServices.ready) return // the texts of the menu come with the rest
     val normal = remember { icon("tray") }
     val background = remember { icon("tray_bg") }
+    val state = rememberTrayState()
+    DisposableEffect(state) {
+        // No kind: Windows shows the app icon in the message instead of a generic "info" sign
+        DesktopNotificationHost.tray = { title, body -> state.sendNotification(Notification(title, body, Notification.Type.None)) }
+        onDispose { DesktopNotificationHost.tray = null }
+    }
     Tray(
+        state = state,
         icon = if (presence.visible) normal else background,
         tooltip = "PicoChat",
         onAction = presence::open,

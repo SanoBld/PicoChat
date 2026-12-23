@@ -64,14 +64,14 @@ import kotlinx.coroutines.launch
 private enum class MemoryAsk { Add, Instructions, OtherAi, Clear }
 
 @Composable
-fun MemoryPage(nav: NavController) {
+fun MemoryPage(nav: NavController, onBack: (() -> Unit)? = { nav.pop() }) {
     val scope = rememberCoroutineScope()
     val items by MemoryStore.items.collectAsState()
     var ask by remember { mutableStateOf<MemoryAsk?>(null) }
     val prompt = Prefs.systemPrompt.value
     val own = prompt.takeIf { it.isNotBlank() && it != DEFAULT_SYSTEM_PROMPT }
 
-    SettingsPageFrame(nav, tr("memory_title")) {
+    SettingsPageFrame(nav, tr("memory_title"), onBack = onBack) {
         SettingsStatusCard(
             on = Prefs.memoryEnabled.value,
             title = tr("memory_enable"),

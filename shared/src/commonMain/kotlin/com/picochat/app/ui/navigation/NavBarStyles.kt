@@ -69,11 +69,11 @@ object NavStyle {
 
 /** Flat docked bar with a sliding pill indicator behind the icon and the label underneath. */
 @Composable
-internal fun DockedTabBar(selectedIndex: Int, showLabels: Boolean, onSelect: (Int) -> Unit) {
+internal fun DockedTabBar(tabs: List<AppTab>, selectedIndex: Int, showLabels: Boolean, onSelect: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val count = AppTab.NARROW_COUNT
+    val count = tabs.size
     BoxWithConstraints(
         Modifier.fillMaxWidth()
             .background(scheme.surfaceContainer)
@@ -89,7 +89,7 @@ internal fun DockedTabBar(selectedIndex: Int, showLabels: Boolean, onSelect: (In
         )
         Row(Modifier.fillMaxWidth()) {
             for (i in 0 until count) {
-                val tab = AppTab.entries[i]
+                val tab = tabs[i]
                 val selected = i == selectedIndex
                 val tint by animateColorAsState(
                     if (selected) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
@@ -122,11 +122,11 @@ internal fun DockedTabBar(selectedIndex: Int, showLabels: Boolean, onSelect: (In
 
 /** Small floating capsule: icons only, a round primary indicator slides under the chosen one. */
 @Composable
-internal fun PillTabBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
+internal fun PillTabBar(tabs: List<AppTab>, selectedIndex: Int, onSelect: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val count = AppTab.NARROW_COUNT
+    val count = tabs.size
     val cell = 56.dp
     Box(
         Modifier.fillMaxWidth()
@@ -151,7 +151,7 @@ internal fun PillTabBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
             Box(Modifier.offset(x = x).size(cell).clip(CircleShape).background(scheme.primary))
             Row {
                 for (i in 0 until count) {
-                    val tab = AppTab.entries[i]
+                    val tab = tabs[i]
                     val selected = i == selectedIndex
                     val tint by animateColorAsState(
                         if (selected) scheme.onPrimary else scheme.onSurfaceVariant,
@@ -181,11 +181,11 @@ internal fun PillTabBar(selectedIndex: Int, onSelect: (Int) -> Unit) {
 
 /** No container: a short accent bar slides along the top edge to the chosen tab. */
 @Composable
-internal fun MinimalTabBar(selectedIndex: Int, showLabels: Boolean, onSelect: (Int) -> Unit) {
+internal fun MinimalTabBar(tabs: List<AppTab>, selectedIndex: Int, showLabels: Boolean, onSelect: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val count = AppTab.NARROW_COUNT
+    val count = tabs.size
     BoxWithConstraints(
         Modifier.fillMaxWidth()
             .background(scheme.surface)
@@ -203,7 +203,7 @@ internal fun MinimalTabBar(selectedIndex: Int, showLabels: Boolean, onSelect: (I
         )
         Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 10.dp)) {
             for (i in 0 until count) {
-                val tab = AppTab.entries[i]
+                val tab = tabs[i]
                 val selected = i == selectedIndex
                 val tint by animateColorAsState(
                     if (selected) scheme.primary else scheme.onSurfaceVariant.copy(alpha = 0.8f),

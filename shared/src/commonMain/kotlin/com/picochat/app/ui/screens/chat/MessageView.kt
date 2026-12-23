@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Terminal
@@ -64,12 +66,14 @@ import com.picochat.app.domain.FileOutput
 import com.picochat.app.domain.MapService
 import com.picochat.app.domain.VoiceService
 import com.picochat.app.l10n.tr
+import com.picochat.app.platform.AppShare
 import com.picochat.app.ui.components.ErrorCard
 import com.picochat.app.ui.components.FadeSlideIn
 import com.picochat.app.ui.components.InfoCard
 import com.picochat.app.ui.components.M3BarAction
 import com.picochat.app.ui.components.M3Chip
 import com.picochat.app.ui.components.M3Overlay
+import com.picochat.app.ui.components.M3WavyProgress
 import com.picochat.app.ui.components.MarkdownLite
 import com.picochat.app.ui.components.PicoAvatar
 import com.picochat.app.ui.components.PicoMood
@@ -150,6 +154,7 @@ internal fun MessageView(
                     Modifier.padding(top = 7.dp),
                     style = MaterialTheme.typography.bodyMedium,
                 )
+                if (loading) M3WavyProgress(null, Modifier.padding(top = 10.dp).widthIn(max = 220.dp))
             } else if (message.text.isNotEmpty()) {
                 StreamFade(generating, Modifier.fillMaxWidth().animateContentSize(tween(170))) {
                     MarkdownLite(if (generating) message.text else FileOutput.hide(message.text))
@@ -240,7 +245,7 @@ private fun Actions(m: ChatMessage, last: Boolean, onRegenerate: () -> Unit) {
     val scope = rememberCoroutineScope()
     val speaking by VoiceService.speakingId.collectFlowAsState()
     val reading = speaking == m.id
-    val count = if (last) 3 else 2
+    val count = (if (last) 3 else 2) + if (AppShare.supported) 1 else 0
     Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         M3BarAction(Icons.Rounded.ContentCopy, tr("copy"), onClick = { M3Overlay.copy(m.text, tr("copied")) }, index = 0, groupSize = count)
         M3BarAction(
@@ -249,6 +254,9 @@ private fun Actions(m: ChatMessage, last: Boolean, onRegenerate: () -> Unit) {
             onClick = { if (reading) VoiceService.stop() else scope.launch { VoiceService.speak(m.id, m.text) } },
             index = 1, groupSize = count, selected = reading,
         )
-        if (last) M3BarAction(Icons.Rounded.Refresh, tr("regenerate"), onClick = onRegenerate, index = 2, groupSize = count)
+        if (AppShare.supported) {
+            M3BarAction(Icons.Rounded.Share, tr("share"), onClick = { scope.launch { AppShare.text(m.text) } }, index = 2, groupSize = count)
+        }
+        if (last) M3BarAction(Icons.Rounded.Refresh, tr("regenerate"), onClick = onRegenerate, index = count - 1, groupSize = count)
     }
 }

@@ -1,0 +1,212 @@
+package com.picochat.app.domain
+
+import com.picochat.app.data.model.ChatMessage
+import com.picochat.app.data.model.ChatRole
+import com.picochat.app.data.store.Prefs
+import com.picochat.app.util.localDateTimeString
+
+/**
+ * Decides when a message needs the web, and turns it into a good search query.
+ * No AI is used here: small models are bad at both. Every pattern reads text without accents ([WebWords.fold]).
+ */
+object WebIntent {
+    private val code = Regex("```[\\s\\S]*?(?:```|$)")
+
+    /** "search the web for ...": the person asks for it. */
+    private val asked = Regex(
+        "\\b(?:sur|dans) (?:le |l')?(?:web|internet|google|net)\\b|\\bsur google\\b|\\b(?:cherche|recherche|verifie|regarde) en ligne\\b|" +
+            "\\brenseigne[- ]toi\\b|^(?:fais (?:moi )?une recherche|recherche|cherche)\\b|" +
+            "\\b(?:search|look|check|browse|find)\\b.{0,30}\\b(?:the web|online|the internet|on google)\\b|^(?:search|google|look up)\\b|" +
+            "\\b(?:busca|buscar|mira)\\b.{0,30}\\b(?:internet|la web|google|en linea)\\b|^busca\\b|" +
+            "\\b(?:such|suche|google|schau)\\b.{0,30}\\b(?:internet|web|online|google)\\b|^(?:such|suche)\\b",
+    )
+    private val offline = Regex(
+        "\\b(?:sans|pas|ni)\\b.{0,20}\\b(?:internet|web|recherche en ligne)\\b|\\b(?:without|no|don't|do not)\\b.{0,20}\\b(?:internet|web|searching)\\b|" +
+            "\\bsin (?:usar )?(?:internet|buscar)\\b|\\bohne (?:internet|web|suche)",
+    )
+    private val smallTalk = Regex(
+        "^(?:(?:bonjour|bonsoir|salut|coucou|hello|hi|hey|hola|hallo|merci(?: beaucoup)?|thanks|thank you|gracias|danke|ok|okay|d'accord|" +
+            "super|cool|parfait|bravo|au revoir|bye|bonne nuit|good (?:morning|evening|night)|pico|ca va|(?:comment )?(?:ca va|vas[- ]tu|" +
+            "tu vas|allez[- ]vous)|how are you(?: doing)?|que tal|como estas|wie geht'?s?(?: es dir)?|aujourd'hui|ce soir|today|tonight|" +
+            "hoy|heute|bien|et toi)[\\s,.!?]*)+$",
+    )
+
+    /** The text to work on is in the message itself: nothing to look up. */
+    private val ownText = Regex(
+        "^(?:peux[- ]tu |tu peux |please |can you |could you |puedes |kannst du )?(?:me |m')?" +
+            "(?:tradui|translate|traduc|ubersetz|corrig|correct |reecri|reformul|rewrite|rephrase|paraphras|korrigier|proofread)",
+    )
+
+    /** Something to invent or write: the web only helps when the subject is the news of the day. */
+    private val creation = Regex(
+        "^(?:peux[- ]tu |tu peux |please |can you |could you |puedes |kannst du )?(?:me |m')?" +
+            "(?:ecri|redige|compose|invente|imagine|raconte|dessine|cree|genere|code|programme|write|draft|create|generate|draw|tell me a |" +
+            "make (?:me )?a|escrib|redacta|inventa|dibuja|crea|schreib|erfinde|zeichne|erstell)",
+    )
+    private const val FRESH =
+        "\\bactualites?\\b|\\bl'actu\\b|\\bnews\\b|\\bnoticias\\b|\\bnachrichten\\b|\\bmeteo\\b|\\bweather\\b|\\bwetter\\b|\\bbourse\\b|\\bstock price|\\bbitcoin\\b"
+    private val fresh = Regex(FRESH)
+    private const val LOCAL =
+        "\\bmeteo\\b|\\bweather\\b|\\bwetter\\b|\\bclima\\b|quel temps|temps qu'il|\\bnear me\\b|\\bnearby\\b|pres de (?:moi|chez)|autour de moi|" +
+            "in der nahe|cerca de mi|\\bhoraires?\\b|\\bouverte?s?\\b|\\bopening hours\\b|\\boffnungszeiten\\b"
+    private val local = Regex(LOCAL)
+    private val needs = Regex(
+        "$LOCAL|$FRESH|\\btemperature|\\baujourd'hui\\b|\\bce soir\\b|\\bdemain\\b|\\bhier\\b|\\bmaintenant\\b|\\ben ce moment\\b|\\bcette (?:semaine|annee)\\b|" +
+            "\\bce (?:mois|week-end)\\b|\\bderni(?:er|ere)s? (?:version|modele|nouvelle|film|album|iphone|match|sortie|mise a jour|resultat)|" +
+            "\\bactuel(?:le)?s?\\b|\\bactuellement\\b|\\blatest\\b|\\bnewest\\b|\\bcurrent(?:ly)?\\b|\\btoday\\b|\\btonight\\b|\\btomorrow\\b|\\byesterday\\b|" +
+            "\\bright now\\b|\\bthis (?:week|month|year)\\b|\\bheute\\b|\\bmorgen\\b|\\bgestern\\b|\\bjetzt\\b|\\baktuell|\\bneueste|\\bhoy\\b|\\bmanana\\b|\\bayer\\b|" +
+            "\\bahora\\b|\\bultim[oa]s? (?:version|noticia|modelo)|\\bprix (?:de|du|d'|des|actuel)|\\bcombien coute|\\bcout(?:e|ent)[- ]|\\bcours (?:de|du) (?:l'|la )?" +
+            "(?:action|or|euro|dollar|bourse)|\\bprices?\\b|\\bhow much (?:is|does|are)\\b|\\bpreis\\b|\\bkostet\\b|\\bprecio\\b|\\bcuesta\\b|\\bscores?\\b|" +
+            "\\bresultats? (?:du|de la|des|d')|\\bmatch\\b|\\bclassement\\b|\\belections?\\b|\\b20(?:2[5-9]|3[0-9])\\b|" +
+            "\\bdate de sortie\\b|\\brelease date\\b|\\b(?:quand|when|cuando|wann)\\b.{0,30}\\b(?:sort|sortira|release|come out|sale|erscheint)\\b|" +
+            "\\b(?:president|premier ministre|prime minister|ceo|pdg|bundeskanzler)\\b.{0,30}\\?",
+    )
+
+    /** Precise facts (who, when, where, how many): a small model invents them. */
+    private val fact = Regex(
+        "^(?:et |and |dis[- ]moi |tell me )?(?:qui (?:est|etait|a|sont|joue)|c'est qui|quand|depuis quand|ou (?:est|se trouve|sont)|combien (?:de|d'|mesure|pese)|" +
+            "quelle? (?:est (?:la|le|l')|age|taille|hauteur|population)|en quelle annee|who|when|where (?:is|are|was)|how (?:many|tall|old|big|far|long is)|" +
+            "what (?:is|was) the|which|quien|cuando|donde (?:esta|queda)|cuant[oa]s|cual es|wer|wann|wo (?:ist|liegt)|wie (?:viele|hoch|alt|gross|weit)|" +
+            "was ist (?:der|die|das))\\b",
+    )
+
+    /** About this chat or the person, not the world. */
+    private val personal = Regex(
+        "\\b(?:mon|ma|mes|moi|tu|toi|ton|ta|tes|je|j'ai|m'appelle|my|your|you|i|mi|mis|tuyo|mein|meine|dein|deine|ich|du)\\b",
+    )
+
+    /** Long pasted texts are judged by their start and end, where the question is. */
+    private fun core(text: String): String {
+        val t = WebWords.fold(text.replace(code, " ")).trim()
+        return if (t.length <= 700) t else t.take(350) + " \n " + t.takeLast(250)
+    }
+
+    /**
+     * True when [text] should be answered with the web. [previous]: messages before it. [small]: the model is tiny,
+     * so facts are looked up too. [always]: the web button is on, only messages with nothing to look up are left out.
+     */
+    fun needsWeb(text: String, previous: List<ChatMessage> = emptyList(), small: Boolean = false, always: Boolean = false): Boolean {
+        val t = core(text)
+        return when {
+            t.isEmpty() || offline.containsMatchIn(t) || smallTalk.matches(t) -> false
+            asked.containsMatchIn(t) -> true
+            ownText.containsMatchIn(t) -> false
+            always -> true
+            creation.containsMatchIn(t) -> fresh.containsMatchIn(t)
+            needs.containsMatchIn(t) -> true
+            isFollowUp(t) && previous.lastOrNull { it.role == ChatRole.ASSISTANT }?.sources.orEmpty().isNotEmpty() -> true
+            else -> small && fact.containsMatchIn(t) && !personal.containsMatchIn(t) && Calculator.find(text) == null
+        }
+    }
+
+    // ---- Query
+
+    private val opening = Regex(
+        "^(?:(?:bonjour|bonsoir|salut|coucou|hello|hi|hey|hola|hallo|ok|okay|alors|du coup|stp|svp|please|pico|et|and|so|und|y)\\b[\\s,.!:]*|" +
+            "(?:s'il (?:te|vous) plait|por favor|bitte)[\\s,.!:]*|" +
+            "(?:est-ce que )?(?:tu peux|peux[- ]tu|pourrais[- ]tu|pouvez[- ]vous|tu pourrais|can you|could you|puedes|kannst du)\\s+|" +
+            "(?:je (?:veux|voudrais|aimerais) (?:savoir|connaitre)|j'aimerais (?:savoir|connaitre)|i (?:want|would like) to know|i'd like to know|" +
+            "quiero saber|ich mochte wissen)\\s+|" +
+            "(?:me |m')?(?:dis|dire|donne|donner|trouve|trouver|indique|tell|give|show|find|dime|dame|sag|zeig)(?:[- ](?:moi|me|mir))\\s+|" +
+            "me (?:dire|donner|trouver)\\s+|" +
+            "(?:fais|fait|faire)(?:[- ]moi)? une recherche\\s+|" +
+            "(?:cherche|chercher|recherche|rechercher|verifie|verifier|regarde|regarder|search|look up|look|check|google|browse|busca|buscar|such|suche)" +
+            "(?:[- ](?:moi|me|for|up))?\\s+|" +
+            "(?:sur|dans) (?:le |l')?(?:web|internet|google|net)\\s*|(?:the web|online|the internet|on google|en internet|en la web|en ligne|im internet|im web)\\s*|" +
+            "(?:pour (?:savoir|trouver|voir)|for|about|a propos de|if|si|ob|nach)\\s+)",
+    )
+    private val closing = Regex(
+        "[\\s,]*(?:s'il (?:te|vous) plait|stp|svp|merci(?: d'avance)?|please|thanks|thank you|por favor|gracias|bitte|danke|" +
+            "(?:sur|dans) (?:le |l')?(?:web|internet|google|net)|en ligne|on the (?:web|internet)|online|on google|en internet|im internet)[\\s.!?]*$",
+    )
+    private val sentenceEnd = Regex("(?<=[.!?\\n])\\s+|\\n+")
+    private val yearHelps = Regex(
+        "\\bderni(?:er|ere)s?\\b|\\bactuel|\\bprix\\b|\\bnouve(?:au|lle)|\\blatest\\b|\\bnewest\\b|\\bcurrent|\\bprices?\\b|\\baktuell|\\bneueste|\\bpreis\\b|\\bultim[oa]\\b|\\bprecio\\b",
+    )
+    private val year = Regex("\\b(?:1[5-9]|20)\\d\\d\\b")
+    private const val MAX_WORDS = 16
+
+    /** Search query for [text]: the question without the politeness, with what a follow-up leaves unsaid. */
+    fun query(text: String, previous: List<ChatMessage> = emptyList()): String {
+        val own = bare(text)
+        val before = if (isFollowUp(WebWords.fold(text).trim())) previous.lastOrNull { it.role == ChatRole.USER }?.text else null
+        val full = if (before == null) own else "${subject(before, own)} $own".trim()
+        return dated(augment(full))
+    }
+
+    private fun dated(q: String): String {
+        val f = WebWords.fold(q)
+        return if (yearHelps.containsMatchIn(f) && !year.containsMatchIn(f)) "$q ${localDateTimeString().take(4)}" else q
+    }
+
+    private fun bare(text: String): String {
+        val plain = text.replace(code, " ").trim()
+        // Long message: the question is what matters.
+        val sentences = plain.split(sentenceEnd).map { it.trim() }.filter { it.isNotEmpty() }
+        var q = if (plain.length <= 120) plain.replace('\n', ' ') else sentences.lastOrNull { it.endsWith('?') } ?: sentences.firstOrNull().orEmpty()
+        while (true) {
+            val f = WebWords.fold(q)
+            val start = opening.find(f)?.value?.length ?: 0
+            val end = closing.find(f)?.range?.first ?: q.length
+            val cut = if (start < end) q.substring(start, end).trim() else ""
+            if (cut.length < 2 || cut == q) break
+            q = cut
+        }
+        val words = q.trim { it.isWhitespace() || it in "?!.,;:\"«»" }.split(Regex("\\s+"))
+        return if (words.size <= MAX_WORDS) words.joinToString(" ") else WebWords.keywords(q).take(MAX_WORDS).joinToString(" ")
+    }
+
+    private val followStart = Regex("^(?:et|and|y|und|mais|but|what about|how about|ok et|sinon)\\b")
+    private val pronoun = Regex(
+        "\\b(?:il|elle|ils|elles|lui|leur|celui-ci|celle-ci|cela|ca|it|its|he|she|they|him|his|them|their|sie|ihn|ihm|ella|ellos|ellas)\\b",
+    )
+    /** "il" that stands for nothing: "fait-il beau", "il y a". */
+    private val impersonal = Regex(
+        "\\b(?:fait|faut|pleut|neige|y a-t|reste-t|est|sera|fera|pleuvra)[- ]il\\b|\\bqu'il fai[ts]?\\b|\\bqu'il fera\\b|\\bil (?:y a|faut|fait|pleut|est|va)\\b|" +
+            "\\b(?:is|will|does) it (?:rain|snow|cold|hot|sunny|be)\\b|\\bca va\\b|\\bca (?:veut dire|marche)\\b",
+    )
+
+    /** True when a (folded) message makes sense only with the one before it: "et demain ?", "how old is she?". */
+    private fun isFollowUp(t: String): Boolean {
+        if (t.length > 90) return false
+        if (followStart.containsMatchIn(t) && t.count { it == ' ' } < 8) return true
+        // A name in the sentence can be what the pronoun means, but the subject before it rarely hurts.
+        return pronoun.containsMatchIn(t.replace(impersonal, " "))
+    }
+
+    private val moment = setOf("aujourd", "hui", "demain", "hier", "soir", "today", "tomorrow", "tonight", "yesterday", "heute", "morgen", "gestern", "hoy", "manana", "ayer")
+    private val placed = Regex("\\b(a|en|au|in|for|pour|para|fur) (\\p{Lu}[\\p{L}'-]*(?: \\p{Lu}[\\p{L}'-]*)*)")
+
+    /** What the question [before] was about, without what [now] replaces (another day, another town). */
+    private fun subject(before: String, now: String): String {
+        var q = bare(before).replace('à', 'a')
+        placed.find(now.replace('à', 'a'))?.let { new ->
+            placed.findAll(q).lastOrNull { it.groupValues[1] == new.groupValues[1] }?.let { q = q.removeRange(it.range) }
+        }
+        val said = WebWords.keywords(now).map(WebWords::fold)
+        return WebWords.keywords(q).filter { val f = WebWords.fold(it); f !in moment && f !in said }.take(8).joinToString(" ")
+    }
+
+    /** True when the query should be written by the model, if it is good enough: long or incomplete messages. */
+    fun isHard(text: String): Boolean = text.length > 160 || isFollowUp(WebWords.fold(text).trim())
+
+    /** Adds the city to local questions ("météo" -> "météo Mulhouse"). */
+    fun augment(query: String): String {
+        val city = if (Prefs.locationEnabled.value) ChatHooks.place()?.city.orEmpty() else ""
+        if (city.isEmpty() || !local.containsMatchIn(WebWords.fold(query)) || query.contains(city, ignoreCase = true)) return query
+        // "météo à Paris": a place is already there.
+        return if (placed.containsMatchIn(query.replace('à', 'a'))) query else "$query $city"
+    }
+}
+
+/** "[[search: query]]" tags written by the model when it decides to look something up. */
+object SelfSearch {
+    private val tag = Regex("\\[\\[search:\\s*([^\\]]*?)\\]\\]")
+
+    fun hasTag(s: String): Boolean = tag.containsMatchIn(s)
+
+    fun queries(s: String): List<String> = tag.findAll(s)
+        .map { it.groupValues[1].replace("\"", "").trim() }
+        .filter { it.length in 3..100 }
+        .distinct().take(3).toList()
+}

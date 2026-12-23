@@ -151,7 +151,7 @@ object Prefs {
     val ecoModeSystem = reg(BoolPref("ecoModeSystem", false))
     val ecoModeAuto = reg(BoolPref("ecoModeAuto", false))
     val ecoModeThreshold = reg(IntPref("ecoModeThreshold", 20))
-    /** Tab opened at launch (index in AppTab). */
+    /** Tab opened at launch (AppTab.id): 0 is the main page, a new chat. */
     val startupTab = reg(IntPref("startupTab", 0))
 
     // Chat
@@ -200,6 +200,10 @@ object Prefs {
     // Notifications and background
     val notifProgress = reg(BoolPref("notifProgress", true))
     val notifDone = reg(BoolPref("notifDone", true))
+    /** Tells when an answer is ready while the app is not on screen. */
+    val notifAnswers = reg(BoolPref("notifAnswers", true))
+    /** The system permission was asked once, at the first download. */
+    val notifAsked = reg(BoolPref("notifAsked", false))
     val notifBackground = reg(BoolPref("notifBackground", true))
     val bgSync = reg(BoolPref("bgSync", false))
     val bgAnswers = reg(BoolPref("bgAnswers", true))

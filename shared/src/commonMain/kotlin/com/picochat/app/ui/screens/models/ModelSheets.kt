@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
@@ -66,7 +65,6 @@ import com.picochat.app.ui.components.FadeSlideIn
 import com.picochat.app.ui.components.M3BarAction
 import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3LabelButton
-import com.picochat.app.ui.components.M3LinearProgress
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.WavyLoader
 import com.picochat.app.ui.components.staggerDelay
@@ -243,7 +241,7 @@ internal fun ModelFilesSheet(repo: String, onDismiss: () -> Unit) {
                                     }
                                     when {
                                         installed.any { it.id == key } -> Icon(Icons.Rounded.CheckCircle, tr("store_installed"), Modifier.padding(end = 12.dp), tint = s.primary)
-                                        task != null -> M3LinearProgress(Modifier.width(64.dp), value = if (task.totalBytes > 0) task.progress else null)
+                                        task != null -> DownloadCircle(task, 44.dp)
                                         else -> M3BarAction(Icons.Rounded.Download, tr("download"), onClick = { get(f) }, index = 0, groupSize = 1)
                                     }
                                 }

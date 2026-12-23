@@ -5,9 +5,9 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.picochat.app.core.AppVisibility
 import com.picochat.app.platform.LaunchAction
 import com.picochat.app.platform.LaunchActions
+import com.picochat.app.platform.NotifIntents
 import com.picochat.app.ui.App
 import com.picochat.app.util.registerFileDialogs
 
@@ -23,16 +23,6 @@ class MainActivity : ComponentActivity() {
         setContent { App() }
     }
 
-    override fun onStart() {
-        super.onStart()
-        AppVisibility.set(true)
-    }
-
-    override fun onStop() {
-        AppVisibility.set(false)
-        super.onStop()
-    }
-
     override fun onDestroy() {
         if (AndroidPlatform.activity === this) AndroidPlatform.activity = null
         super.onDestroy()
@@ -44,8 +34,9 @@ class MainActivity : ComponentActivity() {
         handle(intent)
     }
 
-    /** Launcher shortcuts, "Share" menu, text selection menu, "Open in the app" of the assistant card. */
+    /** Launcher shortcuts, "Share" menu, text selection menu, "Open in the app" of the assistant card, notifications. */
     private fun handle(intent: Intent) {
+        if (NotifIntents.handle(intent)) return
         val action = when (intent.action) {
             "com.picochat.app.NEW_CHAT" -> LaunchAction.NewChat
             "com.picochat.app.VOICE" -> LaunchAction.Voice

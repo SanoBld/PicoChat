@@ -1,13 +1,10 @@
 package com.picochat.app.ui.navigation
 
-import com.picochat.app.platform.LaunchAction
-import com.picochat.app.platform.LaunchActions
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -24,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -55,22 +53,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.isCtrlPressed
-import androidx.compose.ui.input.key.isMetaPressed
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -97,24 +84,28 @@ private val RAIL_COLLAPSED_WIDTH = 80.dp
 private val RAIL_EXPANDED_WIDTH = 240.dp
 private val CONTENT_MAX_WIDTH = 1400.dp
 
+/** Width of the page from which the list of chats sits next to the open chat. */
+private val TWO_PANE_WIDTH = 840.dp
+
+/** True for the pages of a window wide enough to list the chats next to the open one. */
+val LocalTwoPane = androidx.compose.runtime.compositionLocalOf { false }
+
 /**
  * Chooses between the bottom bar (phone) and the side rail (tablet, desktop).
  *
  * Layout setting: "auto" is the rail from 720 dp, "on" is always the rail, "off" is always the bottom bar.
  *
  * [pageContent] draws one tab. Every visited tab stays composed so it keeps its scroll position.
- * [onEscape] runs on the Escape key and returns true when it closed something.
- * [onRefresh] runs on F5.
+ * [onTwoPane] tells whether the page is wide enough to list the chats next to the open one ([LocalTwoPane]):
+ * their own tab is then left out.
  */
 @Composable
 fun AdaptiveScaffold(
-    selectedIndex: Int,
-    onSelect: (Int) -> Unit,
+    selectedTab: AppTab,
+    onSelect: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
-    onEscape: () -> Boolean = { false },
-    onRefresh: () -> Unit = {},
-    onWideChange: (Boolean) -> Unit = {},
-    pageContent: @Composable (Int) -> Unit,
+    onTwoPane: (Boolean) -> Unit = {},
+    pageContent: @Composable (AppTab) -> Unit,
 ) {
     val settings = AppContainer.instance.settings
     val layoutMode by settings.collectAsState(Prefs.navLayout)
@@ -125,10 +116,10 @@ fun AdaptiveScaffold(
     val haptic = rememberHaptics()
     val focusManager = LocalFocusManager.current
 
-    val select: (Int) -> Unit = { index ->
-        if (index != selectedIndex) haptic(M3Haptic.Selection)
+    val select: (AppTab) -> Unit = { tab ->
+        if (tab != selectedTab) haptic(M3Haptic.Selection)
         focusManager.clearFocus()
-        onSelect(index)
+        onSelect(tab)
     }
 
     BoxWithConstraints(modifier.fillMaxSize()) {
@@ -137,25 +128,31 @@ fun AdaptiveScaffold(
             "off" -> false
             else -> maxWidth >= WIDE_BREAKPOINT
         }
-        androidx.compose.runtime.SideEffect { onWideChange(wide) }
+        val rail = if (!wide) 0.dp else if (collapsed) RAIL_COLLAPSED_WIDTH else RAIL_EXPANDED_WIDTH
+        val twoPane = maxWidth - rail >= TWO_PANE_WIDTH
+        val tabs = AppTab.shown(twoPane)
+        val shown = if (selectedTab in tabs) selectedTab else AppTab.Home
+        androidx.compose.runtime.SideEffect { onTwoPane(twoPane) }
+        androidx.compose.runtime.CompositionLocalProvider(LocalTwoPane provides twoPane) {
         if (wide) {
             WideLayout(
-                selectedIndex = selectedIndex,
+                tabs = tabs,
+                selectedTab = shown,
                 collapsed = collapsed,
                 onToggleCollapsed = { settings.put(Prefs.railCollapsed, !collapsed) },
                 onSelect = select,
-                onEscape = onEscape,
-                onRefresh = onRefresh,
                 pageContent = pageContent,
             )
         } else {
             NarrowLayout(
-                selectedIndex = selectedIndex.coerceIn(0, AppTab.NARROW_COUNT - 1),
+                tabs = tabs,
+                selectedTab = shown,
                 showLabels = showLabels,
                 style = barStyle,
                 onSelect = select,
                 pageContent = pageContent,
             )
+        }
         }
     }
 }
@@ -165,23 +162,26 @@ fun AdaptiveScaffold(
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun NarrowLayout(
-    selectedIndex: Int,
+    tabs: List<AppTab>,
+    selectedTab: AppTab,
     showLabels: Boolean,
     style: String,
-    onSelect: (Int) -> Unit,
-    pageContent: @Composable (Int) -> Unit,
+    onSelect: (AppTab) -> Unit,
+    pageContent: @Composable (AppTab) -> Unit,
 ) {
+    val selectedIndex = tabs.indexOf(selectedTab)
+    val onIndex: (Int) -> Unit = { onSelect(tabs[it]) }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.surface,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             // Style chosen in the Appearance settings (NavStyle)
             when (style) {
-                NavStyle.FLOATING -> ExpressiveTabToolbar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
-                NavStyle.DOCKED -> DockedTabBar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
-                NavStyle.PILL -> PillTabBar(selectedIndex = selectedIndex, onSelect = onSelect)
-                NavStyle.MINIMAL -> MinimalTabBar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
-                else -> ClassicTabBar(selectedIndex = selectedIndex, showLabels = showLabels, onSelect = onSelect)
+                NavStyle.FLOATING -> ExpressiveTabToolbar(tabs, selectedIndex, showLabels, onIndex)
+                NavStyle.DOCKED -> DockedTabBar(tabs, selectedIndex, showLabels, onIndex)
+                NavStyle.PILL -> PillTabBar(tabs, selectedIndex, onIndex)
+                NavStyle.MINIMAL -> MinimalTabBar(tabs, selectedIndex, showLabels, onIndex)
+                else -> ClassicTabBar(tabs, selectedIndex, showLabels, onIndex)
             }
         },
     ) { inner: PaddingValues ->
@@ -189,14 +189,16 @@ private fun NarrowLayout(
         // the bar's height as space at their end (LocalBottomBarSpace), so nothing stays hidden
         val barSpace = inner.calculateBottomPadding()
         val floating = NavStyle.floats(style)
-        Box(Modifier.fillMaxSize().padding(bottom = if (floating) 0.dp else barSpace)) {
+        val taken = if (floating) 0.dp else barSpace
+        // The bar already covers the system's own bar: the page must not leave room for it a second time
+        Box(Modifier.fillMaxSize().padding(bottom = taken).consumeWindowInsets(PaddingValues(bottom = taken))) {
             androidx.compose.runtime.CompositionLocalProvider(LocalBottomBarSpace provides if (floating) barSpace + 8.dp else 0.dp) {
-            TabsStatusBar(selectedIndex) {
+            TabsStatusBar(selectedTab.ordinal) {
                 M3FadeThroughStack(
-                    index = selectedIndex,
-                    count = AppTab.NARROW_COUNT,
+                    index = selectedTab.ordinal,
+                    count = AppTab.entries.size,
                     modifier = Modifier.fillMaxSize(),
-                ) { page -> pageContent(page) }
+                ) { page -> pageContent(AppTab.entries[page]) }
             }
             }
         }
@@ -213,13 +215,13 @@ val LocalBottomBarSpace = androidx.compose.runtime.compositionLocalOf { 0.dp }
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ClassicTabBar(selectedIndex: Int, showLabels: Boolean, onSelect: (Int) -> Unit) {
+private fun ClassicTabBar(tabs: List<AppTab>, selectedIndex: Int, showLabels: Boolean, onSelect: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column {
         androidx.compose.material3.HorizontalDivider(thickness = 1.dp, color = scheme.outlineVariant.copy(alpha = 0.35f))
         ShortNavigationBar(containerColor = scheme.surfaceContainer) {
-            for (i in 0 until AppTab.NARROW_COUNT) {
-                val tab = AppTab.entries[i]
+            for (i in 0 until tabs.size) {
+                val tab = tabs[i]
                 val selected = i == selectedIndex
                 val pop by androidx.compose.animation.core.animateFloatAsState(
                     if (selected) 1f else 0f,
@@ -271,7 +273,7 @@ private fun ClassicTabBar(selectedIndex: Int, showLabels: Boolean, onSelect: (In
  */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ExpressiveTabToolbar(selectedIndex: Int, showLabels: Boolean, onSelect: (Int) -> Unit) {
+private fun ExpressiveTabToolbar(tabs: List<AppTab>, selectedIndex: Int, showLabels: Boolean, onSelect: (Int) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     val motion = MaterialTheme.motionScheme
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -297,8 +299,8 @@ private fun ExpressiveTabToolbar(selectedIndex: Int, showLabels: Boolean, onSele
                 toolbarContentColor = scheme.onPrimaryContainer,
             ),
         ) {
-            for (i in 0 until AppTab.NARROW_COUNT) {
-                val tab = AppTab.entries[i]
+            for (i in 0 until tabs.size) {
+                val tab = tabs[i]
                 val selected = i == selectedIndex
                 AppTooltip(tab.label) {
                     ToggleButton(
@@ -346,13 +348,12 @@ private fun ExpressiveTabToolbar(selectedIndex: Int, showLabels: Boolean, onSele
 
 @Composable
 private fun WideLayout(
-    selectedIndex: Int,
+    tabs: List<AppTab>,
+    selectedTab: AppTab,
     collapsed: Boolean,
     onToggleCollapsed: () -> Unit,
-    onSelect: (Int) -> Unit,
-    onEscape: () -> Boolean,
-    onRefresh: () -> Unit,
-    pageContent: @Composable (Int) -> Unit,
+    onSelect: (AppTab) -> Unit,
+    pageContent: @Composable (AppTab) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val railWidth by animateDpAsState(
@@ -360,37 +361,11 @@ private fun WideLayout(
         animationSpec = tween(300, easing = M3Motion.Emphasized),
         label = "railWidth",
     )
-    val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) {
-        // Some platforms refuse focus before the first layout. The shortcuts then wait for a click.
-        try {
-            focus.requestFocus()
-        } catch (_: Exception) {
-        }
-    }
-
     Box(
         Modifier
             .fillMaxSize()
             .background(scheme.surfaceContainer)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
-            .focusRequester(focus)
-            .focusable()
-            .onPreviewKeyEvent { event ->
-                if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
-                val command = event.isCtrlPressed || event.isMetaPressed
-                when {
-                    command && event.key == Key.One -> { onSelect(0); true }
-                    command && event.key == Key.Two -> { onSelect(1); true }
-                    command && event.key == Key.Three -> { onSelect(2); true }
-                    command && event.key == Key.N -> { LaunchActions.post(LaunchAction.NewChat); true }
-                    command && event.key == Key.M -> { onSelect(AppTab.Models.ordinal); true }
-                    command && event.key == Key.Comma -> { onSelect(AppTab.Settings.ordinal); true }
-                    event.key == Key.Escape -> onEscape()
-                    event.key == Key.F5 -> { onRefresh(); true }
-                    else -> false
-                }
-            },
+            .windowInsetsPadding(WindowInsets.safeDrawing),
     ) {
         Row(Modifier.fillMaxSize()) {
             // Rail
@@ -406,7 +381,8 @@ private fun WideLayout(
                     contentAlignment = Alignment.Center,
                 ) {
                     SideRail(
-                        selectedIndex = selectedIndex,
+                        tabs = tabs,
+                        selectedTab = selectedTab,
                         collapsed = collapsed,
                         railWidth = railWidth,
                         onSelected = onSelect,
@@ -433,15 +409,19 @@ private fun WideLayout(
                     .padding(start = 0.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)
                     .clip(RoundedCornerShape(28.dp))
                     .background(scheme.surface),
-                contentAlignment = Alignment.TopCenter,
             ) {
-                Box(Modifier.widthIn(max = CONTENT_MAX_WIDTH).fillMaxSize()) {
-                    TabsStatusBar(selectedIndex) {
-                        M3FadeThroughStack(
-                            index = selectedIndex,
-                            count = AppTab.entries.size,
-                            modifier = Modifier.fillMaxSize(),
-                        ) { page -> pageContent(page) }
+                TabsStatusBar(selectedTab.ordinal) {
+                    M3FadeThroughStack(
+                        index = selectedTab.ordinal,
+                        count = AppTab.entries.size,
+                        modifier = Modifier.fillMaxSize(),
+                    ) { page ->
+                        val tab = AppTab.entries[page]
+                        // The main page draws its own panels, side by side, over the whole width
+                        val max = if (tab == AppTab.Home) Dp.Unspecified else CONTENT_MAX_WIDTH
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+                            Box(Modifier.widthIn(max = max).fillMaxSize()) { pageContent(tab) }
+                        }
                     }
                 }
             }
@@ -452,10 +432,11 @@ private fun WideLayout(
 /** Every entry is a full width pill: icon and label inside the same highlight, 52 dp high. */
 @Composable
 private fun SideRail(
-    selectedIndex: Int,
+    tabs: List<AppTab>,
+    selectedTab: AppTab,
     collapsed: Boolean,
     railWidth: Dp,
-    onSelected: (Int) -> Unit,
+    onSelected: (AppTab) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val labelAlpha by animateFloatAsState(
@@ -467,8 +448,8 @@ private fun SideRail(
         Modifier.padding(horizontal = 12.dp).fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        for (tab in AppTab.entries) {
-            val selected = tab.ordinal == selectedIndex
+        for (tab in tabs) {
+            val selected = tab == selectedTab
             val container by animateColorAsState(
                 targetValue = if (selected) scheme.secondaryContainer else scheme.surfaceContainer,
                 animationSpec = tween(250, easing = M3Motion.EmphasizedDecelerate),
@@ -481,7 +462,7 @@ private fun SideRail(
                         .fillMaxWidth()
                         .height(52.dp)
                         .m3Clickable(
-                            onClick = { onSelected(tab.ordinal) },
+                            onClick = { onSelected(tab) },
                             shape = CircleShape,
                             role = Role.Tab,
                         )
