@@ -19,18 +19,30 @@ abstract class Pref<T>(val key: String, val default: T) {
     var value: T by mutableStateOf(default)
         private set
 
+    /** The app chooses the value for the AI and the device in use (domain/Tuning.kt) until the person sets one. */
+    var isAuto: Boolean by mutableStateOf(false)
+        private set
+    internal var canBeAuto = false
+
     internal abstract fun decode(e: JsonElement): T?
     internal abstract fun encode(v: T): JsonElement
 
     fun set(v: T) {
         value = v
+        isAuto = false
         Prefs.put(key, encode(v))
     }
 
-    fun resetToDefault() = set(default)
+    fun resetToDefault() {
+        if (!canBeAuto) return set(default)
+        value = default
+        isAuto = true
+        Prefs.put(key, null)
+    }
 
     internal fun loadFrom(m: Map<String, JsonElement>) {
         value = m[key]?.let { runCatching { decode(it) }.getOrNull() } ?: default
+        isAuto = canBeAuto && key !in m
     }
 }
 
@@ -84,6 +96,12 @@ object Prefs {
         return p
     }
 
+    /** A setting that is automatic until the person changes it. Read the value to use in domain/Tuning.kt, not here. */
+    private fun <T : Pref<*>> auto(p: T): T {
+        p.canBeAuto = true
+        return reg(p)
+    }
+
     /** "system", "light" or "dark". */
     val themeMode = reg(StringPref("themeMode", "system"))
     /** Named colour or "#RRGGBB". A random one is picked on the first launch. */
@@ -92,19 +110,21 @@ object Prefs {
     val locale = reg(StringPref("locale", ""))
     val userName = reg(StringPref("userName", ""))
     val systemPrompt = reg(StringPref("systemPrompt", DEFAULT_SYSTEM_PROMPT))
-    val temperature = reg(DoublePref("temperature", 0.7))
-    val maxTokens = reg(IntPref("maxTokens", 1024))
-    val contextSize = reg(IntPref("contextSize", 4096))
+    /** How much the AI works on an answer: "auto" or the id of an Effort (domain/Tuning.kt). */
+    val effort = reg(StringPref("effort", "auto"))
+    val temperature = auto(DoublePref("temperature", 0.7))
+    val maxTokens = auto(IntPref("maxTokens", 1024))
+    val contextSize = auto(IntPref("contextSize", 4096))
 
     // How the local models pick each word, for those who want to tune them.
     /** Keeps the words that share this part of the chances (1 = all). */
-    val topP = reg(DoublePref("topP", 0.95))
+    val topP = auto(DoublePref("topP", 0.95))
     /** Keeps this many words (0 = all). */
-    val topK = reg(IntPref("topK", 40))
+    val topK = auto(IntPref("topK", 40))
     /** Drops the words this much less likely than the best one (0 = off). */
-    val minP = reg(DoublePref("minP", 0.0))
+    val minP = auto(DoublePref("minP", 0.0))
     /** Above 1: avoids repeating the same words. */
-    val repeatPenalty = reg(DoublePref("repeatPenalty", 1.0))
+    val repeatPenalty = auto(DoublePref("repeatPenalty", 1.0))
     /** The same seed gives the same answer to the same question. -1 = random. */
     val seed = reg(IntPref("seed", -1))
     /** Shows the settings above and those of the engine. */
@@ -118,7 +138,7 @@ object Prefs {
     /** Compresses the memory of the conversation: "auto", "on" or "off". */
     val engineKvCompress = reg(StringPref("engineKvCompress", "auto"))
     /** Minutes without a question after which the local model leaves the memory, 0 = never. */
-    val engineIdleMinutes = reg(IntPref("engineIdleMinutes", 10))
+    val engineIdleMinutes = auto(IntPref("engineIdleMinutes", 10))
 
     /** "auto", "short", "medium" or "long". */
     val answerLength = reg(StringPref("answerLength", "auto"))
@@ -137,7 +157,7 @@ object Prefs {
     val introDone = reg(BoolPref("introDone", false))
     val memoryEnabled = reg(BoolPref("memoryEnabled", true))
     /** How many memories are sent to the model (0 = all). */
-    val memoryLimit = reg(IntPref("memoryLimit", 30))
+    val memoryLimit = auto(IntPref("memoryLimit", 30))
 
     // ── Same settings as the Flutter app: the name is the Flutter notifier's name ──
 
@@ -184,11 +204,10 @@ object Prefs {
     val reasoningMode = reg(StringPref("reasoningMode", "auto"))
     val showSteps = reg(BoolPref("showSteps", true))
     val stepsOpen = reg(BoolPref("stepsOpen", true))
-    val ultraMode = reg(BoolPref("ultraMode", false))
     /** No limit on length, reasoning, memories and sources. */
     val unlimited = reg(BoolPref("unlimited", false))
     /** Proposes three questions after each answer: one more short text to write for the model. */
-    val followUps = reg(BoolPref("followUps", false))
+    val followUps = auto(BoolPref("followUps", false))
     /** Prompts written by the person, as JSON (see SavedPrompts). */
     val savedPrompts = reg(StringPref("savedPrompts", ""))
     /** Tokens per second and prompt viewer. */
@@ -202,7 +221,7 @@ object Prefs {
     /** Ask before any internet use. */
     val webAsk = reg(BoolPref("webAsk", true))
     /** Web pages read for one answer (0 = no limit). */
-    val webMaxSources = reg(IntPref("webMaxSources", 8))
+    val webMaxSources = auto(IntPref("webMaxSources", 8))
     val autoCommands = reg(BoolPref("autoCommands", true))
     val locationEnabled = reg(BoolPref("locationEnabled", false))
     val cityManual = reg(StringPref("cityManual", ""))
@@ -281,10 +300,39 @@ object Prefs {
         if (loaded) return
         loaded = true
         Disk.readText(file())?.let { txt ->
-            runCatching { AppJson.decodeFromString<Map<String, JsonElement>>(txt) }.getOrNull()?.let { raw = it.toMutableMap() }
+            runCatching { AppJson.decodeFromString<Map<String, JsonElement>>(txt) }.getOrNull()?.let { raw = withoutOldPresets(it).toMutableMap() }
         }
         all.forEach { it.loadFrom(raw) }
     }
+
+    /**
+     * Before the automatic settings, a preset wrote its numbers over them, and the defaults could be saved too. Both become
+     * automatic again, and only what the person really chose is kept.
+     */
+    internal fun withoutOldPresets(saved: Map<String, JsonElement>): Map<String, JsonElement> {
+        if (effort.key in saved) return saved
+        fun number(key: String) = saved[key]?.let { runCatching { it.jsonPrimitive.doubleOrNull }.getOrNull() }
+        val numbers = listOf(temperature.key, maxTokens.key, contextSize.key)
+        val written = numbers.map(::number)
+        val ultra = runCatching { saved["ultraMode"]?.jsonPrimitive?.booleanOrNull }.getOrNull() == true
+        val preset = when {
+            ultra -> "ultra"
+            written == listOf(0.5, 512.0, 2048.0) -> "eco"
+            written == listOf(0.8, 3072.0, 8192.0) -> "max"
+            else -> null
+        }
+        val kept = saved.filter { (key, value) ->
+            when {
+                key == "ultraMode" -> false
+                key in numbers && preset != null -> false
+                key == unlimited.key && ultra -> false
+                else -> all.none { it.key == key && it.canBeAuto && isDefault(it, value) }
+            }
+        }
+        return kept + (effort.key to JsonPrimitive(preset ?: effort.default))
+    }
+
+    private fun <T> isDefault(p: Pref<T>, value: JsonElement) = runCatching { p.decode(value) }.getOrNull() == p.default
 
     fun resetAppearance() {
         val style = listOf<Pref<*>>(
@@ -299,23 +347,35 @@ object Prefs {
     fun contains(p: Pref<*>): Boolean = p.key in raw
 
     fun resetChatSettings() {
-        listOf(systemPrompt, temperature, maxTokens, contextSize, answerLength).forEach { it.resetToDefault() }
+        listOf(systemPrompt, effort, temperature, memoryLimit, maxTokens, contextSize, answerLength).forEach { it.resetToDefault() }
         resetAdvanced()
         listOf(
-            streamResponses, followUps, autoCommands, reasoningMode, ultraMode, unlimited, showSteps, stepsOpen, autoSpeak,
+            streamResponses, followUps, autoCommands, reasoningMode, unlimited, showSteps, stepsOpen, autoSpeak,
             webSearch, webAuto, webAsk, webMaxSources, searchEngine, autoTitle, sendOnEnter, devMode, assistModel,
         ).forEach { it.resetToDefault() }
     }
 
+    /** The app chooses again everything it can choose. */
+    fun resetTuning() {
+        all.filter { it.canBeAuto }.forEach { it.resetToDefault() }
+        listOf(effort, reasoningMode, answerLength, engineThreads, engineGpu, engineKvCompress).forEach { it.resetToDefault() }
+    }
+
+    /** True when nothing that [resetTuning] resets was changed by hand. */
+    val isAllAutomatic: Boolean
+        get() = all.none { it.canBeAuto && !it.isAuto } &&
+            listOf(effort, reasoningMode, answerLength, engineThreads, engineGpu, engineKvCompress).all { it.value == it.default }
+
     /** The settings of the "Advanced" part of the chat settings, and nothing else. */
     fun resetAdvanced() {
-        listOf<Pref<*>>(topP, topK, minP, repeatPenalty, seed, engineThreads, engineGpu, engineKvCompress, engineIdleMinutes).forEach { it.resetToDefault() }
+        listOf<Pref<*>>(temperature, maxTokens, contextSize, topP, topK, minP, repeatPenalty, seed, engineThreads, engineGpu, engineKvCompress, engineIdleMinutes).forEach { it.resetToDefault() }
     }
 
     fun resetAll() = all.forEach { it.resetToDefault() }
 
-    internal fun put(key: String, v: JsonElement) {
-        raw[key] = v
+    /** [v] null: the setting is forgotten. */
+    internal fun put(key: String, v: JsonElement?) {
+        if (v == null) raw.remove(key) else raw[key] = v
         runCatching { Disk.writeAtomic(file(), AppJson.encodeToString(raw.toMap())) }
         onChange?.invoke(key)
     }

@@ -18,6 +18,8 @@ data class GgufInfo(
     val experts: Int = 0,
     /** Tables read from the disk when needed (Gemma 4, Qwen 4): they do not have to fit in memory. */
     val lazyBytes: Long = 0,
+    /** How the makers advise to pick the words, "temp", "top_k", "top_p", "min_p", "penalty_repeat". Often empty. */
+    val sampling: Map<String, Double> = emptyMap(),
 )
 
 /** Reads the start of a GGUF file: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md */
@@ -26,6 +28,7 @@ object GgufReader {
     private const val STRING = 8
     private const val ARRAY = 9
     private const val MAX_ITEMS = 10_000_000L
+    private const val SAMPLING = "general.sampling."
     private const val LAZY_TENSOR = "per_layer_token_embd.weight"
 
     /** Null when the file is not a GGUF this version understands. */
@@ -90,6 +93,8 @@ object GgufReader {
             cacheBytesPerToken = allHeads * (keySize + valueSize) * 2 / interval,
             experts = number("expert_count").toInt(),
             lazyBytes = lazyBytes,
+            sampling = values.filterKeys { it.startsWith(SAMPLING) }
+                .mapNotNull { (key, value) -> (value as? Number)?.let { key.removePrefix(SAMPLING) to it.toDouble() } }.toMap(),
         )
     }
 
@@ -99,7 +104,7 @@ object GgufReader {
         return readUtf8(length)
     }
 
-    /** Whole numbers as Long, texts, and short lists of whole numbers. Null for the rest, which is skipped. */
+    /** Whole numbers as Long, decimal numbers as Float, texts, and short lists of whole numbers. Null for the rest, which is skipped. */
     private fun BufferedSource.readValue(type: Int, keep: Boolean): Any? = when (type) {
         0 -> readByte().toLong() and 0xFF
         1, 7 -> readByte().toLong()
@@ -107,7 +112,7 @@ object GgufReader {
         3 -> readShortLe().toLong()
         4 -> readIntLe().toLong() and 0xFFFFFFFFL
         5 -> readIntLe().toLong()
-        6 -> skip(4).let { null }
+        6 -> Float.fromBits(readIntLe())
         STRING -> {
             val length = readLongLe()
             require(length >= 0)

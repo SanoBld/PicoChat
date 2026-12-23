@@ -241,7 +241,7 @@ object ChatService {
         idleJob?.cancel()
         prepareJob = scope.launch {
             try {
-                localEngine.load(local, ModelFit.context(local), ModelManager.projectorFor(local))
+                localEngine.load(local, Tuning.of(AnswerModel.Local(local)).contextTokens, ModelManager.projectorFor(local))
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -254,7 +254,7 @@ object ChatService {
     /** A model takes gigabytes: they go back to the other apps when nobody has asked anything for a while. */
     private fun unloadWhenIdle() {
         idleJob?.cancel()
-        val minutes = Prefs.engineIdleMinutes.value
+        val minutes = Tuning.idleMinutes()
         if (minutes <= 0) return
         idleJob = scope.launch {
             delay(minutes * 60_000L)
@@ -286,7 +286,6 @@ object ChatService {
         idleJob?.cancel()
         val engine = engineFor(model, localEngine)
         val previousTitle = titleJob
-        val followUps = Prefs.followUps.value && !request.spoken
         val work = scope.launch {
             previousTitle?.cancelAndJoin()
             AnswerPipeline(
@@ -299,6 +298,7 @@ object ChatService {
         // Also runs when the answer was stopped before it started.
         work.invokeOnCompletion { error ->
             _generatingChatId.value = null
+            val followUps = error == null && !request.spoken && Tuning.of(model).followUps
             if (error == null && (title || followUps)) {
                 titleJob = scope.launch {
                     if (title) writeTitle(chatId, engine)

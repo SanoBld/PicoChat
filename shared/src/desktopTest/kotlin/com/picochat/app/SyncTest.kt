@@ -11,6 +11,7 @@ import com.picochat.app.data.sync.SyncCategory
 import com.picochat.app.data.sync.SyncCrypto
 import com.picochat.app.data.sync.SyncData
 import com.picochat.app.data.sync.SyncDirection
+import com.picochat.app.data.sync.SyncPrefs
 import com.picochat.app.data.sync.SyncService
 import com.picochat.app.util.at
 import com.picochat.app.util.obj
@@ -362,6 +363,20 @@ class SyncTest {
         assertEquals(0.7, Prefs.temperature.value) // category not chosen
         BackupManager.restoreSelected(data, setOf(SyncCategory.BEHAVIOR))
         assertEquals(0.2, Prefs.temperature.value)
+    }
+
+    /** "Automatic" travels as such: the number chosen for one device is not forced on another. */
+    @Test
+    fun automaticStaysAutomatic() {
+        val length = assertNotNull(SyncPrefs.byKey("pc_max_tokens"))
+        Prefs.maxTokens.resetToDefault()
+        val automatic = length.read()
+        Prefs.maxTokens.set(2048)
+        assertEquals(JsonPrimitive(2048), length.read())
+        length.write(automatic)
+        assertTrue(Prefs.maxTokens.isAuto)
+        length.write(JsonPrimitive(512))
+        assertEquals(512 to false, Prefs.maxTokens.value to Prefs.maxTokens.isAuto)
     }
 
     @Test

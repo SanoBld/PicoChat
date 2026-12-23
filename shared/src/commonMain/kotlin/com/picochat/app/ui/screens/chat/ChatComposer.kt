@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -98,8 +97,7 @@ import com.picochat.app.domain.LocationService
 import com.picochat.app.domain.VoiceInput
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.ChatToolsSheet
-import com.picochat.app.ui.components.PowerPreset
-import com.picochat.app.ui.components.M3FilterGroup
+import com.picochat.app.ui.components.EffortPicker
 import com.picochat.app.ui.screens.settings.SettingActionRow
 import com.picochat.app.ui.screens.settings.SettingSwitchRow
 import com.picochat.app.ui.screens.settings.SettingsSection
@@ -349,9 +347,7 @@ private fun ComposerSheet(
                     tr("power_title"), Modifier.padding(start = 16.dp, bottom = 8.dp),
                     style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
                 )
-                M3FilterGroup(
-                    PowerPreset.entries, PowerPreset.current(), { it.apply() }, { it.label }, icon = { it.icon }, contentPadding = PaddingValues(),
-                )
+                EffortPicker()
             }
             SettingsSection("") { row { SettingActionRow(Icons.Rounded.Tune, tr("composer_all"), onClick = then(onAll)) } }
         }
