@@ -117,6 +117,8 @@ object Prefs {
     val engineGpu = reg(StringPref("engineGpu", "auto"))
     /** Compresses the memory of the conversation: "auto", "on" or "off". */
     val engineKvCompress = reg(StringPref("engineKvCompress", "auto"))
+    /** Minutes without a question after which the local model leaves the memory, 0 = never. */
+    val engineIdleMinutes = reg(IntPref("engineIdleMinutes", 10))
 
     /** "auto", "short", "medium" or "long". */
     val answerLength = reg(StringPref("answerLength", "auto"))
@@ -289,7 +291,7 @@ object Prefs {
 
     /** The settings of the "Advanced" part of the chat settings, and nothing else. */
     fun resetAdvanced() {
-        listOf<Pref<*>>(topP, topK, minP, repeatPenalty, seed, engineThreads, engineGpu, engineKvCompress).forEach { it.resetToDefault() }
+        listOf<Pref<*>>(topP, topK, minP, repeatPenalty, seed, engineThreads, engineGpu, engineKvCompress, engineIdleMinutes).forEach { it.resetToDefault() }
     }
 
     fun resetAll() = all.forEach { it.resetToDefault() }

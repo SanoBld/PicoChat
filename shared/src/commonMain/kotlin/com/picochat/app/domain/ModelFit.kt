@@ -44,6 +44,9 @@ object ModelFit {
     /** Working memory of the engine, besides the model and the conversation. */
     private const val WORK = 400 * MB
 
+    /** Size from which the engine compresses the memory of the conversation, unless told otherwise. */
+    private const val COMPRESSED_FROM = 128 * MB
+
     /** Memory of the conversation for one token, for a model whose file is not here yet. */
     private const val USUAL_CACHE = 100L * 1024
 
@@ -107,15 +110,21 @@ object ModelFit {
 
     private fun weights(model: InstalledModel) = (model.sizeBytes - (info(model)?.lazyBytes ?: 0)).coerceAtLeast(0)
 
-    private fun cachePerToken(model: InstalledModel): Long {
+    /** The engine compresses the conversation from 16 to 8.5 bits, by itself when it is long (pico_llama_load). */
+    private fun cachePerToken(model: InstalledModel, context: Int): Long {
         val plain = info(model)?.cacheBytesPerToken?.takeIf { it > 0 } ?: USUAL_CACHE
-        return if (Prefs.engineKvCompress.value == "on") plain * 17 / 32 else plain // q8_0: 8.5 bits instead of 16
+        val compressed = when (Prefs.engineKvCompress.value) {
+            "on" -> true
+            "off" -> false
+            else -> plain * context > COMPRESSED_FROM
+        }
+        return if (compressed) plain * 17 / 32 else plain
     }
 
-    fun need(model: InstalledModel, context: Int): Long = need(weights(model), context, cachePerToken(model))
+    fun need(model: InstalledModel, context: Int): Long = need(weights(model), context, cachePerToken(model, context))
 
     fun of(model: InstalledModel, memory: DeviceMemory, context: Int = context(model, memory = memory)): Fit =
-        judge(weights(model), memory, context, cachePerToken(model))
+        judge(weights(model), memory, context, cachePerToken(model, context))
 
     /**
      * Length of the conversation really used with [model]: the [wanted] one, unless the model was not made for it or the

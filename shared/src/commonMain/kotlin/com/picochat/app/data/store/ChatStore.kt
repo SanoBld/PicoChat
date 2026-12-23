@@ -41,6 +41,15 @@ object ChatStore {
 
     private fun List<Conversation>.newestFirst() = sortedByDescending { it.updatedMillis }
 
+    /** The changed chat goes first: the others keep their order, so their dates are not read again (several times a second). */
+    private fun List<Conversation>.withFirst(chat: Conversation): List<Conversation> {
+        if (firstOrNull()?.id == chat.id) return toMutableList().also { it[0] = chat }
+        return buildList(size) {
+            add(chat)
+            for (c in this@withFirst) if (c.id != chat.id) add(c)
+        }
+    }
+
     fun load() {
         val txt = Disk.readText(file()) ?: return
         val list = runCatching { AppJson.decodeFromString(serializer, txt) }.getOrNull() ?: return
@@ -72,10 +81,9 @@ object ChatStore {
 
     private fun change(id: String, touch: Boolean, messageId: String?, change: (Conversation) -> Conversation) {
         _chats.update { list ->
-            val next = list.map { c ->
-                if (c.id != id) c else change(c).let { if (touch) it.copy(updatedAt = nowIso()) else it }
-            }
-            if (touch) next.newestFirst() else next
+            val old = list.firstOrNull { it.id == id } ?: return@update list
+            val new = change(old)
+            if (touch) list.withFirst(new.copy(updatedAt = nowIso())) else list.map { if (it.id == id) new else it }
         }
         scheduleSave()
         get(id)?.let { c -> onLocal?.invoke(c, messageId?.let { m -> c.messages.firstOrNull { it.id == m } }) }

@@ -864,7 +864,7 @@
  "adv_engine": "Engine auf dem Gerät",
  "adv_engine_note": "Gilt ab der nächsten Nachricht: Das Modell wird dann neu geladen.",
  "adv_gpu": "Grafikkarte",
- "adv_gpu_sub": "Beschleunigt Antworten, wenn das Gerät eine hat.",
+ "adv_gpu_sub": "Beschleunigt Antworten, wenn das Gerät eine hat. Steht auf „Nie“, wenn sie die App abstürzen lässt: Hier lässt sie sich wieder einschalten.",
  "adv_gpu_auto": "Automatisch",
  "adv_gpu_on": "Immer, auch integrierte",
  "adv_gpu_off": "Nie",
@@ -877,5 +877,8 @@
  "adv_compress_off": "Nie",
  "adv_reset": "Ursprüngliche Einstellungen wiederherstellen",
  "adv_reset_sub": "Nur Wortwahl und Engine",
- "adv_reset_done": "Ursprüngliche Einstellungen wiederhergestellt"
+ "adv_reset_done": "Ursprüngliche Einstellungen wiederhergestellt",
+ "adv_idle": "Speicher freigeben nach",
+ "adv_idle_never": "Nie",
+ "adv_idle_sub": "Ohne Frage in dieser Zeit verlässt die KI den Speicher. Bei der nächsten Frage wird sie wieder geladen."
 }

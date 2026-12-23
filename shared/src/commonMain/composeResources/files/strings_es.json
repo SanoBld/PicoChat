@@ -864,7 +864,7 @@
  "adv_engine": "Motor del dispositivo",
  "adv_engine_note": "Se aplica con el próximo mensaje: el modelo se vuelve a cargar.",
  "adv_gpu": "Tarjeta gráfica",
- "adv_gpu_sub": "Acelera las respuestas cuando el dispositivo tiene una.",
+ "adv_gpu_sub": "Acelera las respuestas cuando el dispositivo tiene una. Pasa a «Nunca» si hace fallar la app: puedes reactivarla aquí.",
  "adv_gpu_auto": "Automático",
  "adv_gpu_on": "Siempre, incluso integrada",
  "adv_gpu_off": "Nunca",
@@ -877,5 +877,8 @@
  "adv_compress_off": "Nunca",
  "adv_reset": "Restaurar los ajustes originales",
  "adv_reset_sub": "Solo elección de palabras y motor",
- "adv_reset_done": "Ajustes originales restaurados"
+ "adv_reset_done": "Ajustes originales restaurados",
+ "adv_idle": "Liberar la memoria tras",
+ "adv_idle_never": "Nunca",
+ "adv_idle_sub": "Si no hay preguntas en ese tiempo, la IA sale de la memoria. Se vuelve a cargar con la siguiente pregunta."
 }

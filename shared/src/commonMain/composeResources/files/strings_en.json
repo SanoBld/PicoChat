@@ -864,7 +864,7 @@
  "adv_engine": "On-device engine",
  "adv_engine_note": "Applied with the next message: the model is then loaded again.",
  "adv_gpu": "Graphics card",
- "adv_gpu_sub": "Speeds up answers when the device has one.",
+ "adv_gpu_sub": "Speeds up answers when the device has one. Set to “Never” if it crashes the app: you can turn it back on here.",
  "adv_gpu_auto": "Automatic",
  "adv_gpu_on": "Always, even built-in",
  "adv_gpu_off": "Never",
@@ -877,5 +877,8 @@
  "adv_compress_off": "Never",
  "adv_reset": "Restore the original settings",
  "adv_reset_sub": "Word choice and engine only",
- "adv_reset_done": "Original settings restored"
+ "adv_reset_done": "Original settings restored",
+ "adv_idle": "Free the memory after",
+ "adv_idle_never": "Never",
+ "adv_idle_sub": "With no question for this long, the AI leaves the memory. It loads again at the next question."
 }

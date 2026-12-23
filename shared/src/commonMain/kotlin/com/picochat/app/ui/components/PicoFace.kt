@@ -48,6 +48,7 @@ import com.picochat.app.ui.theme.LocalPageActive
 import com.picochat.app.ui.theme.LocalReducedMotion
 import com.picochat.app.ui.theme.M3Motion
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -155,7 +156,8 @@ private class FaceState(mood: PicoMood) {
     private var watchUntil = 0f
     private var nextWatch = 4f
     private var activity = 0f
-    private var asleep = false
+    var asleep = false
+        private set
     private var seenMoves = PicoPointer.moves
 
     fun still(mood: PicoMood) {
@@ -177,6 +179,10 @@ private class FaceState(mood: PicoMood) {
             winkSide = 0
         }
     }
+
+    /** Nothing but slow movements for now. */
+    var calm = false
+        private set
 
     fun step(dt: Float, wanted: PicoMood) {
         t += dt
@@ -261,6 +267,7 @@ private class FaceState(mood: PicoMood) {
                 lid = 1 - sin(PI.toFloat() * blinkP)
             }
         }
+        calm = idle && !reacting && flair == null && blinkP < 0 && t > flairUntil + 1 && (pointer == null || t - activity > 8)
         blinkL = if (winkSide == 2) 1f else lid
         blinkR = if (winkSide == 1) 1f else lid
     }
@@ -302,10 +309,12 @@ fun PicoFace(
         var last = withFrameNanos { it }
         while (true) {
             withFrameNanos { now ->
-                face.step(((now - last) / 1e9f).coerceIn(0f, 0.05f), wanted)
+                face.step(((now - last) / 1e9f).coerceIn(0f, 0.12f), wanted)
                 last = now
                 frame = now
             }
+            // Every frame of the face draws the window again: one that only breathes does not need the full speed of the screen.
+            if (face.calm) delay(if (face.asleep) 80 else 40)
         }
     }
     Canvas(modifier.size(size).onGloballyPositioned { face.bounds = it.boundsInRoot() }) {

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -144,6 +145,14 @@ internal fun AdvancedSettings() {
                     listOf("auto", "on", "off").map { ChoiceOption(it, tr("adv_compress_$it")) }, Prefs.engineKvCompress.value,
                     onChanged = { Prefs.engineKvCompress.set(it) },
                     description = tr("adv_compress_sub"),
+                )
+            }
+            row {
+                SettingChoiceRow(
+                    Icons.Rounded.Timer, tr("adv_idle"),
+                    listOf(2, 5, 10, 30, 60, 0).map { ChoiceOption("$it", if (it == 0) tr("adv_idle_never") else "$it min") }, "${Prefs.engineIdleMinutes.value}",
+                    onChanged = { Prefs.engineIdleMinutes.set(it.toInt()) },
+                    description = tr("adv_idle_sub"),
                 )
             }
             row {

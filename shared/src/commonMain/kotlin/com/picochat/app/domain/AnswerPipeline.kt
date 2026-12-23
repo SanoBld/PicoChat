@@ -171,16 +171,13 @@ internal class AnswerPipeline(
             if (m.context.length > space) m.copy(context = m.context.take(space.coerceAtLeast(0))) else m
         }
         room -= tokens(last.text) + last.context.length / 3
-        val kept = ArrayDeque(listOf(last))
-        for (m in messages.dropLast(1).asReversed()) {
-            // The numbers of old sources would be mixed up with the new ones.
-            val text = if (m.role == ChatRole.ASSISTANT) Citations.remove(withoutThoughts(m.text)) else m.text
-            room -= tokens(text)
-            if (room < 0) break
-            kept.addFirst(m.copy(text = text))
-        }
-        while (kept.size > 1 && kept.first().role == ChatRole.ASSISTANT) kept.removeFirst()
-        return listOf(ChatMessage(role = ChatRole.SYSTEM, text = system)) + kept
+        // The numbers of old sources would be mixed up with the new ones.
+        val older = messages.dropLast(1).map { if (it.role == ChatRole.ASSISTANT) it.copy(text = Citations.remove(withoutThoughts(it.text))) else it }
+        val dropped = messagesToDrop(older.map { tokens(it.text) }, room)
+        return listOf(ChatMessage(role = ChatRole.SYSTEM, text = system)) +
+            (older.drop(dropped).dropWhile { it.role == ChatRole.ASSISTANT } + last).map {
+                if (cloud == null && it.role == ChatRole.USER) it.copy(text = CorePrompt.timeNote(it.createdAt) + it.text) else it
+            }
     }
 
     private fun setContext(text: String) {
@@ -192,7 +189,18 @@ internal class AnswerPipeline(
         val text = context.toString()
         if (text.isEmpty()) return
         setContext(text)
-        ChatStore.updateMessage(chatId, userMessage.id) { it.copy(context = text) }
+        // Only the last question can be answered again: the web pages of the older ones would stay on the disk for nothing.
+        ChatStore.update(chatId) { c ->
+            c.copy(
+                messages = c.messages.map {
+                    when {
+                        it.id == userMessage.id -> it.copy(context = text)
+                        it.context.isEmpty() || "--- File: " in it.context -> it
+                        else -> it.copy(context = "")
+                    }
+                },
+            )
+        }
     }
 
     // ---- Run
@@ -360,7 +368,7 @@ internal class AnswerPipeline(
                 "Write ONE web search query (max 10 words, keywords, in the language of the message) that finds what the last message " +
                     "asks. Replace words like \"it\" or \"there\" with the real names. Today is ${localDateTimeString().take(10)}. " +
                     "Answer with the query only.\n$before\nLast message: ${q.take(1500)}",
-                GenerationOptions(temperature = 0f, maxTokens = if (cloud != null) 400 else 40),
+                GenerationOptions(temperature = 0f, maxTokens = if (cloud != null) 400 else 40, side = true),
             )
         } catch (e: CancellationException) {
             throw e
@@ -423,7 +431,7 @@ internal class AnswerPipeline(
             "You only write web search queries.",
             "Write 3 different short web search queries (max 8 words each) that together best answer this request. " +
                 "One per line, no numbering, no quotes, no comments.\nRequest: $q",
-            GenerationOptions(temperature = 0.2f, maxTokens = 90),
+            GenerationOptions(temperature = 0.2f, maxTokens = 90, side = true),
         )
         return text.lines().map { it.replace(listMark, "").replace("\"", "").trim() }.filter { it.length in 3..90 }.take(3)
     }
@@ -504,6 +512,7 @@ internal class AnswerPipeline(
             }
             var asked = false
             var lastPush = 0L
+            var pushCost = 0L
             engine.generate(messages, options).takeWhile { !asked }.collect { piece ->
                 pieces++
                 if (firstMs < 0) firstMs = nowMillis() - started
@@ -513,10 +522,12 @@ internal class AnswerPipeline(
                 // The rest is not needed: the tag is the whole answer.
                 if (searchNow && ']' in piece && SelfSearch.hasTag(withoutThoughts(raw.toString()))) asked = true
                 val now = nowMillis()
-                if (!asked && Prefs.streamResponses.value && now - lastPush > 50) {
+                if (!asked && Prefs.streamResponses.value && now - lastPush > maxOf(50, pushCost * 5)) {
                     lastPush = now
                     val text = shown()
                     edit { it.copy(text = text) }
+                    // A long answer takes longer to prepare: it is shown less often instead of slowing the model down.
+                    pushCost = nowMillis() - now
                 }
             }
             if (!asked) break
@@ -599,6 +610,23 @@ internal class AnswerPipeline(
         const val SMALL_SOURCES = 4
         val listMark = Regex("^[\\s\\-*\\d.)]+")
     }
+}
+
+/**
+ * How many of the oldest messages do not fit in [room] ([sizes] in tokens, oldest first). They go by blocks of a third of
+ * the room: dropping one more at each turn would change the start of the prompt every time, and the engine would have to
+ * read all of it again.
+ */
+internal fun messagesToDrop(sizes: List<Int>, room: Int): Int {
+    val excess = sizes.sum() - room
+    if (excess <= 0) return 0
+    val block = (room / 3).coerceAtLeast(1)
+    val goal = (excess + block - 1) / block * block
+    var gone = 0
+    return sizes.indexOfFirst { size ->
+        gone += size
+        gone >= goal
+    }.let { if (it < 0) sizes.size else it + 1 }
 }
 
 /** Engine for [model]: a cloud engine is made for each answer, the local one is shared. */

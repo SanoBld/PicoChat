@@ -9,6 +9,10 @@ data class GenerationOptions(
     val maxTokens: Int = 1024,
     /** Local models only. */
     val sampling: Sampling = Sampling(),
+    /** A question outside the conversation (a title...): what the local engine keeps of the conversation stays ready. */
+    val side: Boolean = false,
+    /** Battery saver: half of the processor cores. Set by the local engine itself. */
+    val eco: Boolean = false,
 )
 
 /** How a local model picks each word, besides the temperature. The defaults suit most models. */

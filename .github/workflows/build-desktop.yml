@@ -41,17 +41,29 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Headers and import library for the graphics card part of the engine. ggml-vulkan is ignored on a PC without a driver.
+      - name: Install Vulkan SDK
+        if: matrix.arch == 'x64'
+        shell: pwsh
+        run: |
+          curl.exe -fsSL --retry 4 -o "$env:RUNNER_TEMP/vulkan.exe" "https://sdk.lunarg.com/sdk/download/1.4.357.0/windows/vulkansdk-windows-X64-1.4.357.0.exe"
+          & "$env:RUNNER_TEMP\vulkan.exe" --accept-licenses --default-answer --confirm-command install | Out-Default
+          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\1.4.357.0"
+
       # The local AI engine (llama.cpp + JNI bridge), packaged with the app.
       # ggml refuses MSVC on ARM ("use clang"), so arm64 uses the ClangCL toolset.
       - name: Build native llama library
         shell: bash
         run: |
-          TOOLSET=""
-          [ "${{ matrix.arch }}" = "arm64" ] && TOOLSET="-T ClangCL"
+          OPTIONS="-DPICO_VULKAN=ON"
+          [ "${{ matrix.arch }}" = "arm64" ] && OPTIONS="-T ClangCL"
           OUT="$(cygpath -m "$(pwd)/desktopApp/native-libs/windows-${{ matrix.arch }}")"
-          cmake -S native/desktop -B native/build $TOOLSET -DCMAKE_BUILD_TYPE=Release -DPICO_OUT="$OUT"
+          cmake -S native/desktop -B native/build $OPTIONS -DCMAKE_BUILD_TYPE=Release -DPICO_OUT="$OUT"
           cmake --build native/build --config Release -j 4
+          rm -f "$OUT"/*.lib "$OUT"/*.exp "$OUT"/*.pdb
+          ls -la "$OUT"
           test -f "$OUT/picochat_llama.dll"
+          if [ "${{ matrix.arch }}" = "x64" ]; then test -f "$OUT/ggml-cpu-haswell.dll" && test -f "$OUT/ggml-vulkan.dll"; fi
 
       - name: Build
         shell: bash
@@ -128,15 +140,17 @@ jobs:
       - name: Install packaging tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y fakeroot rpm binutils desktop-file-utils cmake build-essential
+          sudo apt-get install -y fakeroot rpm binutils desktop-file-utils cmake build-essential libvulkan-dev
 
       # The local AI engine (llama.cpp + JNI bridge), packaged with the app.
       - name: Build native llama library
         run: |
           OUT="$PWD/desktopApp/native-libs/linux-${{ matrix.arch }}"
-          cmake -S native/desktop -B native/build -DCMAKE_BUILD_TYPE=Release -DPICO_OUT="$OUT"
+          cmake -S native/desktop -B native/build -DCMAKE_BUILD_TYPE=Release -DPICO_OUT="$OUT" -DPICO_VULKAN=ON
           cmake --build native/build --config Release -j 4
-          test -f "$OUT/libpicochat_llama.so"
+          strip --strip-unneeded "$OUT"/*.so
+          ls -la "$OUT"
+          test -f "$OUT/libpicochat_llama.so" && test -f "$OUT/libggml-vulkan.so" && ls "$OUT"/libggml-cpu-*.so
 
       - name: Build
         env:

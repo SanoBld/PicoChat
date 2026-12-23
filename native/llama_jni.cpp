@@ -68,12 +68,17 @@ JNIEXPORT jstring JNICALL Java_com_picochat_llama_LlamaBridge_systemInfo(JNIEnv 
 }
 
 JNIEXPORT jlong JNICALL Java_com_picochat_llama_LlamaBridge_nativeLoad(JNIEnv *env, jclass, jbyteArray path, jbyteArray projector,
-                                                                       jint contextSize, jint threads) {
+                                                                       jint contextSize, jint threads, jint gpu, jint compress) {
     char error[256] = "";
     const std::string p = to_string(env, path), proj = to_string(env, projector);
-    pico_llama *h = pico_llama_load(p.c_str(), proj.empty() ? nullptr : proj.c_str(), contextSize, threads, error, sizeof(error));
+    const pico_load_options options{contextSize, threads, gpu, compress};
+    pico_llama *h = pico_llama_load(p.c_str(), proj.empty() ? nullptr : proj.c_str(), &options, error, sizeof(error));
     if (!h) throw_state(env, error);
     return reinterpret_cast<jlong>(h);
+}
+
+JNIEXPORT jstring JNICALL Java_com_picochat_llama_LlamaBridge_nativeSummary(JNIEnv *env, jclass, jlong handle) {
+    return env->NewStringUTF(pico_llama_summary(handle_of(handle)));
 }
 
 JNIEXPORT jboolean JNICALL Java_com_picochat_llama_LlamaBridge_nativeHasVision(JNIEnv *, jclass, jlong handle) {
@@ -87,7 +92,7 @@ JNIEXPORT void JNICALL Java_com_picochat_llama_LlamaBridge_nativeFree(JNIEnv *, 
 JNIEXPORT void JNICALL Java_com_picochat_llama_LlamaBridge_nativeGenerate(JNIEnv *env, jclass, jlong handle, jobjectArray roles,
                                                                           jobjectArray contents, jobjectArray images, jfloat temperature,
                                                                           jint topK, jfloat topP, jfloat minP, jfloat repeatPenalty, jint seed,
-                                                                          jint maxTokens, jobject callback) {
+                                                                          jint maxTokens, jboolean side, jboolean eco, jobject callback) {
     jmethodID on_token = env->GetMethodID(env->GetObjectClass(callback), "onToken", "([B)Z");
     if (!on_token) return;  // NoSuchMethodError is already pending
     const auto r = to_strings(env, roles), c = to_strings(env, contents), i = to_strings(env, images);
@@ -95,7 +100,7 @@ JNIEXPORT void JNICALL Java_com_picochat_llama_LlamaBridge_nativeGenerate(JNIEnv
     const pico_sampling sampling{temperature, topK, topP, minP, repeatPenalty, seed};
     char error[256] = "";
     if (!pico_llama_generate(handle_of(handle), pointers(r).data(), pointers(c).data(), static_cast<int>(r.size()), pointers(i).data(),
-                             static_cast<int>(i.size()), &sampling, maxTokens, forward_token, &cb, error, sizeof(error))) {
+                             static_cast<int>(i.size()), &sampling, maxTokens, side, eco, forward_token, &cb, error, sizeof(error))) {
         throw_state(env, error);
     }
 }

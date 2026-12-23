@@ -864,7 +864,7 @@
  "adv_engine": "Moteur de l’appareil",
  "adv_engine_note": "Pris en compte au prochain message : le modèle est alors rechargé.",
  "adv_gpu": "Carte graphique",
- "adv_gpu_sub": "Accélère les réponses quand l’appareil en a une.",
+ "adv_gpu_sub": "Accélère les réponses quand l’appareil en a une. Mise sur « Jamais » si elle fait planter l’app : vous pouvez la réactiver ici.",
  "adv_gpu_auto": "Automatique",
  "adv_gpu_on": "Toujours, même intégrée",
  "adv_gpu_off": "Jamais",
@@ -877,5 +877,8 @@
  "adv_compress_off": "Jamais",
  "adv_reset": "Remettre les réglages d’origine",
  "adv_reset_sub": "Choix des mots et moteur seulement",
- "adv_reset_done": "Réglages d’origine remis"
+ "adv_reset_done": "Réglages d’origine remis",
+ "adv_idle": "Libérer la mémoire après",
+ "adv_idle_never": "Jamais",
+ "adv_idle_sub": "Sans question pendant ce temps, l’IA quitte la mémoire. Elle se recharge à la question suivante."
 }
