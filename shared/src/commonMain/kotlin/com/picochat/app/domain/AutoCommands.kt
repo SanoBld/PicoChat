@@ -11,6 +11,7 @@ enum class PowerMode(val id: String, val temperature: Double, val maxTokens: Int
     ULTRA("ultra", 0.6, 4096, 16384);
 
     fun apply() {
+        Prefs.unlimited.set(this == ULTRA)
         Prefs.ultraMode.set(this == ULTRA)
         Prefs.temperature.set(temperature)
         Prefs.maxTokens.set(maxTokens)
@@ -32,25 +33,36 @@ object AutoCommands {
     private const val TO = "(?:(?:le|la|en|au|à|to|the|al|el)\\s+)*"
     private fun re(p: String) = Regex(p, RegexOption.IGNORE_CASE)
 
-    private val ultra = re("\\bultra\\b|recherche (?:tr[èe]s )?approfondie|deep research|investigaci[óo]n profunda")
+    /** The command ends there, or goes on with the real request: "passe au max et explique...". Never "au minimum 3 oeufs". */
+    private const val END = "(?=\\s*(?:$|[.,;:!]|(?:et|and|y|und|pour|for|para|stp|svp|please|s'il)\\b))"
+
+    private val ultra = re(
+        "\\bmode\\s+ultra\\b|\\bultra[- ]mod(?:e|us)\\b|\\b$VERB\\s+$TO(?:mode\\s+)?ultra$END|^\\s*ultra\\s*[.!]?\\s*$|" +
+            "\\b(?:fais|lance|do|run|start|haz|mach|starte)\\b.{0,20}(?:recherche (?:tr[èe]s )?approfondie|deep research|investigaci[óo]n profunda)",
+    )
     private val max = re(
-        "mode\\s+(?:max|maximum|maximal)\\b|\\b$VERB\\s+$TO(?:max\\b|maximum|fond)|pousse[sz]?\\s+(?:au\\s+|à\\s+)?(?:max|maximum|fond)|" +
-            "push\\s+(?:it\\s+)?to\\s+the\\s+(?:max|limit)|full power|puissance maximale|al m[áa]ximo|volle leistung",
+        "\\bmode\\s+(?:max|maximum|maximal)\\b|\\b$VERB\\s+$TO(?:max|maximum|fond|m[áa]ximo)$END|" +
+            "push\\s+(?:it\\s+)?to\\s+the\\s+(?:max|limit)|^\\s*(?:full power|puissance maximale|al m[áa]ximo|volle leistung)\\s*[.!]?\\s*$",
     )
     private val eco = re(
-        "mode\\s+(?:[ée]co|minimum|[ée]conomique)\\b|\\b$VERB\\s+$TO(?:min\\b|minimum|[ée]co\\b)|au minimum|" +
-            "[ée]conomise la batterie|save battery|al m[íi]nimo",
+        "\\bmode\\s+(?:[ée]co|minimum|[ée]conomique)\\b|\\b$VERB\\s+$TO(?:min|minimum|[ée]co|m[íi]nimo)$END|" +
+            "^\\s*(?:[ée]conomise la batterie|save battery|al m[íi]nimo)\\b",
     )
     private val balanced = re(
-        "mode\\s+(?:[ée]quilibr[ée]|normal|standard|balanced|equilibrado|ausgewogen)|" +
+        "\\bmode\\s+(?:[ée]quilibr[ée]|normal|standard|balanced|equilibrado|ausgewogen)|" +
             "(?:remets?|retour|back to|vuelve)\\s+(?:(?:en|le|to|al)\\s+)*(?:normal|standard|[ée]quilibr)",
+    )
+
+    /** "c'est quoi le mode max ?": a question about a mode does not switch it on. */
+    private val question = re(
+        "^\\s*(?:c'est quoi|qu'est[- ]ce|qu[ei]|quel(?:le)?s?|comment|pourquoi|combien|what|how|why|which|is|does|qu[ée]|c[óo]mo|cu[áa]l|was|wie|warum|welche[rs]?)\\b",
     )
     private const val WEB = "(?:la\\s+)?(?:recherche\\s+(?:web|internet)|web search|b[úu]squeda web)"
     private val webOn = re("\\b(?:active|allume|mets?|enable|turn on|activa)\\s+$WEB")
     private val webOff = re("(?:d[ée]sactive|coupe|[ée]teins|arr[êe]te|turn off|disable|stop|desactiva)\\s+$WEB")
 
     fun powerMode(text: String): PowerMode? = when {
-        text.length > MAX_LENGTH -> null
+        text.length > MAX_LENGTH || question.containsMatchIn(text) -> null
         ultra.containsMatchIn(text) -> PowerMode.ULTRA
         max.containsMatchIn(text) -> PowerMode.MAX
         eco.containsMatchIn(text) -> PowerMode.ECO
@@ -60,7 +72,7 @@ object AutoCommands {
 
     /** Applies the commands found in [text]. Returns what was done (for the timeline and the AI), or null. */
     fun apply(text: String): String? {
-        if (!Prefs.autoCommands.value || text.length > MAX_LENGTH) return null
+        if (!Prefs.autoCommands.value || text.length > MAX_LENGTH || question.containsMatchIn(text)) return null
         val done = mutableListOf<String>()
         powerMode(text)?.let {
             it.apply()

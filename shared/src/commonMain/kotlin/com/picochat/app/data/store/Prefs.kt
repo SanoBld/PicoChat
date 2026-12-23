@@ -189,6 +189,10 @@ object Prefs {
     val ultraMode = reg(BoolPref("ultraMode", false))
     /** No limit on length, reasoning, memories and sources. */
     val unlimited = reg(BoolPref("unlimited", false))
+    /** Proposes three questions after each answer: one more short text to write for the model. */
+    val followUps = reg(BoolPref("followUps", false))
+    /** Prompts written by the person, as JSON (see SavedPrompts). */
+    val savedPrompts = reg(StringPref("savedPrompts", ""))
     /** Tokens per second and prompt viewer. */
     val devMode = reg(BoolPref("devMode", false))
 
@@ -286,7 +290,7 @@ object Prefs {
         listOf(systemPrompt, temperature, maxTokens, contextSize, answerLength).forEach { it.resetToDefault() }
         resetAdvanced()
         listOf(
-            streamResponses, autoCommands, reasoningMode, ultraMode, unlimited, showSteps, stepsOpen, autoSpeak,
+            streamResponses, followUps, autoCommands, reasoningMode, ultraMode, unlimited, showSteps, stepsOpen, autoSpeak,
             webSearch, webAuto, webAsk, webMaxSources, searchEngine, autoTitle, sendOnEnter, devMode, assistModel,
         ).forEach { it.resetToDefault() }
     }

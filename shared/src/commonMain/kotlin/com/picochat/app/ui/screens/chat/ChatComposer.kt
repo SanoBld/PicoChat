@@ -1,5 +1,7 @@
 package com.picochat.app.ui.screens.chat
 
+import com.picochat.app.domain.PromptLibrary
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.InputChip
 import com.picochat.app.util.platformName
@@ -113,6 +115,9 @@ internal fun ChatComposer(
     canSend: Boolean,
     /** Starts the dictation as soon as the screen opens (launcher shortcut). */
     dictateNow: Boolean,
+    /** A question already sent is being changed. */
+    editing: Boolean,
+    onCancelEdit: () -> Unit,
     onSend: () -> Unit,
     onVoiceMode: () -> Unit,
 ) {
@@ -152,6 +157,10 @@ internal fun ChatComposer(
                 return@Column
             }
             PlaceChip()
+            AnimatedVisibility(editing) { EditBanner(onCancelEdit) }
+            PromptLibrary.command(value.text)?.takeIf { enabled && !editing }?.let { typed ->
+                PromptSuggestions(typed) { onValueChange(TextFieldValue(it.text.withRoom(), TextRange(it.text.withRoom().length))) }
+            }
             if (files.isNotEmpty()) AttachedFiles(files, onFilesChange)
             MessageField(value, onValueChange, enabled, onPasteFiles, onSend)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -173,6 +182,20 @@ internal fun ChatComposer(
             onDismiss = { tools = false },
             onLocation = { on -> if (on) scope.launch { LocationService.refresh() } else LocationService.clear() },
         )
+    }
+}
+
+/** A prompt ends with a colon or a new line: what the person adds comes on its own line. */
+internal fun String.withRoom(): String = if (isEmpty() || last().isWhitespace()) this else if (last() == ':') "$this\n\n" else "$this "
+
+/** Tells that the question will be replaced, and lets the person give up. */
+@Composable
+private fun EditBanner(onCancel: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Row(Modifier.fillMaxWidth().padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Rounded.Edit, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+        Text(tr("edit_banner"), Modifier.weight(1f).padding(horizontal = 10.dp), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+        ToolButton(Icons.Rounded.Close, tr("cancel"), onClick = onCancel)
     }
 }
 

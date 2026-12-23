@@ -36,6 +36,9 @@ interface InferenceEngine {
     /** True when the loaded model can read images. */
     val supportsVision: Boolean get() = false
 
+    /** The last answer was cut by its length limit. Null = the engine does not know. */
+    val cut: Boolean? get() = null
+
     /** [projectorPath]: vision projector (mmproj) of the model, null for a text model. */
     suspend fun load(model: InstalledModel, contextSize: Int, projectorPath: String? = null)
 

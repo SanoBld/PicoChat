@@ -43,12 +43,6 @@ fun isoToMillis(iso: String): Long =
     runCatching { Instant.parse(iso).toEpochMilliseconds() }.getOrNull()
         ?: runCatching { LocalDateTime.parse(iso).toInstant(TimeZone.currentSystemDefault()).toEpochMilliseconds() }.getOrDefault(0L)
 
-/** "18:05", in the time zone of the device. */
-fun localTime(ms: Long): String {
-    val offset = TimeZone.currentSystemDefault().offsetAt(Instant.fromEpochMilliseconds(ms)).totalSeconds * 1000L
-    return isoFromMillis(ms + offset).substring(11, 16)
-}
-
 /** Offset of the device's clock, as "+02:00". */
 fun utcOffset(): String {
     val s = TimeZone.currentSystemDefault().offsetAt(Instant.fromEpochMilliseconds(nowMillis())).totalSeconds

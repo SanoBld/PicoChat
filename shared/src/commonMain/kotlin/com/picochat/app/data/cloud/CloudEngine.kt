@@ -34,6 +34,7 @@ import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
 import okio.Path.Companion.toPath
+import kotlin.concurrent.Volatile
 import kotlin.io.encoding.Base64
 
 /** Streams an answer from a cloud service. Same interface as the local engine, so the chat pipeline does not change. */
@@ -42,6 +43,11 @@ class CloudEngine(private val model: CloudModel, private val client: HttpClient 
     override val isPlaceholder = false
     override val loadedModelId: String get() = model.id
     override val supportsVision: Boolean get() = model.info.vision
+
+    /** The last answer was cut by its length limit. */
+    @Volatile
+    override var cut = false
+        private set
 
     private var stopSignal = CompletableDeferred<Unit>()
 
@@ -56,6 +62,7 @@ class CloudEngine(private val model: CloudModel, private val client: HttpClient 
 
     override fun generate(history: List<ChatMessage>, options: GenerationOptions): Flow<String> = channelFlow {
         val stopped = CompletableDeferred<Unit>()
+        cut = false
         stopSignal = stopped
         // The stop button cancels the request in progress; the flow then ends normally.
         val request = launch { streamAnswer(history, options) { send(it) } }
@@ -107,6 +114,7 @@ class CloudEngine(private val model: CloudModel, private val client: HttpClient 
                 gotText = true
                 emit(it)
             }
+            if (piece.cut) cut = true
             if (piece.done) break
         }
         if (!gotText) throw CloudException(CloudErrorKind.EMPTY)

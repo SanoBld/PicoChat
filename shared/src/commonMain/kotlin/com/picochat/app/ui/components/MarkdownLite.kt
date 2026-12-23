@@ -58,10 +58,12 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.tr
+import com.picochat.app.util.MathText
 
 private const val LINK_TAG = "URL"
 
@@ -73,7 +75,7 @@ fun MarkdownLite(
     style: TextStyle = MaterialTheme.typography.bodyLarge,
     linkColor: Color = MaterialTheme.colorScheme.primary,
 ) {
-    val blocks = remember(text) { MarkdownParser.parse(text) }
+    val blocks = remember(text) { MarkdownParser.parse(MathText.simplify(text)) }
     val scheme = MaterialTheme.colorScheme
     val baseSize: TextUnit = if (style.fontSize.isSpecified) style.fontSize else 14.sp
     Column(modifier.fillMaxWidth()) {
@@ -100,12 +102,16 @@ fun MarkdownLite(
                         MdText(rememberInline(block.text, linkColor), style, Modifier.padding(start = 10.dp))
                     }
                 }
-                is MdBlock.Numbered -> Row(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
+                is MdBlock.Rule -> HorizontalDivider(Modifier.padding(vertical = 10.dp), color = scheme.outlineVariant)
+                is MdBlock.Numbered -> Row(Modifier.padding(start = 4.dp + 18.dp * block.depth, bottom = 4.dp)) {
                     Text("${block.number}.  ", style = style)
                     MdText(rememberInline(block.text, linkColor), style, Modifier.weight(1f))
                 }
-                is MdBlock.Bullet -> Row(Modifier.padding(start = 4.dp, bottom = 4.dp)) {
-                    Text("•  ", style = style)
+                is MdBlock.Bullet -> Row(Modifier.padding(start = 4.dp + 18.dp * block.depth, bottom = 4.dp)) {
+                    Text(
+                        when (block.checked) { true -> "☑  "; false -> "☐  "; null -> if (block.depth % 2 == 0) "•  " else "◦  " },
+                        style = style,
+                    )
                     MdText(rememberInline(block.text, linkColor), style, Modifier.weight(1f))
                 }
                 is MdBlock.Paragraph -> MdText(

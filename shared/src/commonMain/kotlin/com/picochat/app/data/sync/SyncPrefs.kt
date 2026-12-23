@@ -93,6 +93,8 @@ object SyncPrefs {
         "pc_auto_speak" to "autoSpeak",
         "pc_ctx_time" to "contextTime",
         "pc_city" to "cityManual",
+        "pc_follow_ups" to "followUps",
+        "pc_saved_prompts" to "savedPrompts",
     )
 
     /** Settings that do not exist in this version are left out. */

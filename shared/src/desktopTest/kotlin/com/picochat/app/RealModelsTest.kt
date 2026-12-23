@@ -150,7 +150,7 @@ class RealModelsTest {
         val lines = listOf("The Brenn tower is in the town of Brenn and was opened in 1987 by the mayor.", "The tower is 347 metres tall.")
         val page = WebResult("Brenn tower", "", "https://brenn.org/", passages = WebPages.passages(lines, question, 500, "Brenn tower"))
         val history = listOf(
-            ChatMessage(role = ChatRole.SYSTEM, text = CorePrompt.build(compact = true, hasResults = true, localRepo = "qwen3")),
+            ChatMessage(role = ChatRole.SYSTEM, text = CorePrompt.build(compact = true, small = true, hasResults = true, localRepo = "qwen3")),
             ChatMessage(role = ChatRole.USER, text = question, context = WebSearch.format(listOf(page), 800) + "\n\n" + CorePrompt.webRules(small = true)),
         )
         val answer = engine.generate(history, GenerationOptions(temperature = 0f, maxTokens = 200)).toList().joinToString("")

@@ -88,7 +88,7 @@ private fun JsonObject.field(key: String): String = (this[key] as? JsonPrimitive
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ChatSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+internal fun ChatSheet(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -157,7 +157,7 @@ internal fun PromptSheet(prompt: String, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun SheetTitle(title: String, actions: @Composable () -> Unit) {
+internal fun SheetTitle(title: String, actions: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(start = 4.dp, bottom = 10.dp), Arrangement.spacedBy(3.dp), Alignment.CenterVertically) {
         Text(
             title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.ExtraBold,

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Public
+import androidx.compose.material.icons.rounded.Quiz
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Stream
@@ -110,6 +111,7 @@ fun ChatSettingsPage(nav: NavController) {
         SettingsSection(tr("cs_interface")) {
             switchRow(Icons.Rounded.Stream, "cs_stream", Prefs.streamResponses)
             switchRow(Icons.Rounded.Title, "cs_auto_title", Prefs.autoTitle)
+            switchRow(Icons.Rounded.Quiz, "opt_follow_ups", Prefs.followUps)
             switchRow(Icons.AutoMirrored.Rounded.KeyboardReturn, "cs_enter", Prefs.sendOnEnter)
         }
         SettingsSection(tr("cs_reset")) {
