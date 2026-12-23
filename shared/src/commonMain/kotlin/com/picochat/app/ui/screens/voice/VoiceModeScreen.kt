@@ -173,12 +173,12 @@ fun VoiceModeScreen(chatId: String, onClose: () -> Unit, modifier: Modifier = Mo
     val lines by call.talk.lines.collectAsState()
     val line by call.talk.line.collectAsState()
     val hasVoice by call.talk.hasVoice.collectAsState()
-    val micLoading by VoiceInput.loading.collectAsState()
+    val micOn by VoiceInput.listening.collectAsState()
     val modelLoading by ChatService.loadingModel.collectAsState()
     val searching by ChatService.searching.collectAsState()
     val state = when {
         call.paused -> VoiceState.Paused
-        phase == VoiceTalk.Phase.Idle || (phase == VoiceTalk.Phase.Listening && micLoading) -> VoiceState.Starting
+        phase == VoiceTalk.Phase.Idle || (phase == VoiceTalk.Phase.Listening && !micOn) -> VoiceState.Starting
         phase == VoiceTalk.Phase.Listening -> VoiceState.Listening
         phase == VoiceTalk.Phase.Thinking -> VoiceState.Thinking
         else -> VoiceState.Speaking

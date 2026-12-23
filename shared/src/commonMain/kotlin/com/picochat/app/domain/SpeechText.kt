@@ -73,6 +73,9 @@ object TurnEnd {
 internal object SpeechFilter {
     private val noise = Regex("""\[[^\]]*]|\([^)]*\)|\*[^*]*\*|[♪♫]+""")
 
+    /** Canary writes "Donne - moi" and "bien ." */
+    private val split = Regex("""(?<=\p{L}) - (?=\p{L})|\s+[.,](?=\s|$)""")
+
     /** Whisper learnt from subtitles: on a noise it writes the credits of a film. */
     private val credits = Regex(
         """sous-titr|amara\.org|soustitreur|merci d'avoir regard|thanks? (?:you )?for watching|subtitles? by|subtítulos|gracias por ver|untertitel|vielen dank fürs zuschauen""",
@@ -80,8 +83,20 @@ internal object SpeechFilter {
     )
 
     fun clean(phrase: String): String {
-        val text = phrase.replace(noise, " ").replace(Regex("\\s+"), " ").trim()
+        val text = phrase.replace(noise, " ").replace(split) { it.value.trim() }.replace(Regex("\\s+"), " ").trim()
         if (text.none { it.isLetterOrDigit() } || (text.length < 90 && credits.containsMatchIn(text))) return ""
+        return once(text)
+    }
+
+    /** Whisper sometimes writes the same sentence again and again until its room is full: said once is enough. */
+    private fun once(text: String): String {
+        val parts = text.split(' ')
+        val plain = parts.map { it.lowercase().trim { c -> !c.isLetterOrDigit() } }
+        for (size in 1..parts.size / 2) {
+            // "non non" or "très très bien" are real words
+            if (parts.size < size * 2 || (size < 3 && parts.size < size * 4)) continue
+            if ((size until parts.size).all { plain[it] == plain[it - size] }) return parts.take(size).joinToString(" ")
+        }
         return text
     }
 

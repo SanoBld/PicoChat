@@ -46,8 +46,8 @@ expect object AudioOut {
     fun stop()
 }
 
-/** Files of the offline speech recognition. */
-data class SttFiles(val vad: String, val encoder: String, val decoder: String, val tokens: String)
+/** Files of the offline speech recognition. [canary]: NVIDIA Canary instead of Whisper. */
+data class SttFiles(val vad: String, val encoder: String, val decoder: String, val tokens: String, val canary: Boolean = false)
 
 /** sherpa-onnx (offline voice models). */
 expect object SherpaRuntime {
@@ -55,7 +55,7 @@ expect object SherpaRuntime {
     val available: Boolean
 }
 
-/** Voice detector + Whisper. Not thread safe: always call it from the same coroutine. */
+/** Voice detector + Whisper or Canary. Not thread safe: always call it from the same coroutine. */
 expect class SherpaRecognizer(files: SttFiles, lang: String) {
     /** Someone is speaking at the end of the audio given so far. */
     val speaking: Boolean

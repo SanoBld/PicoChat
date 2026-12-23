@@ -369,7 +369,7 @@
  "opt_steps_open": "Déplier pendant la réflexion",
  "voice_loading": "Préparation du modèle vocal…",
  "voice_section": "Voix",
- "voice_engine": "Moteur Whisper hors ligne",
+ "voice_engine": "Reconnaissance vocale hors ligne",
  "voice_engine_sub": "Bien plus précis que la reconnaissance du système. Télécharge un modèle la première fois.",
  "voice_model": "Modèle Whisper",
  "voice_model_sub": "Tiny est le plus rapide, Small le plus précis",
@@ -707,7 +707,7 @@
  "tray_quit": "Quitter",
  "vm_model": "Modèle",
  "vm_dl_asr": "Reconnaissance vocale rapide",
- "vm_dl_asr_sub": "Modèle hors ligne (~115 Mo). Sans lui, le moteur du système est utilisé.",
+ "vm_dl_asr_sub": "Modèle hors ligne (~155 Mo). Sans lui, le moteur du système est utilisé.",
  "vm_dl_voice": "Voix naturelle",
  "vm_dl_voice_sub": "Voix neuronale hors ligne (~65 Mo par langue).",
  "vm_dl_btn": "Télécharger",
@@ -778,7 +778,7 @@
  "set_off": "Désactivé",
  "set_on": "Activé",
  "as_howto": "Comment l’activer",
- "as_s1": "Ouvre les réglages Android → Applications → Applications par défaut → Application d’assistance numérique, puis choisis PicoChat.",
+ "as_s1": "Touche « Choisir » ci-dessus, puis PicoChat. (Dans Android : Réglages → Applications → Applications par défaut → Application d’assistance numérique.)",
  "as_s2": "Active « Utiliser la capture d’écran » pour pouvoir entourer ce que tu veux comprendre.",
  "as_s3": "Lance l’assistant avec le geste de ton téléphone (appui long sur le bouton d’alimentation ou balayage depuis un coin).",
  "as_lens_t": "Cercle pour chercher",
@@ -947,8 +947,6 @@
  "vm_help_barge": "Parle ou touche le rond pour m’interrompre.",
  "vm_help_resume": "Touche le rond pour reprendre.",
  "vm_no_voice": "Aucune voix sur cet appareil : télécharge la voix naturelle dans Réglages › Web et contexte.",
- "vm_dl_precise": "Reconnaissance plus précise",
- "vm_dl_precise_sub": "Comprend mieux les phrases, un peu plus lente (~210 Mo). Utilisée dès qu’elle est là.",
  "vm_speed": "Vitesse de la voix",
  "vm_speed_slow": "Lente",
  "vm_speed_normal": "Normale",
@@ -964,5 +962,6 @@
  "as_role_change": "Changer",
  "as_role_foot": "« Hey Google » reste réservé à Google : PicoChat s’ouvre avec le geste ou le bouton d’alimentation.",
  "as_talk": "Conversation à voix haute",
- "as_talk_sub": "L’assistant lit sa réponse, puis t’écoute à nouveau."
+ "as_talk_sub": "L’assistant lit sa réponse, puis t’écoute à nouveau.",
+ "vm_dl_asr_new": "Une nouvelle version comprend bien mieux ce que tu dis (~155 Mo)."
 }

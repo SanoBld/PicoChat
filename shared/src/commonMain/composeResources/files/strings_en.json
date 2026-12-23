@@ -369,7 +369,7 @@
  "opt_steps_open": "Unfold while thinking",
  "voice_loading": "Preparing the voice model…",
  "voice_section": "Voice",
- "voice_engine": "Offline Whisper engine",
+ "voice_engine": "Offline speech recognition",
  "voice_engine_sub": "Far more accurate than the system recognizer. Downloads a model the first time.",
  "voice_model": "Whisper model",
  "voice_model_sub": "Tiny is fastest, Small is most accurate",
@@ -707,7 +707,7 @@
  "tray_quit": "Quit",
  "vm_model": "Model",
  "vm_dl_asr": "Fast speech recognition",
- "vm_dl_asr_sub": "Offline model (~115 MB). Without it, the system engine is used.",
+ "vm_dl_asr_sub": "Offline model (~155 MB). Without it, the system engine is used.",
  "vm_dl_voice": "Natural voice",
  "vm_dl_voice_sub": "Offline neural voice (~65 MB per language).",
  "vm_dl_btn": "Download",
@@ -778,7 +778,7 @@
  "set_off": "Off",
  "set_on": "On",
  "as_howto": "How to turn it on",
- "as_s1": "Open Android settings → Apps → Default apps → Digital assistant app, then choose PicoChat.",
+ "as_s1": "Tap “Choose” above, then PicoChat. (In Android: Settings → Apps → Default apps → Digital assistant app.)",
  "as_s2": "Turn on “Use screenshot” so you can circle what you want to understand.",
  "as_s3": "Start the assistant with your phone’s gesture (long-press the power button or swipe from a corner).",
  "as_lens_t": "Circle to search",
@@ -947,8 +947,6 @@
  "vm_help_barge": "Speak or tap the circle to interrupt me.",
  "vm_help_resume": "Tap the circle to go on.",
  "vm_no_voice": "No voice on this device: download the natural voice in Settings › Web & context.",
- "vm_dl_precise": "More precise recognition",
- "vm_dl_precise_sub": "Understands sentences better, a little slower (~210 MB). Used as soon as it is there.",
  "vm_speed": "Voice speed",
  "vm_speed_slow": "Slow",
  "vm_speed_normal": "Normal",
@@ -964,5 +962,6 @@
  "as_role_change": "Change",
  "as_role_foot": "“Hey Google” stays reserved for Google: PicoChat opens with the gesture or the power button.",
  "as_talk": "Conversation out loud",
- "as_talk_sub": "The assistant reads its answer, then listens again."
+ "as_talk_sub": "The assistant reads its answer, then listens again.",
+ "vm_dl_asr_new": "A new version understands you much better (~155 MB)."
 }

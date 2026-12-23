@@ -369,7 +369,7 @@
  "opt_steps_open": "Beim Nachdenken aufklappen",
  "voice_loading": "Sprachmodell wird vorbereitet …",
  "voice_section": "Sprache",
- "voice_engine": "Whisper-Engine offline",
+ "voice_engine": "Offline-Spracherkennung",
  "voice_engine_sub": "Viel genauer als die Systemerkennung. Lädt beim ersten Mal ein Modell.",
  "voice_model": "Whisper-Modell",
  "voice_model_sub": "Tiny ist am schnellsten, Small am genauesten",
@@ -707,7 +707,7 @@
  "tray_quit": "Quit",
  "vm_model": "Modell",
  "vm_dl_asr": "Schnelle Spracherkennung",
- "vm_dl_asr_sub": "Offline-Modell (~115 MB). Ohne dieses wird die Erkennung des Systems verwendet.",
+ "vm_dl_asr_sub": "Offline-Modell (~155 MB). Ohne dieses wird die Erkennung des Systems verwendet.",
  "vm_dl_voice": "Natürliche Stimme",
  "vm_dl_voice_sub": "Neuronale Offline-Stimme (~65 MB pro Sprache).",
  "vm_dl_btn": "Herunterladen",
@@ -778,7 +778,7 @@
  "set_off": "Aus",
  "set_on": "An",
  "as_howto": "So aktivierst du ihn",
- "as_s1": "Öffne die Android-Einstellungen → Apps → Standard-Apps → Digitaler Assistent und wähle PicoChat.",
+ "as_s1": "Tippe oben auf „Wählen“, dann auf PicoChat. (In Android: Einstellungen → Apps → Standard-Apps → Digitaler Assistent.)",
  "as_s2": "Aktiviere „Screenshot verwenden“, damit du einkreisen kannst, was du verstehen willst.",
  "as_s3": "Starte den Assistenten mit der Geste deines Telefons (Ein-/Aus-Taste gedrückt halten oder aus einer Ecke wischen).",
  "as_lens_t": "Einkreisen und suchen",
@@ -947,8 +947,6 @@
  "vm_help_barge": "Sprich oder tippe auf den Kreis, um mich zu unterbrechen.",
  "vm_help_resume": "Tippe auf den Kreis, um weiterzumachen.",
  "vm_no_voice": "Keine Stimme auf diesem Gerät: Lade die natürliche Stimme unter Einstellungen › Web & Kontext herunter.",
- "vm_dl_precise": "Genauere Erkennung",
- "vm_dl_precise_sub": "Versteht Sätze besser, etwas langsamer (~210 MB). Wird verwendet, sobald sie da ist.",
  "vm_speed": "Sprechtempo",
  "vm_speed_slow": "Langsam",
  "vm_speed_normal": "Normal",
@@ -964,5 +962,6 @@
  "as_role_change": "Ändern",
  "as_role_foot": "„Hey Google“ bleibt Google vorbehalten: PicoChat öffnet sich mit der Geste oder der Ein-/Aus-Taste.",
  "as_talk": "Laut unterhalten",
- "as_talk_sub": "Der Assistent liest seine Antwort vor und hört dann wieder zu."
+ "as_talk_sub": "Der Assistent liest seine Antwort vor und hört dann wieder zu.",
+ "vm_dl_asr_new": "Eine neue Version versteht dich viel besser (~155 MB)."
 }

@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Forum
-import androidx.compose.material.icons.rounded.Hearing
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Speed
@@ -38,24 +37,21 @@ import kotlinx.coroutines.withContext
 /** What is on the device and what is being downloaded. */
 class VoiceModelsState internal constructor(internal val lang: String) {
     internal var asr by mutableStateOf<Boolean?>(null)
-    internal var precise by mutableStateOf<Boolean?>(null)
+    /** The speech recognition is there, but a better one exists. */
+    internal var oldAsr by mutableStateOf(false)
     internal var voice by mutableStateOf<Boolean?>(null)
     internal var tasks by mutableStateOf<Map<String, VoiceDownloads.Task>>(emptyMap())
 
     /** True once downloaded, null while the disk is being read. */
-    internal fun ready(key: String): Boolean? = when (key) {
-        VoiceDownloads.ASR -> asr
-        VoiceDownloads.PRECISE -> precise
-        else -> voice
-    }
+    internal fun ready(key: String): Boolean? = if (key == VoiceDownloads.ASR) asr else voice
 
     internal suspend fun follow() {
         VoiceDownloads.tasks.collect { now ->
             // Read first: a finished item goes from its bar to its check mark, with no button in between.
-            val ready = withContext(Dispatchers.Default) { listOf(VoiceDownloads.ASR, VoiceDownloads.PRECISE, lang).map(VoiceDownloads::isReady) }
-            asr = ready[0]
-            precise = ready[1]
-            voice = ready[2]
+            val (latest, any, hasVoice) = withContext(Dispatchers.Default) { Triple(SherpaModels.hasLatestAsr(), SherpaModels.hasAsr(), SherpaModels.hasVoice(lang)) }
+            asr = latest
+            oldAsr = any && !latest
+            voice = hasVoice
             tasks = now
         }
     }
@@ -71,8 +67,7 @@ fun rememberVoiceModels(): VoiceModelsState {
 
 /** Adds the rows to a section of the settings. */
 fun SettingsSectionScope.voiceModelsRows(state: VoiceModelsState) {
-    row { VoiceModelRow(state, Icons.Rounded.Mic, tr("vm_dl_asr"), tr("vm_dl_asr_sub"), VoiceDownloads.ASR) }
-    row { VoiceModelRow(state, Icons.Rounded.Hearing, tr("vm_dl_precise"), tr("vm_dl_precise_sub"), VoiceDownloads.PRECISE) }
+    row { VoiceModelRow(state, Icons.Rounded.Mic, tr("vm_dl_asr"), tr(if (state.oldAsr) "vm_dl_asr_new" else "vm_dl_asr_sub"), VoiceDownloads.ASR) }
     row {
         SettingSwitchRow(
             Icons.Rounded.RecordVoiceOver, tr("vm_dl_voice"), Prefs.voiceNeural.value, { Prefs.voiceNeural.set(it) },

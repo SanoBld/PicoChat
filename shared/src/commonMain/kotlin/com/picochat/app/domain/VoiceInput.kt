@@ -173,12 +173,13 @@ object VoiceInput {
 
         override suspend fun begin(): Boolean {
             _loading.value = true
-            val rec = openModel()
+            // The microphone first: what is said while the model loads (1 or 2 s) waits in [audio] instead of being lost.
             val ok = mic.start(cancelEcho = spokenByApp != null) { samples ->
                 level(rms(samples) * 7)
                 audio.trySend(samples)
             }
             if (!ok) return false
+            val rec = openModel()
             worker = scope.launch {
                 for (samples in audio) if (keep) {
                     add(rec.accept(samples))

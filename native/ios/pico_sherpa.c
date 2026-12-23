@@ -32,13 +32,21 @@ pico_stt *pico_stt_open(const pico_stt_config *c) {
     memset(&rec, 0, sizeof(rec));
     rec.feat_config.sample_rate = c->sample_rate;
     rec.feat_config.feature_dim = 80;
-    rec.model_config.whisper.encoder = c->encoder;
-    rec.model_config.whisper.decoder = c->decoder;
-    rec.model_config.whisper.language = c->lang;
-    rec.model_config.whisper.task = "transcribe";
-    rec.model_config.whisper.tail_paddings = c->tail_paddings;
+    if (c->canary) {
+        rec.model_config.canary.encoder = c->encoder;
+        rec.model_config.canary.decoder = c->decoder;
+        rec.model_config.canary.src_lang = c->lang;
+        rec.model_config.canary.tgt_lang = c->lang;
+        rec.model_config.canary.use_pnc = 1;
+    } else {
+        rec.model_config.whisper.encoder = c->encoder;
+        rec.model_config.whisper.decoder = c->decoder;
+        rec.model_config.whisper.language = c->lang;
+        rec.model_config.whisper.task = "transcribe";
+        rec.model_config.whisper.tail_paddings = c->tail_paddings;
+        rec.model_config.model_type = "whisper";
+    }
     rec.model_config.tokens = c->tokens;
-    rec.model_config.model_type = "whisper";
     rec.model_config.num_threads = 2;
     rec.model_config.provider = "cpu";
     rec.decoding_method = "greedy_search";
@@ -61,24 +69,36 @@ void pico_stt_accept(pico_stt *h, const float *samples, int32_t count) {
 
 void pico_stt_flush(pico_stt *h) { SherpaOnnxVoiceActivityDetectorFlush(h->vad); }
 
-char *pico_stt_next(pico_stt *h) {
+float *pico_stt_next(pico_stt *h, int32_t *start, int32_t *count) {
     if (SherpaOnnxVoiceActivityDetectorEmpty(h->vad)) return NULL;
-    char *text = NULL;
+    float *samples = NULL;
     const SherpaOnnxSpeechSegment *speech = SherpaOnnxVoiceActivityDetectorFront(h->vad);
-    const SherpaOnnxOfflineStream *stream = SherpaOnnxCreateOfflineStream(h->recognizer);
-    if (speech && stream) {
-        SherpaOnnxAcceptWaveformOffline(stream, h->sample_rate, speech->samples, speech->n);
-        SherpaOnnxDecodeOfflineStream(h->recognizer, stream);
-        const SherpaOnnxOfflineRecognizerResult *result = SherpaOnnxGetOfflineStreamResult(stream);
-        if (result) {
-            if (result->text) text = strdup(result->text);
-            SherpaOnnxDestroyOfflineRecognizerResult(result);
+    if (speech) {
+        samples = malloc(sizeof(float) * (size_t)(speech->n > 0 ? speech->n : 1));
+        if (samples) {
+            memcpy(samples, speech->samples, sizeof(float) * (size_t)speech->n);
+            *start = speech->start;
+            *count = speech->n;
         }
+        SherpaOnnxDestroySpeechSegment(speech);
     }
-    if (stream) SherpaOnnxDestroyOfflineStream(stream);
-    if (speech) SherpaOnnxDestroySpeechSegment(speech);
     SherpaOnnxVoiceActivityDetectorPop(h->vad);
-    return text ? text : strdup("");
+    return samples;
+}
+
+char *pico_stt_decode(pico_stt *h, const float *samples, int32_t count) {
+    char *text = NULL;
+    const SherpaOnnxOfflineStream *stream = SherpaOnnxCreateOfflineStream(h->recognizer);
+    if (!stream) return NULL;
+    SherpaOnnxAcceptWaveformOffline(stream, h->sample_rate, samples, count);
+    SherpaOnnxDecodeOfflineStream(h->recognizer, stream);
+    const SherpaOnnxOfflineRecognizerResult *result = SherpaOnnxGetOfflineStreamResult(stream);
+    if (result) {
+        if (result->text) text = strdup(result->text);
+        SherpaOnnxDestroyOfflineRecognizerResult(result);
+    }
+    SherpaOnnxDestroyOfflineStream(stream);
+    return text;
 }
 
 int32_t pico_stt_speaking(pico_stt *h) { return SherpaOnnxVoiceActivityDetectorDetected(h->vad); }

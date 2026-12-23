@@ -369,7 +369,7 @@
  "opt_steps_open": "Desplegar mientras piensa",
  "voice_loading": "Preparando el modelo de voz…",
  "voice_section": "Voz",
- "voice_engine": "Motor Whisper sin conexión",
+ "voice_engine": "Reconocimiento de voz sin conexión",
  "voice_engine_sub": "Mucho más preciso que el reconocimiento del sistema. Descarga un modelo la primera vez.",
  "voice_model": "Modelo Whisper",
  "voice_model_sub": "Tiny es el más rápido, Small el más preciso",
@@ -707,7 +707,7 @@
  "tray_quit": "Quit",
  "vm_model": "Modelo",
  "vm_dl_asr": "Reconocimiento de voz rápido",
- "vm_dl_asr_sub": "Modelo sin conexión (~115 MB). Sin él, se usa el motor del sistema.",
+ "vm_dl_asr_sub": "Modelo sin conexión (~155 MB). Sin él, se usa el motor del sistema.",
  "vm_dl_voice": "Voz natural",
  "vm_dl_voice_sub": "Voz neuronal sin conexión (~65 MB por idioma).",
  "vm_dl_btn": "Descargar",
@@ -778,7 +778,7 @@
  "set_off": "Desactivado",
  "set_on": "Activado",
  "as_howto": "Cómo activarlo",
- "as_s1": "Abre los ajustes de Android → Aplicaciones → Aplicaciones predeterminadas → Asistente digital y elige PicoChat.",
+ "as_s1": "Toca «Elegir» arriba y luego PicoChat. (En Android: Ajustes → Aplicaciones → Aplicaciones predeterminadas → Asistente digital.)",
  "as_s2": "Activa «Usar captura de pantalla» para poder rodear lo que quieres entender.",
  "as_s3": "Inicia el asistente con el gesto de tu teléfono (mantener pulsado el botón de encendido o deslizar desde una esquina).",
  "as_lens_t": "Rodear para buscar",
@@ -947,8 +947,6 @@
  "vm_help_barge": "Habla o toca el círculo para interrumpirme.",
  "vm_help_resume": "Toca el círculo para continuar.",
  "vm_no_voice": "No hay voz en este dispositivo: descarga la voz natural en Ajustes › Web y contexto.",
- "vm_dl_precise": "Reconocimiento más preciso",
- "vm_dl_precise_sub": "Entiende mejor las frases, un poco más lento (~210 MB). Se usa en cuanto está listo.",
  "vm_speed": "Velocidad de la voz",
  "vm_speed_slow": "Lenta",
  "vm_speed_normal": "Normal",
@@ -964,5 +962,6 @@
  "as_role_change": "Cambiar",
  "as_role_foot": "«Hey Google» sigue reservado a Google: PicoChat se abre con el gesto o el botón de encendido.",
  "as_talk": "Conversación en voz alta",
- "as_talk_sub": "El asistente lee su respuesta y vuelve a escucharte."
+ "as_talk_sub": "El asistente lee su respuesta y vuelve a escucharte.",
+ "vm_dl_asr_new": "Una nueva versión te entiende mucho mejor (~155 MB)."
 }

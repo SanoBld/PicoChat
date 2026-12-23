@@ -8,6 +8,7 @@ class OpenSourceLib(val name: String, val license: String, val url: String)
 val OpenSourceLibs = listOf(
     OpenSourceLib("llama.cpp", "MIT", "https://github.com/ggml-org/llama.cpp"),
     OpenSourceLib("sherpa-onnx", "Apache-2.0", "https://github.com/k2-fsa/sherpa-onnx"),
+    OpenSourceLib("NVIDIA Canary 180M Flash", "CC-BY-4.0", "https://huggingface.co/nvidia/canary-180m-flash"),
     OpenSourceLib("Kotlin", "Apache-2.0", "https://kotlinlang.org"),
     OpenSourceLib("Compose Multiplatform", "Apache-2.0", "https://github.com/JetBrains/compose-multiplatform"),
     OpenSourceLib("Material Icons", "Apache-2.0", "https://github.com/google/material-design-icons"),
