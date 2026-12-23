@@ -320,6 +320,7 @@ internal fun TaskProgress(t: DownloadTask) {
             formatBytes(t.doneBytes) + if (t.totalBytes > 0) " / ${formatBytes(t.totalBytes)}" else "",
             when {
                 t.state == DownloadState.PAUSED -> tr("paused")
+                t.waiting -> tr("n_reconnecting")
                 t.bytesPerSec > 0 -> "${formatBytes(t.bytesPerSec)}/s"
                 else -> ""
             },

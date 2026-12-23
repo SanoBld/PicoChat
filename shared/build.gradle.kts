@@ -148,6 +148,7 @@ kotlin {
                 implementation(libs.coroutines.swing)
                 implementation(libs.compose.backhandler) // Escape
                 implementation(libs.pdfbox)
+                implementation(libs.jna) // Windows: no sleep during a long answer
             }
         }
         // Android + desktop: the engine is named in code (see Http.kt), the CIO one is for device sync only

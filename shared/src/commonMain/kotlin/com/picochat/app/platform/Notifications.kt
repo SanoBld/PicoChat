@@ -15,6 +15,8 @@ enum class NotifChannel(val id: String) {
 object NotifId {
     /** The one that keeps the app alive. */
     const val RUNNING = 4001
+    /** The window was closed during some work. */
+    const val FINISHING = 4002
     const val TEST = 4099
 
     /** Stable id: the notifications of two downloads or two chats never replace each other. */
@@ -27,6 +29,8 @@ enum class NotifAction(val id: String) {
     Resume("resume"),
     Retry("retry"),
     Cancel("cancel"),
+    /** Stops the answer being written. */
+    Stop("stop"),
     /** Chat with the model that was downloaded. */
     Chat("chat"),
     /** Tap on the notification of an answer. */
