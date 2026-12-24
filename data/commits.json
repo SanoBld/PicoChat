@@ -1,6 +1,15 @@
 {
-  "updated": "2026-12-24T00:28:56Z",
+  "updated": "2026-12-24T04:22:03Z",
   "commits": [
+    {
+      "sha": "8d3c400058427b53266d7338532add4d57946ce4",
+      "message": "docs: retake the website's pictures with the new interface (#49)\n\nPictures, videos and help texts follow the interface of #48.\n\nCo-Authored-By: Claude Sonnet 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMt458amKxP2V3n8sA",
+      "date": "2026-12-24T04:21:45Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/8d3c400058427b53266d7338532add4d57946ce4",
+      "tags": []
+    },
     {
       "sha": "430a7659ca1e9b198ca8876a7167d6e94740494b",
       "message": "feat: lighter chat, automatic settings, better answers, sync access and updates page (#48)\n\nReplaces #43, #44, #45 and #46, and contains #47.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQ2KxbWqyfhtbVrTVk",
