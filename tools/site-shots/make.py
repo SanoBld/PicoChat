@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image
 
 SITE = Path(__file__).resolve().parents[2] / "site" / "assets"
-STILLS = ["home", "chat", "code", "chats", "light", "memory", "sync", "look", "settings", "model", "library"]
+STILLS = ["home", "chat", "code", "chats", "light", "memory", "sync", "look", "settings", "model", "library", "updates"]
 VIDEOS = {"phone": 640, "desktop": 1440}  # name: width on the site
 
 

@@ -291,7 +291,7 @@ object SiteScenes {
                 s.film(File(dir, "desktop.mp4")) { s.ask("Donne-moi trois idées de dîner rapide, en une ligne chacune."); s.live(2.0) }
             }
         },
-        "table" to { dir -> oneAnswer("Compare le vélo, le bus et la marche dans un tableau à trois colonnes : transport, vitesse, coût.", File(dir, "chat.png")) },
+        "table" to { dir -> oneAnswer("Compare le vélo, le bus et la marche dans un tableau à trois colonnes : transport, km/h, coût. Un ou deux mots par case.", File(dir, "chat.png")) },
         "code" to { dir -> oneAnswer("Écris en Python une fonction moyenne(notes) très courte, avec un exemple.", File(dir, "code.png")) },
         "chats" to { dir -> Stage.phone().use { s -> s.live(3.0); s.tap("Ouvrir le menu", 2.5); s.photo(File(dir, "chats.png")) } },
         "light" to { dir ->
@@ -305,6 +305,7 @@ object SiteScenes {
         "models" to { dir ->
             Stage.phone().use { s -> s.live(3.0); s.tab("Modèles", 5.0); s.photo(File(dir, "models.png")); s.tap("Gemma 3 1B", 2.5); s.photo(File(dir, "model.png")) }
         },
+        "updates" to { dir -> Stage.phone().use { s -> s.setting("Mises à jour"); s.live(3.0); s.photo(File(dir, "updates.png")) } },
         // last: the home page then says that the sync waits for another device
         "sync" to { dir -> Stage.phone().use { s -> s.setting("Synchronisation"); s.tap("Créer un groupe", 3.0); s.photo(File(dir, "sync.png")) } },
     )

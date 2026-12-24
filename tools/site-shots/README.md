@@ -32,5 +32,7 @@ They show the real app with a real local model answering, drawn off screen by a 
    python tools/site-shots/make.py /tmp/shots
    ```
 
+The greeting on the home page follows the clock: run with another `TZ` if it is night where you are.
+
 The scenes are at the end of `SiteShots.kt`. A new picture also needs its line in `site/index.html` and its
 description in `site/i18n/*.js`.
