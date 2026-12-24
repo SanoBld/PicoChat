@@ -213,7 +213,8 @@ internal class AnswerPipeline(
         // "un vrai tableau": with the answer far above, a small model writes another one with invented facts.
         before.lastOrNull()?.takeIf { kind == MessageKind.REWORK && model.isGuided }?.let { "Your last answer:\n${Citations.remove(withoutThoughts(it.text)).take(dataBudget() / 2)}\n" }.orEmpty(),
         CorePrompt.turnNote(question, model.isSmall, wantsFile, sources.isNotEmpty(), cloud, request.spoken, model.isGuided, kind, if (sources.isEmpty()) "" else ChatTopic.subject(before), photo),
-        if (retrying) "Write the complete result now, not only its announcement.${if (WeakAnswer.canChoose(question)) " Choose one yourself and ask no question." else ""}" else "",
+        // A tiny model only needs the question alone (see [again]): more orders make it worse.
+        if (retrying && !model.isSmall) "Write the complete result now, not only its announcement.${if (WeakAnswer.canChoose(question)) " Choose one yourself and ask no question." else ""}" else "",
     ).filter { it.isNotEmpty() }.joinToString("\n")
 
     /**

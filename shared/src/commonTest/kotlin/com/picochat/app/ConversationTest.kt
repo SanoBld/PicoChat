@@ -5,6 +5,7 @@ import com.picochat.app.data.model.ChatRole
 import com.picochat.app.domain.AutoChoice
 import com.picochat.app.domain.ChatTopic
 import com.picochat.app.domain.Continuation
+import com.picochat.app.domain.CorePrompt
 import com.picochat.app.domain.FileOutput
 import com.picochat.app.domain.MessageKind
 import com.picochat.app.domain.Repetition
@@ -127,5 +128,13 @@ class ConversationTest {
     fun hardQuestions() {
         assertTrue(AutoChoice.isHard("Compare les avantages et inconvénients d'une voiture électrique et d'une essence pour 15000 km par an", emptyList()))
         for (q in listOf("salut", "capitale du Pérou ?", "écris un poème", "pourquoi ?")) assertFalse(AutoChoice.isHard(q, emptyList()), q)
+    }
+
+    /** Measured with Qwen3 0.6B: with this order, 4 poems out of 10 questions. Without it, 9. */
+    @Test
+    fun tinyModelsGetNoOrderToWrite() {
+        fun note(small: Boolean) = CorePrompt.turnNote("ecrit moi un poeme", small, wantsFile = false, hasResults = false, guided = true)
+        assertTrue("write it now" in note(small = false))
+        assertFalse("write it now" in note(small = true))
     }
 }

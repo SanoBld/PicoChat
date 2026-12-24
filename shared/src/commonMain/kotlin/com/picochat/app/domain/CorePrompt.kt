@@ -67,7 +67,8 @@ object CorePrompt {
         if (help.containsMatchIn(question)) add(APP_HELP)
         kindNote(kind, hasResults)?.let(::add)
         if (subject.isNotEmpty() && (kind == MessageKind.CHECK || kind == MessageKind.CORRECTION)) add("The subject is: $subject.")
-        if (guided && !hasResults && kind == MessageKind.OTHER && WeakAnswer.canChoose(question)) add("The user wants you to write it now. Choose yourself what they did not say, and do not ask a question.")
+        // Not for the tiny ones: they answer the note ("Je vous écris un poème.") instead of the question.
+        if (guided && !small && !hasResults && kind == MessageKind.OTHER && WeakAnswer.canChoose(question)) add("The user wants you to write it now. Choose yourself what they did not say, and do not ask a question.")
         if (guided && !wantsFile && table.containsMatchIn(question)) add("Write it as a markdown table, directly in the answer. Each row must be different.")
         if (photo.isNotEmpty()) add("The app shows a real photo of \"$photo\" under your answer. Write only one short sentence about $photo, without any link.")
         if (spoken && !wantsFile) add(if (small) SHORT_SPOKEN else SPOKEN)
