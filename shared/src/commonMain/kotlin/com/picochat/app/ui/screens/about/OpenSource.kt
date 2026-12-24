@@ -26,6 +26,8 @@ val OpenSourceLibs = listOf(
     OpenSourceLib("PDFBox", "Apache-2.0", "https://pdfbox.apache.org"),
     OpenSourceLib("cryptography-kotlin", "Apache-2.0", "https://github.com/whyoleg/cryptography-kotlin"),
     OpenSourceLib("JNA", "Apache-2.0", "https://github.com/java-native-access/jna"),
+    OpenSourceLib("Lobe Icons", "MIT", "https://github.com/lobehub/lobe-icons"),
+    OpenSourceLib("Simple Icons", "CC0-1.0", "https://github.com/simple-icons/simple-icons"),
 )
 
 /** Fonts shipped with the app. */

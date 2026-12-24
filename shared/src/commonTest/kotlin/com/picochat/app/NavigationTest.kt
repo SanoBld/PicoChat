@@ -49,6 +49,27 @@ class NavigationTest {
     }
 
     @Test
+    fun backClosesTheSideMenuFirst() {
+        val nav = NavController()
+        nav.home.created("a")
+        nav.menuOpen = true
+        assertTrue(nav.back())
+        assertFalse(nav.menuOpen)
+        assertEquals("a", nav.home.chatId)
+        nav.menuOpen = true
+        nav.selectTab(AppTab.Settings)
+        assertFalse(nav.menuOpen)
+    }
+
+    @Test
+    fun onTheMainPageAChatOpensInPlace() {
+        val nav = NavController()
+        nav.showChat("a")
+        assertFalse(nav.canPop)
+        assertEquals("a", nav.home.chatId)
+    }
+
+    @Test
     fun aChatOpensAsAPageOnPhonesAndNextToTheListOnWideWindows() {
         val nav = NavController()
         nav.selectTab(AppTab.Chats)

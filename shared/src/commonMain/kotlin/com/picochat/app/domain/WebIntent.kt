@@ -24,8 +24,8 @@ object WebIntent {
         "\\b(?:sans|pas|ni)\\b.{0,20}\\b(?:internet|web|recherche en ligne)\\b|\\b(?:without|no|don't|do not)\\b.{0,20}\\b(?:internet|web|searching)\\b|" +
             "\\bsin (?:usar )?(?:internet|buscar)\\b|\\bohne (?:internet|web|suche)",
     )
-    private val smallTalk = Regex(
-        "^(?:(?:bonjour|bonsoir|salut|coucou|hello|hi|hey|hola|hallo|merci(?: beaucoup)?|thanks|thank you|gracias|danke|ok|okay|d'accord|" +
+    internal val smallTalk = Regex(
+        "^(?:(?:bonjour|bonsoir|salut|coucou|hello|hi|hey|hola|hallo|merci(?: beaucoup)?|thanks|thank you|gracias|danke|oui|non|nan|yes|no|nope|nein|ja|si|ok|okay|d'accord|" +
             "super|cool|parfait|bravo|au revoir|bye|bonne nuit|good (?:morning|evening|night)|pico|ca va|(?:comment )?(?:ca va|vas[- ]tu|" +
             "tu vas|allez[- ]vous)|how are you(?: doing)?|que tal|como estas|wie geht'?s?(?: es dir)?|aujourd'hui|ce soir|today|tonight|" +
             "hoy|heute|bien|et toi)[\\s,.!?]*)+$",
@@ -59,6 +59,7 @@ object WebIntent {
             "(?:action|or|euro|dollar|bourse)|\\bprices?\\b|\\bhow much (?:is|does|are)\\b|\\bpreis\\b|\\bkostet\\b|\\bprecio\\b|\\bcuesta\\b|\\bscores?\\b|" +
             "\\bresultats? (?:du|de la|des|d')|\\bmatch\\b|\\bclassement\\b|\\belections?\\b|\\b20(?:2[5-9]|3[0-9])\\b|" +
             "\\bdate de sortie\\b|\\brelease date\\b|\\b(?:quand|when|cuando|wann)\\b.{0,30}\\b(?:sort|sortira|release|come out|sale|erscheint)\\b|" +
+            "\\bsorti\\w*\\b.{0,30}\\bquand\\b|" +
             "\\b(?:president|premier ministre|prime minister|ceo|pdg|bundeskanzler)\\b.{0,30}\\?",
     )
 
@@ -68,6 +69,17 @@ object WebIntent {
             "quelle? (?:est (?:la|le|l')|age|taille|hauteur|population)|en quelle annee|who|when|where (?:is|are|was)|how (?:many|tall|old|big|far|long is)|" +
             "what (?:is|was) the|which|quien|cuando|donde (?:esta|queda)|cuant[oa]s|cual es|wer|wann|wo (?:ist|liegt)|wie (?:viele|hoch|alt|gross|weit)|" +
             "was ist (?:der|die|das))\\b",
+    )
+
+    /** "un tableau des saisons de Fortnite": a list of real things, which no model knows by heart. */
+    private val listing = Regex(
+        "\\b(?:tableau|liste|chronologie|comparatif|historique|table|list|timeline|comparison|tabla|lista|tabelle|ubersicht)\\s+" +
+            "(?:(?:complete?|detaillee?|recapitulatif|full|complete) )?(?:de|des|du|d'|sur|avec|of|about|with|all|sobre|mit|uber|von|der)\\b",
+    )
+    private val invented = Regex(
+        "\\b(?:idees?|courses|taches|prenoms?|noms? (?:de|pour)|repas|menus?|exercices?|questions?|phrases?|mots?|verbes?|conjugaison|multiplication|" +
+            "synonymes?|menage|valise|cadeaux?|budget|ideas?|shopping|tasks?|names|meals?|exercises?|sentences|words|verbs|synonyms|packing|gifts?|" +
+            "compras|tareas|nombres|comidas|ejercicios|frases|palabras|ideen|einkauf|aufgaben|namen|ubungen|satze|worter)\\b",
     )
 
     /** About this chat or the person, not the world. */
@@ -81,23 +93,34 @@ object WebIntent {
         return if (t.length <= 700) t else t.take(350) + " \n " + t.takeLast(250)
     }
 
+    /** Subjects that a search cannot do anything with. */
+    private val vague = setOf("", "recette", "recettes", "recipe", "receta", "rezept")
+
     /**
      * True when [text] should be answered with the web. [previous]: messages before it. [small]: the model is tiny,
      * so facts are looked up too. [always]: the web button is on, only messages with nothing to look up are left out.
      */
     fun needsWeb(text: String, previous: List<ChatMessage> = emptyList(), small: Boolean = false, always: Boolean = false): Boolean {
         val t = core(text)
+        val kind = ChatTopic.kind(text, previous)
         return when {
             t.isEmpty() || offline.containsMatchIn(t) || smallTalk.matches(t) -> false
+            // "vérifie", "non, pour Fortnite": about what was said before.
+            kind == MessageKind.CHECK -> !ChatTopic.onlyAsked(previous) && WebWords.fold(ChatTopic.subject(previous)) !in vague
+            kind == MessageKind.UNCLEAR || kind == MessageKind.REWORK -> false
+            kind == MessageKind.CORRECTION && previous.takeLast(4).any { it.sources.isNotEmpty() } -> true
             asked.containsMatchIn(t) -> true
             ownText.containsMatchIn(t) -> false
             always -> true
+            listing.containsMatchIn(t) && !invented.containsMatchIn(t) && !personal.containsMatchIn(t.replace(forMe, " ")) && text.length < 160 && ':' !in text -> true
             creation.containsMatchIn(t) -> fresh.containsMatchIn(t)
             needs.containsMatchIn(t) -> true
             isFollowUp(t) && previous.lastOrNull { it.role == ChatRole.ASSISTANT }?.sources.orEmpty().isNotEmpty() -> true
             else -> small && fact.containsMatchIn(t) && !personal.containsMatchIn(t) && Calculator.find(text) == null
         }
     }
+
+    private val forMe = Regex("[- ](?:moi|me|mir)\\b")
 
     // ---- Query
 
@@ -109,6 +132,7 @@ object WebIntent {
             "quiero saber|ich mochte wissen)\\s+|" +
             "(?:me |m')?(?:dis|dire|donne|donner|trouve|trouver|indique|tell|give|show|find|dime|dame|sag|zeig)(?:[- ](?:moi|me|mir))\\s+|" +
             "me (?:dire|donner|trouver)\\s+|" +
+            "(?:fai[st]|faire|ecri[st]|cree|genere|montre|make|write|create|haz|mach)[- ](?:moi|me|mir)\\s+|" +
             "(?:fais|fait|faire)(?:[- ]moi)? une recherche\\s+|" +
             "(?:cherche|chercher|recherche|rechercher|verifie|verifier|regarde|regarder|search|look up|look|check|google|browse|busca|buscar|such|suche)" +
             "(?:[- ](?:moi|me|for|up))?\\s+|" +
@@ -128,10 +152,20 @@ object WebIntent {
 
     /** Search query for [text]: the question without the politeness, with what a follow-up leaves unsaid. */
     fun query(text: String, previous: List<ChatMessage> = emptyList()): String {
-        val own = bare(text)
-        val before = if (isFollowUp(WebWords.fold(text).trim())) previous.lastOrNull { it.role == ChatRole.USER }?.text else null
-        val full = if (before == null) own else "${subject(before, own)} $own".trim()
+        val full = when (ChatTopic.kind(text, previous)) {
+            MessageKind.CHECK, MessageKind.REWORK, MessageKind.UNCLEAR -> ChatTopic.subject(previous).ifEmpty { bare(text) }
+            MessageKind.CORRECTION -> bare(ChatTopic.corrected(text)).let { join(it, ChatTopic.spelled(it, previous), previous) }
+            MessageKind.OTHER -> bare(text).let { own -> if (listing.containsMatchIn(WebWords.fold(own))) ChatTopic.words(own).joinToString(" ").ifEmpty { own } else own }.let { if (isFollowUp(WebWords.fold(text).trim())) join(it, it, previous) else ChatTopic.spelled(it, previous) }
+        }
         return dated(augment(full))
+    }
+
+    /** The subject of the last messages, then [own] (its corrected form [shown]). */
+    private fun join(own: String, shown: String, previous: List<ChatMessage>): String {
+        val at = previous.indexOfLast { it.role == ChatRole.USER }
+        val last = previous.getOrNull(at)?.text.orEmpty()
+        val complete = at >= 0 && ChatTopic.kind(last, previous.take(at)) == MessageKind.OTHER && !isFollowUp(WebWords.fold(last).trim())
+        return "${subject(if (complete) ChatTopic.spelled(last, previous) else ChatTopic.subject(previous), "$own $shown")} $shown".trim()
     }
 
     private fun dated(q: String): String {
@@ -139,7 +173,7 @@ object WebIntent {
         return if (yearHelps.containsMatchIn(f) && !year.containsMatchIn(f)) "$q ${localDateTimeString().take(4)}" else q
     }
 
-    private fun bare(text: String): String {
+    internal fun bare(text: String): String {
         val plain = text.replace(code, " ").trim()
         // Long message: the question is what matters.
         val sentences = plain.split(sentenceEnd).map { it.trim() }.filter { it.isNotEmpty() }
@@ -162,12 +196,12 @@ object WebIntent {
     )
     /** "il" that stands for nothing: "fait-il beau", "il y a". */
     private val impersonal = Regex(
-        "\\b(?:fait|faut|pleut|neige|y a-t|reste-t|est|sera|fera|pleuvra)[- ]il\\b|\\bqu'il fai[ts]?\\b|\\bqu'il fera\\b|\\bil (?:y a|faut|fait|pleut|est|va)\\b|" +
+        "\\b(?:fait|faut|pleut|neige|y a-t|reste-t|est|sera|fera|pleuvra)[- ]il\\b|\\bqu'il fai[ts]?\\b|\\bqu'il fera\\b|\\bil (?:y a|faut|fait|pleut|va (?:pleuvoir|neiger|faire)|est (?:\\d|quelle heure|tard|tot|midi|minuit|possible|vrai|important))|" +
             "\\b(?:is|will|does) it (?:rain|snow|cold|hot|sunny|be)\\b|\\bca va\\b|\\bca (?:veut dire|marche)\\b",
     )
 
     /** True when a (folded) message makes sense only with the one before it: "et demain ?", "how old is she?". */
-    private fun isFollowUp(t: String): Boolean {
+    internal fun isFollowUp(t: String): Boolean {
         if (t.length > 90) return false
         if (followStart.containsMatchIn(t) && t.count { it == ' ' } < 8) return true
         // A name in the sentence can be what the pronoun means, but the subject before it rarely hurts.
@@ -184,11 +218,12 @@ object WebIntent {
             placed.findAll(q).lastOrNull { it.groupValues[1] == new.groupValues[1] }?.let { q = q.removeRange(it.range) }
         }
         val said = WebWords.keywords(now).map(WebWords::fold)
-        return WebWords.keywords(q).filter { val f = WebWords.fold(it); f !in moment && f !in said }.take(8).joinToString(" ")
+        return WebWords.keywords(q).filter { val f = WebWords.fold(it); f !in moment && f !in said && f !in ChatTopic.format }.take(8).joinToString(" ")
     }
 
     /** True when the query should be written by the model, if it is good enough: long or incomplete messages. */
-    fun isHard(text: String): Boolean = text.length > 160 || isFollowUp(WebWords.fold(text).trim())
+    fun isHard(text: String, previous: List<ChatMessage> = emptyList()): Boolean =
+        text.length > 160 || (ChatTopic.kind(text, previous) == MessageKind.OTHER && isFollowUp(WebWords.fold(text).trim()))
 
     /** Adds the city to local questions ("météo" -> "météo Mulhouse"). */
     fun augment(query: String): String {

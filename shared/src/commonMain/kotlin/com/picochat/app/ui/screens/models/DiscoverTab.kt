@@ -24,6 +24,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
@@ -57,21 +58,23 @@ import com.picochat.app.domain.DownloadState
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.FadeSlideIn
+import com.picochat.app.ui.components.LogoBadge
 import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3CookieBadge
 import com.picochat.app.ui.components.M3FilterGroup
 import com.picochat.app.ui.components.M3LabelButton
-import com.picochat.app.ui.components.M3WavyProgress
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.M3PressCard
 import com.picochat.app.ui.components.M3SearchField
 import com.picochat.app.ui.components.M3WavyCircle
+import com.picochat.app.ui.components.M3WavyProgress
 import com.picochat.app.ui.components.WavyLoader
+import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.components.staggerDelay
 import com.picochat.app.util.fixed
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlin.math.roundToInt
 
 private val sizes = listOf("cat_all", "cat_light", "cat_balanced", "cat_power", "cat_big")
 
@@ -99,9 +102,10 @@ internal fun tintOf(repo: String, s: ColorScheme): ModelTint = when (repo.fold(7
     else -> ModelTint(s.tertiaryContainer, s.tertiary, s.onTertiary)
 }
 
-/** First letter of a model in a cookie: its icon in the store. */
+/** Logo of the maker in a cookie, or the first letter of the model: its icon in the store. */
 @Composable
 internal fun ModelBadge(name: String, tint: ModelTint, size: Dp) {
+    makerLogo(name)?.let { return LogoBadge(it, Icons.Rounded.Memory, size) }
     M3CookieBadge(tint.accent, size = size) {
         Text(
             name.firstOrNull()?.uppercase() ?: "?", color = tint.onAccent, fontWeight = FontWeight.ExtraBold,

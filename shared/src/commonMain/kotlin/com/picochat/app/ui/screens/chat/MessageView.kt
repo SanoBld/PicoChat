@@ -28,11 +28,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -95,7 +90,11 @@ import com.picochat.app.platform.AppShare
 import com.picochat.app.ui.components.ErrorCard
 import com.picochat.app.ui.components.FadeSlideIn
 import com.picochat.app.ui.components.InfoCard
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.ui.components.M3BarAction
+import com.picochat.app.ui.components.M3Corners
+import com.picochat.app.ui.components.M3MorphSurface
+import androidx.compose.foundation.layout.width
 import com.picochat.app.ui.components.M3Chip
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.M3WavyProgress
@@ -105,7 +104,6 @@ import com.picochat.app.ui.components.PicoMood
 import com.picochat.app.ui.components.ShimmerText
 import com.picochat.app.ui.components.StepsTimeline
 import com.picochat.app.ui.components.StreamFade
-import com.picochat.app.ui.components.ThinkingDots
 import com.picochat.app.ui.theme.AppTooltip
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -134,8 +132,6 @@ private val AnswerBoxShape = RoundedCornerShape(topStart = 8.dp, topEnd = 28.dp,
 internal fun MessageView(
     chatId: String,
     message: ChatMessage,
-    /** Pico sits next to the newest answer only. */
-    showAvatar: Boolean,
     generating: Boolean,
     /** Last message, with nothing being written: it can be written again. */
     last: Boolean,
@@ -151,28 +147,10 @@ internal fun MessageView(
     val hover by source.collectIsHoveredAsState()
     val boxed by AppContainer.instance.settings.collectAsState(Prefs.boxedAnswers)
 
-    Row(Modifier.fillMaxWidth().hoverable(source).padding(vertical = 8.dp)) {
-        Box(Modifier.size(34.dp)) {
-            androidx.compose.animation.AnimatedVisibility(
-                showAvatar,
-                enter = fadeIn(tween(450)) + slideInVertically { -it / 2 } + scaleIn(initialScale = 0.5f),
-                exit = fadeOut(tween(220)) + scaleOut(targetScale = 0.5f),
-            ) {
-                PicoAvatar(
-                    size = 34.dp,
-                    mood = when {
-                        !generating -> if (message.failed) PicoMood.Sad else PicoMood.Idle
-                        loading -> PicoMood.Loading
-                        searching -> PicoMood.Searching
-                        waiting -> PicoMood.Thinking
-                        else -> PicoMood.Writing
-                    },
-                )
-            }
-        }
-        val scheme = MaterialTheme.colorScheme
+    val scheme = MaterialTheme.colorScheme
+    Box(Modifier.fillMaxWidth().hoverable(source).padding(vertical = 8.dp)) {
         Column(
-            Modifier.padding(start = 12.dp).weight(1f).then(
+            Modifier.fillMaxWidth().then(
                 if (boxed) Modifier.clip(AnswerBoxShape).background(scheme.surfaceContainerLow).padding(16.dp) else Modifier,
             ),
         ) {
@@ -186,18 +164,22 @@ internal fun MessageView(
                 )
             }
             if (waiting) {
-                ShimmerText(
-                    tr(if (loading) "loading_model" else if (searching) "searching_web" else "thinking"),
-                    Modifier.padding(top = 7.dp),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    PicoAvatar(size = 30.dp, mood = if (loading) PicoMood.Loading else if (searching) PicoMood.Searching else PicoMood.Thinking)
+                    ShimmerText(
+                        tr(if (loading) "loading_model" else if (searching) "searching_web" else "thinking"),
+                        Modifier.padding(start = 10.dp),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
                 if (loading) M3WavyProgress(null, Modifier.padding(top = 10.dp).widthIn(max = 220.dp))
             } else if (message.text.isNotEmpty()) {
                 StreamFade(generating, Modifier.fillMaxWidth().animateContentSize(tween(170))) {
                     MarkdownLite(if (generating) message.text else FileOutput.hide(message.text))
                 }
             }
-            if (generating && !waiting) ThinkingDots(Modifier.padding(top = 6.dp), size = 6.dp)
+            // Pico writes under the text, and leaves its place to the buttons
+            if (generating && !waiting) PicoAvatar(Modifier.padding(top = 10.dp), size = 30.dp, mood = PicoMood.Writing)
             if (!generating) {
                 val written = remember(message.text) { FileOutput.extract(message.text) }
                 written.forEach { WrittenFileCard(it) }
@@ -234,7 +216,7 @@ private fun saveCard(chatId: String, messageId: String, index: Int, card: JsonOb
 @Composable
 private fun Pointed(shown: Boolean, modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
     val alpha by animateFloatAsState(if (shown) 1f else 0f)
-    Row(modifier.graphicsLayer { this.alpha = alpha }, horizontalArrangement = Arrangement.spacedBy(3.dp), content = content)
+    Row(modifier.graphicsLayer { this.alpha = alpha }, content = content)
 }
 
 /** The question. A press (or the pointer on a computer) shows what can be done with it. */
@@ -262,19 +244,39 @@ private fun Question(chatId: String, m: ChatMessage, busy: Boolean, actions: Mes
             val anchor = remember { M3MenuAnchor() }
             var saving by remember { mutableStateOf(false) }
             Pointed(open || hover, Modifier.padding(top = 6.dp)) {
-                M3BarAction(Icons.Rounded.ContentCopy, tr("copy"), onClick = { M3Overlay.copy(m.text, tr("copied")) }, index = 0, groupSize = 3)
-                M3BarAction(Icons.Rounded.Edit, tr("edit"), onClick = { actions.onEdit(m) }, index = 1, groupSize = 3, enabled = !busy)
-                M3BarAction(
-                    Icons.Rounded.MoreVert, tr("more"), index = 2, groupSize = 3, modifier = Modifier.m3MenuAnchor(anchor),
-                    onClick = {
-                        showM3Menu(
-                            listOf(listOf(M3MenuItem(tr("prompts_save_msg"), Icons.Rounded.BookmarkAdd, onTap = { saving = true })), commonItems(chatId, m, busy, actions)),
-                            anchor = anchor.rect,
-                        )
-                    },
-                )
+                QuietAction(Icons.Rounded.ContentCopy, tr("copy")) { M3Overlay.copy(m.text, tr("copied")) }
+                QuietAction(Icons.Rounded.Edit, tr("edit"), enabled = !busy) { actions.onEdit(m) }
+                QuietAction(Icons.Rounded.MoreVert, tr("more"), Modifier.m3MenuAnchor(anchor)) {
+                    showM3Menu(
+                        listOf(listOf(M3MenuItem(tr("prompts_save_msg"), Icons.Rounded.BookmarkAdd, onTap = { saving = true })), commonItems(chatId, m, busy, actions)),
+                        anchor = anchor.rect,
+                    )
+                }
             }
             if (saving) PromptDialog(remember { SavedPrompt(title = "", text = m.text) }) { saving = false }
+        }
+    }
+}
+
+/** A button of a message: small and without background, so that the text comes first. */
+@Composable
+private fun QuietAction(icon: ImageVector, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, selected: Boolean = false, onClick: () -> Unit) {
+    val s = MaterialTheme.colorScheme
+    AppTooltip(label) {
+        M3MorphSurface(
+            rest = M3Corners.all(20.dp),
+            pressed = M3Corners.all(10.dp),
+            color = if (selected) s.secondaryContainer else s.surface.copy(alpha = 0f),
+            enabled = enabled,
+            haptic = M3Haptic.Light,
+            height = 40.dp,
+            onClick = onClick,
+            modifier = modifier.width(40.dp),
+        ) {
+            Icon(
+                icon, contentDescription = label, modifier = Modifier.size(19.dp),
+                tint = if (selected) s.onSecondaryContainer else s.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
+            )
         }
     }
 }
@@ -365,7 +367,10 @@ private fun Actions(chatId: String, m: ChatMessage, last: Boolean, busy: Boolean
     val speaking by VoiceService.speakingId.collectFlowAsState()
     val reading = speaking == m.id
     val anchor = remember { M3MenuAnchor() }
-    val count = (if (last) 4 else 3) + if (AppShare.supported) 1 else 0
+
+    fun read() {
+        if (reading) VoiceService.stop() else scope.launch { VoiceService.speak(m.id, m.text) }
+    }
 
     fun again(label: String, icon: ImageVector, style: String) = M3MenuItem(tr(label), icon, onTap = { actions.onRegenerate("", style, null) })
 
@@ -378,28 +383,30 @@ private fun Actions(chatId: String, m: ChatMessage, last: Boolean, busy: Boolean
                 M3MenuItem(tr("msg_web"), Icons.Rounded.Public, onTap = { actions.onRegenerate("", "", true) }),
             ),
             if (last) otherModels().map { (id, name) -> M3MenuItem(name, Icons.Rounded.Refresh, onTap = { actions.onRegenerate(id, "", null) }) } else emptyList(),
-            commonItems(chatId, m, busy, actions),
+            buildList {
+                if (!last) add(M3MenuItem(tr(if (reading) "voice_stop" else "voice_read"), Icons.AutoMirrored.Rounded.VolumeUp, onTap = { read() }))
+                if (AppShare.supported) add(M3MenuItem(tr("share"), Icons.Rounded.Share, onTap = { scope.launch { AppShare.text(m.text) } }))
+                addAll(commonItems(chatId, m, busy, actions))
+            },
         ),
         anchor = anchor.rect,
     )
 
     FlowRow(
-        Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp),
         itemVerticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            M3BarAction(Icons.Rounded.ContentCopy, tr("copy"), onClick = { M3Overlay.copy(m.text, tr("copied")) }, index = 0, groupSize = count)
-            M3BarAction(
-                if (reading) Icons.Rounded.StopCircle else Icons.AutoMirrored.Rounded.VolumeUp,
-                tr(if (reading) "voice_stop" else "voice_read"),
-                onClick = { if (reading) VoiceService.stop() else scope.launch { VoiceService.speak(m.id, m.text) } },
-                index = 1, groupSize = count, selected = reading,
-            )
-            if (AppShare.supported) {
-                M3BarAction(Icons.Rounded.Share, tr("share"), onClick = { scope.launch { AppShare.text(m.text) } }, index = 2, groupSize = count)
+        // An older answer only keeps the essential, the rest is in its menu
+        Row {
+            QuietAction(Icons.Rounded.ContentCopy, tr("copy")) { M3Overlay.copy(m.text, tr("copied")) }
+            if (last || reading) {
+                QuietAction(
+                    if (reading) Icons.Rounded.StopCircle else Icons.AutoMirrored.Rounded.VolumeUp, tr(if (reading) "voice_stop" else "voice_read"),
+                    selected = reading,
+                ) { read() }
             }
-            if (last) M3BarAction(Icons.Rounded.Refresh, tr("regenerate"), onClick = { actions.onRegenerate("", "", null) }, index = count - 2, groupSize = count)
-            M3BarAction(Icons.Rounded.MoreVert, tr("more"), onClick = { more() }, index = count - 1, groupSize = count, modifier = Modifier.m3MenuAnchor(anchor))
+            if (last) QuietAction(Icons.Rounded.Refresh, tr("regenerate")) { actions.onRegenerate("", "", null) }
+            QuietAction(Icons.Rounded.MoreVert, tr("more"), Modifier.m3MenuAnchor(anchor)) { more() }
         }
         if (m.versions.isNotEmpty()) VersionPicker(chatId, m, enabled = !busy)
     }

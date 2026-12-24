@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Done
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +52,7 @@ import com.picochat.app.data.cloud.cloudErrorText
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.CardTool
+import com.picochat.app.ui.components.LogoBadge
 import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3CircleButton
 import com.picochat.app.ui.components.M3EmptyState
@@ -58,9 +60,11 @@ import com.picochat.app.ui.components.M3FilterGroup
 import com.picochat.app.ui.components.M3LabelButton
 import com.picochat.app.ui.components.M3PressCard
 import com.picochat.app.ui.components.M3WavyCircle
+import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.navigation.NavController
 import com.picochat.app.ui.screens.settings.CloudPage
 import com.picochat.app.ui.screens.settings.CloudProviderLogo
+import com.picochat.app.ui.screens.settings.logo
 import com.picochat.app.ui.screens.settings.shortTokens
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -144,7 +148,7 @@ fun CloudStoreTab(nav: NavController, modifier: Modifier = Modifier) {
             if (only != null && only != a.id && accounts.any { it.id == only }) continue
             item("head:${a.id}") {
                 Row(Modifier.padding(start = 4.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    CloudProviderLogo(a.provider, size = 20.dp, color = s.primary)
+                    CloudProviderLogo(a.provider, size = 20.dp)
                     Text(a.name, Modifier.weight(1f), style = t.titleMedium, fontWeight = FontWeight.ExtraBold)
                     CardTool(Icons.Rounded.Refresh, tr("cst_refresh")) { scope.launch { load(a) } }
                 }
@@ -170,7 +174,9 @@ private fun StoreModel(a: CloudAccount, m: CloudModelInfo, modifier: Modifier) {
     val id = CloudModel(a, m).id
     M3PressCard(modifier, color = s.surfaceContainerLow, radius = 24.dp, padding = 14.dp) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            // A service such as OpenRouter offers the models of many makers
+            LogoBadge(makerLogo(m.id) ?: a.provider.logo.orEmpty(), Icons.Rounded.Memory, 40.dp)
+            Column(Modifier.weight(1f).padding(start = 4.dp)) {
                 Text(m.name, maxLines = 1, overflow = TextOverflow.Ellipsis, style = t.titleSmall, fontWeight = FontWeight.ExtraBold)
                 if (m.name != m.id) Text(m.id, maxLines = 1, overflow = TextOverflow.Ellipsis, style = t.bodySmall, color = s.onSurfaceVariant)
                 FlowRow(Modifier.padding(top = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

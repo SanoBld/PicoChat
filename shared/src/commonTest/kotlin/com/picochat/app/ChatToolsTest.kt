@@ -7,10 +7,10 @@ import com.picochat.app.domain.AutoCommands
 import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.Continuation
 import com.picochat.app.domain.CorePrompt
+import com.picochat.app.domain.Effort
 import com.picochat.app.domain.FileContext
 import com.picochat.app.domain.FileOutput
 import com.picochat.app.domain.MemoryTags
-import com.picochat.app.domain.PowerMode
 import com.picochat.app.domain.PromptLibrary
 import com.picochat.app.domain.Repetition
 import com.picochat.app.domain.TextLanguage
@@ -36,13 +36,13 @@ class ChatToolsTest {
         for (t in listOf(
             "Quel est le prix du Galaxy S25 Ultra ?", "Il faut au minimum 3 oeufs", "Mets au minimum 3 oeufs dans la recette", "C'est quoi le mode max ?",
             "What is deep research?", "the maximum speed of a car", "Quelle est la puissance maximale d'une prise", "un ultra trail en montagne",
-        )) assertNull(AutoCommands.powerMode(t), t)
-        assertEquals(PowerMode.ULTRA, AutoCommands.powerMode("passe en mode ultra"))
-        assertEquals(PowerMode.ULTRA, AutoCommands.powerMode("Fais une recherche approfondie sur les volcans"))
-        assertEquals(PowerMode.MAX, AutoCommands.powerMode("mets au max et explique la relativité"))
-        assertEquals(PowerMode.MAX, AutoCommands.powerMode("go to max"))
-        assertEquals(PowerMode.ECO, AutoCommands.powerMode("passe en éco"))
-        assertEquals(PowerMode.BALANCED, AutoCommands.powerMode("mode normal"))
+        )) assertNull(AutoCommands.effort(t), t)
+        assertEquals(Effort.ULTRA, AutoCommands.effort("passe en mode ultra"))
+        assertEquals(Effort.ULTRA, AutoCommands.effort("Fais une recherche approfondie sur les volcans"))
+        assertEquals(Effort.MAX, AutoCommands.effort("mets au max et explique la relativité"))
+        assertEquals(Effort.MAX, AutoCommands.effort("go to max"))
+        assertEquals(Effort.ECO, AutoCommands.effort("passe en éco"))
+        assertEquals(Effort.BALANCED, AutoCommands.effort("mode normal"))
     }
 
     @Test

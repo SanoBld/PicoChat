@@ -1,6 +1,5 @@
 package com.picochat.app.ui.screens.settings
 
-import com.picochat.app.ui.components.ExpressiveSwitch
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
@@ -70,8 +69,10 @@ import com.picochat.app.core.L
 import com.picochat.app.core.M3Haptic
 import com.picochat.app.core.rememberHaptics
 import com.picochat.app.ui.components.BrandIcon
-import com.picochat.app.ui.components.M3Corners
+import com.picochat.app.ui.components.ExpressiveSwitch
+import com.picochat.app.ui.components.LogoBadge
 import com.picochat.app.ui.components.M3CookieBadge
+import com.picochat.app.ui.components.M3Corners
 import com.picochat.app.ui.components.M3MenuAnchor
 import com.picochat.app.ui.components.M3MenuItem
 import com.picochat.app.ui.components.M3ShapeMorph
@@ -233,7 +234,15 @@ fun SettingActionRow(
 }
 
 /** One option of a [SettingChoiceRow]. */
-data class ChoiceOption(val id: String, val label: String, val icon: ImageVector? = null)
+data class ChoiceOption(
+    val id: String,
+    val label: String,
+    val icon: ImageVector? = null,
+    /** A logo drawn in place of [icon]. */
+    val logo: String? = null,
+    /** Shown on the row when it is chosen, when the label is not enough. */
+    val pill: String? = null,
+)
 
 /** Pick one value. Short lists open a bubble menu, long lists and font previews open a sheet. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -250,7 +259,7 @@ fun SettingChoiceRow(
 ) {
     var sheet by remember { mutableStateOf(false) }
     var bubble by remember { mutableStateOf(false) }
-    val current = options.firstOrNull { it.id == value }?.label
+    val current = options.firstOrNull { it.id == value }?.let { it.pill ?: it.label }
     // Short lists open in a bubble menu that pops out with a bounce (Metrolist style).
     // It sits in the same Box as the value pill, so it opens right under the pill.
     val menu: @Composable () -> Unit = {
@@ -261,7 +270,10 @@ fun SettingChoiceRow(
             selected = options.firstOrNull { it.id == value },
             onSelect = { o -> if (o.id != value) onChanged(o.id) },
             label = { it.label },
-            icon = if (options.any { it.icon != null }) ({ o -> o.icon?.let { ic -> Icon(ic, null) } }) else null,
+            icon = if (options.any { it.icon != null || it.logo != null }) ({ o ->
+                if (o.logo != null) BrandIcon(o.logo, o.icon ?: Icons.Rounded.RadioButtonUnchecked, size = 20.dp)
+                else o.icon?.let { ic -> Icon(ic, null) }
+            }) else null,
         )
     }
     Box(contentAlignment = Alignment.CenterEnd) {
@@ -293,7 +305,7 @@ fun SettingChoiceRow(
     }
 }
 
-/** A number picked with a slider. [onChangeEnd] is called when the finger is lifted. */
+/** A number picked with a slider. [onChangeEnd] is called when the finger is lifted. [resetLabel]: a link under the title. */
 @Composable
 fun SettingSliderRow(
     icon: ImageVector,
@@ -308,6 +320,8 @@ fun SettingSliderRow(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     description: String? = null,
+    resetLabel: String? = null,
+    onReset: () -> Unit = {},
 ) {
     val scheme = MaterialTheme.colorScheme
     val haptic = rememberHaptics()
@@ -327,6 +341,13 @@ fun SettingSliderRow(
             Column(Modifier.weight(1f).padding(end = 12.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (description != null) Text(description, style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
+                if (resetLabel != null) {
+                    Text(
+                        resetLabel,
+                        Modifier.m3Clickable(onClick = { haptic(M3Haptic.Light); onReset() }, shape = RoundedCornerShape(8.dp)).padding(vertical = 6.dp),
+                        style = MaterialTheme.typography.labelLarge, color = scheme.primary,
+                    )
+                }
             }
             Text(
                 valueLabel,
@@ -469,6 +490,7 @@ private fun OptionCard(
 @Composable
 private fun OptionBadge(icon: ImageVector?, selected: Boolean, asset: String? = null) {
     val scheme = MaterialTheme.colorScheme
+    if (asset != null && !selected) return LogoBadge(asset, icon ?: Icons.Rounded.RadioButtonUnchecked, 40.dp)
     val fg = if (selected) scheme.onPrimary else scheme.onSecondaryContainer
     M3CookieBadge(color = if (selected) scheme.primary else scheme.secondaryContainer, size = 40.dp) {
         if (asset != null) {
@@ -510,7 +532,7 @@ private fun ChoiceSheet(
                 val sel = o.id == value
                 OptionCard(
                     selected = sel,
-                    leading = { OptionBadge(o.icon, sel) },
+                    leading = { OptionBadge(o.icon, sel, o.logo) },
                     title = {
                         Text(
                             o.label,

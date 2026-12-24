@@ -29,6 +29,15 @@ versions are under GPL-3.0.
 
 Those parts keep their original copyright notices in addition to the one above.
 
+### Logos
+
+- [Lobe Icons](https://github.com/lobehub/lobe-icons) 1.107.0, MIT License, Copyright (c) 2023 LobeHub: the logos of the
+  AIs, their makers and services, GitHub and Bing.
+- [Simple Icons](https://github.com/simple-icons/simple-icons) 16.41.0, CC0 1.0: DuckDuckGo and Mojeek.
+
+The source files and the few changes made to them are in `tools/brand-logos/`. All names and logos are trademarks of
+their owners. They only show which AI or service is meant: PicoChat is not affiliated with or endorsed by them.
+
 ### Libraries
 
 Kotlin, Compose Multiplatform, Material Icons, androidx.graphics shapes, kotlinx (coroutines, serialization,

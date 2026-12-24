@@ -78,7 +78,7 @@ private fun LinkRow(icon: ImageVector, title: String, url: String, subtitle: Str
         icon = if (asset == null) icon else null,
         leading = if (asset == null) null else ({
             Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
-                BrandIcon(asset, icon, size = 24.dp, color = scheme.primary)
+                BrandIcon(asset, icon, size = 24.dp)
             }
         }),
         trailing = {
@@ -253,7 +253,7 @@ private fun AboutHero() {
                     colors = ButtonDefaults.filledTonalButtonColors(containerColor = scheme.surfaceContainerLowest, contentColor = scheme.primary),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        BrandIcon(asset, Icons.Rounded.Speed, size = 22.dp, color = scheme.primary)
+                        BrandIcon(asset.ifEmpty { null }, Icons.Rounded.Speed, size = 22.dp)
                         Spacer(Modifier.height(4.dp))
                         Text(label, style = MaterialTheme.typography.labelMedium, maxLines = 1, color = scheme.onSurface)
                     }

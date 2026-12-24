@@ -18,14 +18,9 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.HideImage
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Air
 import androidx.compose.material.icons.rounded.AttachFile
-import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Badge
-import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.BubbleChart
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Cloud
 import androidx.compose.material.icons.rounded.CloudSync
 import androidx.compose.material.icons.rounded.CloudUpload
@@ -33,7 +28,6 @@ import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Hub
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
@@ -43,14 +37,11 @@ import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Stars
-import androidx.compose.material.icons.rounded.Water
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -88,41 +79,31 @@ import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.M3SearchField
 import com.picochat.app.ui.components.M3SegmentTile
 import com.picochat.app.ui.components.M3WavyCircle
+import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.navigation.NavController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.math.round
 import kotlin.math.roundToInt
 
-private fun fallbackIcon(p: CloudProvider): ImageVector = when (p) {
-    CloudProvider.ANTHROPIC -> Icons.Rounded.AutoAwesome
-    CloudProvider.GEMINI -> Icons.Rounded.Stars
-    CloudProvider.OPENAI -> Icons.Rounded.BubbleChart
-    CloudProvider.MISTRAL -> Icons.Rounded.Air
-    CloudProvider.DEEPSEEK -> Icons.Rounded.Water
-    CloudProvider.XAI -> Icons.Rounded.Close
-    CloudProvider.GROQ -> Icons.Rounded.Bolt
-    CloudProvider.OPENROUTER -> Icons.Rounded.Hub
-    CloudProvider.CUSTOM -> Icons.Rounded.Dns
-}
+/** Name of the logo of a provider. A server of one's own has none. */
+internal val CloudProvider.logo: String?
+    get() = when (this) {
+        CloudProvider.ANTHROPIC -> "claude"
+        CloudProvider.GEMINI -> "gemini"
+        CloudProvider.OPENAI -> "chatgpt"
+        CloudProvider.MISTRAL -> "mistral"
+        CloudProvider.DEEPSEEK -> "deepseek"
+        CloudProvider.XAI -> "grok"
+        CloudProvider.GROQ -> "groq"
+        CloudProvider.OPENROUTER -> "openrouter"
+        CloudProvider.CUSTOM -> null
+    }
 
-private fun logoOf(p: CloudProvider): String? = when (p) {
-    CloudProvider.ANTHROPIC -> "claude"
-    CloudProvider.GEMINI -> "gemini"
-    CloudProvider.OPENAI -> "chatgpt"
-    CloudProvider.MISTRAL -> "mistral"
-    CloudProvider.DEEPSEEK -> "deepseek"
-    CloudProvider.XAI -> "grok"
-    CloudProvider.GROQ, CloudProvider.OPENROUTER, CloudProvider.CUSTOM -> null
-}
-
-/** Brand logo of a provider, or an icon when it has none. */
+/** Logo of a provider, in its own colours or in [color] alone. See [BrandIcon]. */
 @Composable
-fun CloudProviderLogo(p: CloudProvider, modifier: Modifier = Modifier, size: Dp = 24.dp, color: Color = LocalContentColor.current) {
-    val logo = logoOf(p)
-    if (logo == null) Icon(fallbackIcon(p), null, modifier.size(size), tint = color)
-    else BrandIcon("assets/icons/$logo.svg", fallbackIcon(p), modifier, size, color)
-}
+fun CloudProviderLogo(p: CloudProvider, modifier: Modifier = Modifier, size: Dp = 24.dp, color: Color? = null) =
+    BrandIcon(p.logo, Icons.Rounded.Dns, modifier, size, color)
 
 /** 200000 -> "200K", 1048576 -> "1M". */
 internal fun shortTokens(n: Int): String = when {
@@ -415,7 +396,7 @@ private fun AccountModelRow(
             when {
                 active -> Icon(Icons.Rounded.Check, null, tint = s.primary)
                 m.imageOnly -> Icon(Icons.Rounded.Palette, null, tint = s.onSurfaceVariant)
-                else -> CloudProviderLogo(a.provider, color = s.onSurfaceVariant)
+                else -> BrandIcon(makerLogo(m.id) ?: a.provider.logo, Icons.Rounded.Dns)
             }
         },
         subtitle = (describe(m) + listOfNotNull(if (active) tr("in_use") else null)).joinToString(" · "),

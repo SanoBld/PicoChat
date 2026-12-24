@@ -123,14 +123,14 @@ object ModelFit {
 
     fun need(model: InstalledModel, context: Int): Long = need(weights(model), context, cachePerToken(model, context))
 
-    fun of(model: InstalledModel, memory: DeviceMemory, context: Int = context(model, memory = memory)): Fit =
+    fun of(model: InstalledModel, memory: DeviceMemory, context: Int): Fit =
         judge(weights(model), memory, context, cachePerToken(model, context))
 
     /**
      * Length of the conversation really used with [model]: the [wanted] one, unless the model was not made for it or the
      * memory is too small. A shorter conversation is better than an app closed by the system.
      */
-    fun context(model: InstalledModel, wanted: Int = Prefs.contextSize.value, memory: DeviceMemory? = DeviceMemory.ofThisDevice()): Int {
+    fun context(model: InstalledModel, wanted: Int, memory: DeviceMemory? = DeviceMemory.ofThisDevice()): Int {
         val trained = info(model)?.contextLength?.takeIf { it > 0 } ?: Int.MAX_VALUE
         var context = minOf(wanted, trained)
         if (memory == null) return context

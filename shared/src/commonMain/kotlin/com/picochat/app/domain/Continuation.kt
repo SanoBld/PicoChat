@@ -7,8 +7,9 @@ internal object Continuation {
     private const val MIN_OVERLAP = 6
 
     /** What is already written, without its last word when it may be cut in two. */
-    fun base(text: String): String {
-        val t = text.trimEnd()
+    fun base(text: String, unfinished: Boolean = false): String {
+        // The app closed the file of an answer that was cut: it is open again.
+        val t = text.trimEnd().let { if (unfinished && "```file:" in it) it.removeSuffix("```").trimEnd() else it }
         if (t.isEmpty() || !t.last().isLetterOrDigit()) return t
         val cut = t.indexOfLast { it.isWhitespace() }
         // A very long "word" (a link, a language written without spaces) stays as it is.
@@ -40,9 +41,31 @@ internal object Repetition {
     private const val MIN_UNIT = 16
     private const val MAX_UNIT = 240
     private const val TIMES = 5
+    private const val ROWS = 8
+    private const val LONG_CELL = 20
+
+    /** A table whose rows all say the same thing, with only another number: the model has nothing left to say. Keeps two of them. */
+    private fun rows(text: CharSequence): Int? {
+        var end = text.lastIndexOf('\n')
+        var same: Set<String>? = null
+        val starts = ArrayList<Int>(ROWS)
+        while (starts.size < ROWS) {
+            if (end <= 0) return null
+            val start = text.lastIndexOf('\n', end - 1) + 1
+            val row = text.subSequence(start, end)
+            if (!row.trimStart().startsWith('|')) return null
+            val cells = row.split('|').map { it.trim() }.filter { c -> c.count { it.isLetter() } >= LONG_CELL }.toSet()
+            same = same?.intersect(cells) ?: cells
+            if (same.isEmpty()) return null
+            starts += start
+            end = start - 1
+        }
+        return starts[ROWS - 3]
+    }
 
     /** Length to keep when [text] ends with the same words over and over, or null. Code and tables may repeat themselves. */
     fun cut(text: CharSequence): Int? {
+        rows(text)?.let { return it }
         val n = text.length
         for (unit in MIN_UNIT..MAX_UNIT) {
             if (unit * TIMES > n) return null

@@ -1,7 +1,10 @@
 package com.picochat.app.ui.screens.chat
 
 import com.picochat.app.domain.PromptLibrary
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.InputChip
 import com.picochat.app.util.platformName
@@ -36,7 +39,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowUpward
 import androidx.compose.material.icons.rounded.AttachFile
@@ -53,8 +60,6 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState as collectFlowAsState
@@ -68,6 +73,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -75,7 +81,10 @@ import androidx.compose.ui.input.key.isCtrlPressed
 import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -88,7 +97,10 @@ import com.picochat.app.domain.LocationService
 import com.picochat.app.domain.VoiceInput
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.ChatToolsSheet
-import com.picochat.app.ui.components.ComposerIntro
+import com.picochat.app.ui.components.EffortPicker
+import com.picochat.app.ui.screens.settings.SettingActionRow
+import com.picochat.app.ui.screens.settings.SettingSwitchRow
+import com.picochat.app.ui.screens.settings.SettingsSection
 import com.picochat.app.ui.components.M3CookieBadge
 import com.picochat.app.ui.components.M3Corners
 import com.picochat.app.ui.components.M3MorphSurface
@@ -102,7 +114,10 @@ import io.github.vinceglb.filekit.write
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** The message field with its tools: files, web search, dictation, options, voice mode, send or stop. */
+/**
+ * The message bar. On one line: "+" (files, web search, prompts, options), the text, the dictation, then the voice mode,
+ * which makes way for send or stop. The text takes the whole width as soon as it needs a second line.
+ */
 @Composable
 internal fun ChatComposer(
     value: TextFieldValue,
@@ -118,6 +133,10 @@ internal fun ChatComposer(
     /** A question already sent is being changed. */
     editing: Boolean,
     onCancelEdit: () -> Unit,
+    onPrompts: () -> Unit,
+    onInstructions: () -> Unit,
+    /** This chat has its own instructions. */
+    instructed: Boolean,
     onSend: () -> Unit,
     onVoiceMode: () -> Unit,
 ) {
@@ -125,7 +144,10 @@ internal fun ChatComposer(
     val scope = rememberCoroutineScope()
     val dictating by VoiceInput.listening.collectFlowAsState()
     var mine by remember { mutableStateOf(false) } // the microphone was opened from here, not from the assistant
+    var adding by remember { mutableStateOf(false) }
     var tools by remember { mutableStateOf(false) }
+    var tall by remember { mutableStateOf(false) }
+    if (value.text.isEmpty()) tall = false
     val write by rememberUpdatedState(onValueChange)
     val send by rememberUpdatedState(onSend)
 
@@ -138,10 +160,10 @@ internal fun ChatComposer(
     }
     LaunchedEffect(dictateNow) { if (dictateNow && !VoiceInput.listening.value) dictate() }
 
-    ComposerIntro(Modifier.navigationBarsPadding().imePadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp), radius = 28.dp) {
+    Box(Modifier.navigationBarsPadding().imePadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp)) {
         Column(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(scheme.surfaceContainerHigh)
-                .animateContentSize().padding(start = 8.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                .animateContentSize().padding(6.dp),
         ) {
             if (dictating && mine) {
                 DictationPanel(
@@ -162,20 +184,28 @@ internal fun ChatComposer(
                 PromptSuggestions(typed) { onValueChange(TextFieldValue(it.text.withRoom(), TextRange(it.text.withRoom().length))) }
             }
             if (files.isNotEmpty()) AttachedFiles(files, onFilesChange)
-            MessageField(value, onValueChange, enabled, onPasteFiles, onSend)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                ToolButton(Icons.Rounded.AttachFile, tr("attach_file"), enabled = enabled) {
-                    scope.launch { onFilesChange(files + Attachments.pick()) }
-                }
-                val web = Prefs.webSearch.value
-                ToolButton(Icons.Rounded.Public, tr("web_search"), selected = web) { Prefs.webSearch.set(!web) }
-                ToolButton(Icons.Rounded.MicNone, tr("voice_input"), enabled = enabled) { dictate() }
-                ToolButton(Icons.Rounded.Tune, tr("tools_power")) { tools = true }
-                Spacer(Modifier.weight(1f))
-                ToolButton(Icons.Rounded.GraphicEq, tr("vm_title"), enabled = enabled && !generating, onClick = onVoiceMode)
-                SendButton(generating, canSend, onSend)
-            }
+            AnimatedVisibility(Prefs.webSearch.value) { WebChip() }
+            MessageRow(
+                tall = tall,
+                start = { ToolButton(Icons.Rounded.Add, tr("composer_more"), enabled = enabled) { adding = true } },
+                field = { MessageField(value, onValueChange, enabled, onPasteFiles, onSend, onWrap = { tall = true }) },
+                end = {
+                    ToolButton(Icons.Rounded.MicNone, tr("voice_input"), enabled = enabled) { dictate() }
+                    if (generating || value.text.isNotBlank()) SendButton(generating, canSend, onSend)
+                    else VoiceButton(enabled, onVoiceMode)
+                },
+            )
         }
+    }
+    if (adding) {
+        ComposerSheet(
+            instructed = instructed,
+            onDismiss = { adding = false },
+            onFiles = { scope.launch { onFilesChange(files + Attachments.pick()) } },
+            onPrompts = onPrompts,
+            onInstructions = onInstructions,
+            onAll = { tools = true },
+        )
     }
     if (tools) {
         ChatToolsSheet(
@@ -199,6 +229,26 @@ private fun EditBanner(onCancel: () -> Unit) {
     }
 }
 
+/** The text between the buttons, or above them when it is [tall]. The field stays the same one: it keeps the focus. */
+@Composable
+private fun MessageRow(tall: Boolean, start: @Composable () -> Unit, field: @Composable () -> Unit, end: @Composable () -> Unit) {
+    Layout(listOf(start, field, { Row(verticalAlignment = Alignment.CenterVertically) { end() } }), Modifier.fillMaxWidth()) { (starts, fields, ends), c ->
+        val loose = c.copy(minWidth = 0, minHeight = 0)
+        val left = starts.map { it.measure(loose) }.first()
+        val right = ends.map { it.measure(loose) }.first()
+        val side = 8.dp.roundToPx()
+        val room = (if (tall) c.maxWidth - 2 * side else c.maxWidth - left.width - right.width).coerceAtLeast(0)
+        val text = fields.first().measure(Constraints(minWidth = room, maxWidth = room))
+        val buttons = maxOf(left.height, right.height)
+        val height = if (tall) text.height + buttons else maxOf(text.height, buttons)
+        layout(c.maxWidth, height) {
+            if (tall) text.placeRelative(side, 0) else text.placeRelative(left.width, (height - text.height) / 2)
+            left.placeRelative(0, height - (buttons + left.height) / 2)
+            right.placeRelative(c.maxWidth - right.width, height - (buttons + right.height) / 2)
+        }
+    }
+}
+
 @Composable
 private fun MessageField(
     value: TextFieldValue,
@@ -206,21 +256,28 @@ private fun MessageField(
     enabled: Boolean,
     onPasteFiles: (List<LocalFile>) -> Unit,
     onSend: () -> Unit,
+    /** The text needs a second line. */
+    onWrap: () -> Unit,
 ) {
-    TextField(
+    val scheme = MaterialTheme.colorScheme
+    val style = MaterialTheme.typography.bodyLarge
+    BasicTextField(
         value = value,
         onValueChange = onValueChange,
         enabled = enabled,
-        placeholder = { Text(tr(if (enabled) "chat_hint" else "no_model_hint")) },
+        textStyle = style.copy(color = scheme.onSurface),
+        cursorBrush = SolidColor(scheme.primary),
         maxLines = 6,
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            disabledContainerColor = Color.Transparent,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-            disabledIndicatorColor = Color.Transparent,
-        ),
+        onTextLayout = { if (it.lineCount > 1) onWrap() },
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        decorationBox = { inner ->
+            Box(Modifier.padding(horizontal = 6.dp, vertical = 10.dp)) {
+                if (value.text.isEmpty()) {
+                    Text(tr(if (enabled) "chat_hint" else "no_model_hint"), style = style, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                inner()
+            }
+        },
         modifier = Modifier.fillMaxWidth().onPreviewKeyEvent { e ->
             when {
                 e.type != KeyEventType.KeyDown -> false
@@ -241,25 +298,96 @@ private fun MessageField(
     )
 }
 
+/** Says that the next answers search the web. A press stops that. */
 @Composable
-private fun ToolButton(icon: ImageVector, label: String, enabled: Boolean = true, selected: Boolean = false, onClick: () -> Unit) {
+private fun WebChip() {
+    val scheme = MaterialTheme.colorScheme
+    Row(
+        Modifier.padding(start = 6.dp, top = 4.dp, bottom = 2.dp).m3Clickable(onClick = { Prefs.webSearch.set(false) }, shape = CircleShape)
+            .background(scheme.secondaryContainer).padding(start = 10.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Public, contentDescription = null, tint = scheme.onSecondaryContainer, modifier = Modifier.size(16.dp))
+        Text(tr("web_search"), Modifier.padding(horizontal = 6.dp), style = MaterialTheme.typography.labelLarge, color = scheme.onSecondaryContainer)
+        Icon(Icons.Rounded.Close, contentDescription = tr("web_off"), tint = scheme.onSecondaryContainer, modifier = Modifier.size(16.dp))
+    }
+}
+
+/** Behind "+": what can be added to a question, how much power it gets, and the way to every other setting. */
+@Composable
+private fun ComposerSheet(
+    instructed: Boolean,
+    onDismiss: () -> Unit,
+    onFiles: () -> Unit,
+    onPrompts: () -> Unit,
+    onInstructions: () -> Unit,
+    onAll: () -> Unit,
+) {
+    fun then(action: () -> Unit) = {
+        onDismiss()
+        action()
+    }
+    ChatSheet(onDismiss) {
+        Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            SettingsSection("") {
+                row { SettingActionRow(Icons.Rounded.AttachFile, tr("attach_file"), onClick = then(onFiles)) }
+                row {
+                    SettingSwitchRow(Icons.Rounded.Public, tr("web_search"), Prefs.webSearch.value, { Prefs.webSearch.set(it) }, subtitle = tr("composer_web_sub"))
+                }
+                row { SettingActionRow(Icons.Rounded.Bookmarks, tr("prompts_title"), onClick = then(onPrompts)) }
+                row {
+                    SettingActionRow(
+                        Icons.Rounded.EditNote, tr("chat_instructions"), onClick = then(onInstructions),
+                        trailing = if (instructed) ({ Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }) else null,
+                    )
+                }
+            }
+            Column {
+                Text(
+                    tr("power_title"), Modifier.padding(start = 16.dp, bottom = 8.dp),
+                    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary,
+                )
+                EffortPicker()
+            }
+            SettingsSection("") { row { SettingActionRow(Icons.Rounded.Tune, tr("composer_all"), onClick = then(onAll)) } }
+        }
+    }
+}
+
+/** A quiet icon button: no background until it is pressed. */
+@Composable
+internal fun ToolButton(icon: ImageVector, label: String, modifier: Modifier = Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     AppTooltip(label) {
         M3MorphSurface(
-            rest = M3Corners.all(if (selected) 14.dp else 22.dp),
+            rest = M3Corners.all(22.dp),
             pressed = M3Corners.all(10.dp),
-            color = if (selected) scheme.primary else Color.Transparent,
+            color = Color.Transparent,
             enabled = enabled,
             height = 44.dp,
             onClick = onClick,
-            modifier = Modifier.width(44.dp),
+            modifier = modifier.width(44.dp),
         ) {
-            Icon(
-                icon,
-                contentDescription = label,
-                tint = if (selected) scheme.onPrimary else scheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f),
-            )
+            Icon(icon, contentDescription = label, tint = scheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else 0.38f))
         }
+    }
+}
+
+/** Talk with the voice: in the place of the send button while nothing is written. */
+@Composable
+private fun VoiceButton(enabled: Boolean, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    AppTooltip(tr("vm_title")) {
+        M3MorphSurface(
+            rest = M3Corners.all(22.dp),
+            pressed = M3Corners.all(10.dp),
+            color = if (enabled) scheme.primary else scheme.surfaceContainerHighest,
+            enabled = enabled,
+            haptic = M3Haptic.Light,
+            height = 44.dp,
+            onClick = onClick,
+            modifier = Modifier.width(44.dp),
+        ) { Icon(Icons.Rounded.GraphicEq, contentDescription = tr("vm_title"), tint = if (enabled) scheme.onPrimary else scheme.onSurfaceVariant) }
     }
 }
 
@@ -268,14 +396,14 @@ private fun ToolButton(icon: ImageVector, label: String, enabled: Boolean = true
 private fun SendButton(generating: Boolean, canSend: Boolean, onSend: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     M3MorphSurface(
-        rest = M3Corners.all(if (generating) 14.dp else 24.dp),
+        rest = M3Corners.all(if (generating) 14.dp else 22.dp),
         pressed = M3Corners.all(10.dp),
         color = if (generating) scheme.tertiary else if (canSend) scheme.primary else scheme.surfaceContainerHighest,
         enabled = generating || canSend,
         haptic = M3Haptic.Light,
-        height = 48.dp,
+        height = 44.dp,
         onClick = { if (generating) ChatService.stop() else onSend() },
-        modifier = Modifier.padding(start = 4.dp).width(48.dp),
+        modifier = Modifier.width(44.dp),
     ) {
         AnimatedContent(generating, transitionSpec = { (scaleIn() + fadeIn()) togetherWith (scaleOut() + fadeOut()) }, label = "send") { stopping ->
             Icon(

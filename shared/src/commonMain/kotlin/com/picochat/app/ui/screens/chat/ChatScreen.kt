@@ -1,16 +1,20 @@
 package com.picochat.app.ui.screens.chat
 
-import com.picochat.app.ui.theme.AppTooltip
+import androidx.compose.ui.text.font.FontWeight
+import com.picochat.app.data.cloud.CloudProvider
+import com.picochat.app.ui.screens.home.rememberChatActions
+import com.picochat.app.ui.components.makerLogo
+import com.picochat.app.ui.theme.m3Clickable
 import com.picochat.app.platform.AppShare
 import com.picochat.app.domain.PromptLibrary
 import com.picochat.app.domain.ChatExport
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.PushPin
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.Bookmarks
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.draganddrop.dragAndDropTarget
@@ -33,6 +37,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -82,7 +88,8 @@ import com.picochat.app.domain.ModelManager
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.navigation.currentNav
 import com.picochat.app.ui.components.FadeSlideIn
-import com.picochat.app.ui.components.M3AppBar
+import com.picochat.app.ui.components.BrandIcon
+import com.picochat.app.ui.components.M3BackButton
 import com.picochat.app.ui.components.M3Corners
 import com.picochat.app.ui.components.M3MenuAnchor
 import com.picochat.app.ui.components.M3MenuItem
@@ -92,6 +99,7 @@ import com.picochat.app.ui.components.m3MenuAnchor
 import com.picochat.app.ui.components.showM3Menu
 import com.picochat.app.ui.navigation.PlatformBackHandler
 import com.picochat.app.ui.screens.settings.CloudProviderLogo
+import com.picochat.app.ui.screens.settings.logo
 import com.picochat.app.ui.screens.voice.VoiceModeScreen
 import com.picochat.app.util.LocalFile
 import com.picochat.app.util.droppedFiles
@@ -120,11 +128,17 @@ internal object ChatDrafts {
 /** Width of the messages: it grows on big screens. */
 internal fun contentWidth(window: Dp): Dp = if (window > 1700.dp) 1100.dp else if (window > 1300.dp) 960.dp else 820.dp
 
-/** The conversation: bar with the model menu, messages or greeting, then the message field. */
+/**
+ * The conversation: a bar, the messages or the greeting, then the message field.
+ *
+ * [onMenu] opens the side menu of a phone, [onNew] starts another chat; null where they have no use.
+ */
 @Composable
 fun ChatScreen(
     chatId: String?,
     onBack: (() -> Unit)?,
+    onMenu: (() -> Unit)? = null,
+    onNew: (() -> Unit)? = null,
     onOpenModels: () -> Unit,
     onChatCreated: (String) -> Unit,
     onOpenChat: (String) -> Unit = {},
@@ -205,20 +219,10 @@ fun ChatScreen(
     ) {
         val width = contentWidth(maxWidth)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            M3AppBar(
-                title = chat?.title?.ifBlank { null } ?: tr("new_chat"),
-                onBack = onBack,
-                trailing = {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        // On a phone the title keeps about half of the bar.
-                        ModelMenu(onOpenModels, maxName = if (this@BoxWithConstraints.maxWidth < 480.dp) 72.dp else 150.dp)
-                        ChatMenu(chat, onPrompts = { prompts = true }, onInstructions = { instructions = true })
-                    }
-                },
-            )
+            ChatBar(chat, onBack, onMenu, onNew, onOpenModels, onInstructions = { instructions = true })
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (chat == null || chat.messages.isEmpty()) {
-                    EmptyChat(canChat, onSuggest = { send(it) }, onOpenModels = onOpenModels, onOpenChat = onOpenChat)
+                    EmptyChat(canChat, onSuggest = { send(it) }, onOpenModels = onOpenModels)
                 } else {
                     MessageList(
                         chat, generating, busy, width,
@@ -248,6 +252,9 @@ fun ChatScreen(
                     dictateNow = start?.dictate == true && canChat,
                     editing = editing != null,
                     onCancelEdit = ::cancelEdit,
+                    onPrompts = { prompts = true },
+                    onInstructions = { instructions = true },
+                    instructed = !chat?.instructions.isNullOrEmpty(),
                     onSend = { send() },
                     onVoiceMode = {
                         val id = target()
@@ -284,45 +291,59 @@ fun ChatScreen(
     }
 }
 
-/** What can be done with the whole chat. On a new one, only what helps to start. */
+/** The side menu or back, the chat with its model, then a new chat and what can be done with this one. */
 @Composable
-private fun ChatMenu(chat: Conversation?, onPrompts: () -> Unit, onInstructions: () -> Unit) {
+private fun ChatBar(
+    chat: Conversation?,
+    onBack: (() -> Unit)?,
+    onMenu: (() -> Unit)?,
+    onNew: (() -> Unit)?,
+    onOpenModels: () -> Unit,
+    onInstructions: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val started = chat?.takeIf { it.messages.isNotEmpty() }
+    Row(
+        Modifier.fillMaxWidth().background(scheme.surface).statusBarsPadding().height(60.dp).padding(horizontal = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) M3BackButton(onBack)
+        else if (onMenu != null) ToolButton(Icons.Rounded.Menu, tr("chat_menu"), onClick = onMenu)
+        ModelTitle(started?.title.orEmpty(), onOpenModels, Modifier.weight(1f).padding(start = 4.dp))
+        if (onNew != null) ToolButton(Icons.Rounded.EditNote, tr("new_chat"), onClick = onNew)
+        if (started != null) ChatMenu(started, onInstructions)
+    }
+}
+
+/** What can be done with the whole chat. */
+@Composable
+private fun ChatMenu(chat: Conversation, onInstructions: () -> Unit) {
     val scope = rememberCoroutineScope()
     val anchor = remember { M3MenuAnchor() }
+    val actions = rememberChatActions()
     fun open() = showM3Menu(
         listOf(
+            actions.keep(chat) + M3MenuItem(tr("chat_instructions"), Icons.Rounded.Tune, onTap = onInstructions, selected = chat.instructions.isNotEmpty()),
             listOf(
-                M3MenuItem(tr("prompts_title"), Icons.Rounded.Bookmarks, onTap = onPrompts),
-                M3MenuItem(tr("chat_instructions"), Icons.Rounded.Tune, onTap = onInstructions, selected = !chat?.instructions.isNullOrEmpty()),
-            ),
-            if (chat == null || chat.messages.isEmpty()) emptyList() else listOf(
-                M3MenuItem(tr(if (chat.pinned) "chat_unpin" else "chat_pin"), Icons.Rounded.PushPin, onTap = { ChatStore.setPinned(chat.id, !chat.pinned) }),
                 M3MenuItem(
                     tr(if (AppShare.supported) "chat_share_text" else "chat_export_text"),
                     if (AppShare.supported) Icons.Rounded.Share else Icons.Rounded.Download,
                     onTap = { scope.launch { if (ChatExport.send(chat) && !AppShare.supported) M3Overlay.toast(tr("file_saved")) } },
                 ),
             ),
+            actions.remove(chat),
         ),
         anchor = anchor.rect,
     )
-    AppTooltip(tr("more")) {
-        M3MorphSurface(
-            rest = M3Corners.all(20.dp),
-            pressed = M3Corners.all(12.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            height = 40.dp,
-            onClick = { open() },
-            modifier = Modifier.width(40.dp).m3MenuAnchor(anchor),
-        ) { Icon(Icons.Rounded.MoreVert, contentDescription = tr("more"), modifier = Modifier.size(20.dp)) }
-    }
+    ToolButton(Icons.Rounded.MoreVert, tr("more"), Modifier.m3MenuAnchor(anchor), onClick = { open() })
+    actions.Dialogs()
 }
 
-/** Pill with the model in use: opens the installed models, the cloud ones, and the store. */
+/** The model in use, and its menu: the installed models, the cloud ones, and the store. */
+private class ModelPick(val name: String, val cloud: CloudProvider?, val open: () -> Unit)
+
 @Composable
-internal fun ModelMenu(onOpenModels: () -> Unit, maxName: Dp = 150.dp) {
-    val scheme = MaterialTheme.colorScheme
-    val anchor = remember { M3MenuAnchor() }
+private fun rememberModelPick(anchor: M3MenuAnchor, onOpenModels: () -> Unit): ModelPick {
     val installed by ModelManager.installed.collectFlowAsState()
     val accounts by CloudStore.accounts.collectFlowAsState()
     val cloudOn = Prefs.cloudEnabled.value
@@ -330,40 +351,76 @@ internal fun ModelMenu(onOpenModels: () -> Unit, maxName: Dp = 150.dp) {
     val cloud = CloudStore.active()
     val local = installed.firstOrNull { it.id == Prefs.activeModelId.value }
 
-    fun open() = showM3Menu(
-        listOf(
-            installed.take(6).map { m ->
-                M3MenuItem(m.displayName, Icons.Rounded.Smartphone, selected = cloud == null && m.id == local?.id, onTap = {
-                    CloudStore.clearActive()
-                    ModelManager.setActive(m.id)
-                })
-            },
-            cloudModels.take(8).map { m ->
-                M3MenuItem(m.displayName, Icons.Rounded.Cloud, selected = m.id == cloud?.id, onTap = { CloudStore.select(m.id) })
-            },
-            listOf(M3MenuItem(tr("see_more"), Icons.Rounded.Storefront, onTap = onOpenModels)),
-        ),
-        anchor = anchor.rect,
-    )
+    return ModelPick(cloud?.displayName ?: local?.displayName ?: tr("select_model"), cloud?.provider) {
+        showM3Menu(
+            listOf(
+                installed.take(6).map { m ->
+                    M3MenuItem(m.displayName, Icons.Rounded.Smartphone, asset = makerLogo(m.displayName), selected = cloud == null && m.id == local?.id, onTap = {
+                        CloudStore.clearActive()
+                        ModelManager.setActive(m.id)
+                    })
+                },
+                cloudModels.take(8).map { m ->
+                    M3MenuItem(m.displayName, Icons.Rounded.Cloud, asset = makerLogo(m.info.id) ?: m.provider.logo, selected = m.id == cloud?.id, onTap = { CloudStore.select(m.id) })
+                },
+                listOf(M3MenuItem(tr("see_more"), Icons.Rounded.Storefront, onTap = onOpenModels)),
+            ),
+            anchor = anchor.rect,
+        )
+    }
+}
 
+/** The title of the chat over the name of its model. A new chat only has the model. A press changes the model. */
+@Composable
+private fun ModelTitle(title: String, onOpenModels: () -> Unit, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val type = MaterialTheme.typography
+    val anchor = remember { M3MenuAnchor() }
+    val pick = rememberModelPick(anchor, onOpenModels)
+    Box(modifier) {
+        Column(
+            Modifier.m3MenuAnchor(anchor).m3Clickable(onClick = pick.open, shape = RoundedCornerShape(16.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+        ) {
+            if (title.isNotEmpty()) {
+                Text(title, style = type.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    pick.name,
+                    style = if (title.isEmpty()) type.titleMedium else type.labelMedium,
+                    fontWeight = if (title.isEmpty()) FontWeight.Bold else FontWeight.Medium,
+                    color = if (title.isEmpty()) scheme.onSurface else scheme.onSurfaceVariant,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = tr("select_model"), tint = scheme.onSurfaceVariant, modifier = Modifier.size(if (title.isEmpty()) 22.dp else 16.dp))
+            }
+        }
+    }
+}
+
+/** Pill with the model in use, for the voice mode. */
+@Composable
+internal fun ModelMenu(onOpenModels: () -> Unit) {
+    val anchor = remember { M3MenuAnchor() }
+    val pick = rememberModelPick(anchor, onOpenModels)
     M3MorphSurface(
         rest = M3Corners.all(20.dp),
         pressed = M3Corners.all(12.dp),
-        color = scheme.surfaceContainerHigh,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
         height = 40.dp,
         padding = PaddingValues(start = 12.dp, end = 6.dp),
-        onClick = { open() },
+        onClick = pick.open,
         modifier = Modifier.m3MenuAnchor(anchor),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (cloud != null) CloudProviderLogo(cloud.provider, size = 18.dp)
-            else Icon(Icons.Rounded.Smartphone, contentDescription = null, modifier = Modifier.size(18.dp))
+            if (pick.cloud != null) CloudProviderLogo(pick.cloud, size = 18.dp)
+            else BrandIcon(makerLogo(pick.name), Icons.Rounded.Smartphone, size = 18.dp)
             Text(
-                cloud?.displayName ?: local?.displayName ?: tr("select_model"),
+                pick.name,
                 style = MaterialTheme.typography.labelLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 8.dp).widthIn(max = maxName),
+                modifier = Modifier.padding(start = 8.dp).widthIn(max = 150.dp),
             )
             Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
         }
@@ -408,7 +465,6 @@ private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, 
     val height by remember(scroll) { derivedStateOf { scroll.layoutInfo.viewportSize.height } }
     LaunchedEffect(height) { if (follow && scroll.canScrollForward) scroll.scroll { scrollBy(1_000_000f) } }
 
-    val lastAnswer = messages.indexOfLast { it.role == ChatRole.ASSISTANT }
     Box(Modifier.fillMaxSize().nestedScroll(watchUp), contentAlignment = Alignment.TopCenter) {
         SelectionContainer {
             LazyColumn(
@@ -425,7 +481,6 @@ private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, 
                         MessageView(
                             chatId = chat.id,
                             message = m,
-                            showAvatar = i == lastAnswer,
                             generating = generating && last && m.role == ChatRole.ASSISTANT,
                             last = last && !busy,
                             busy = busy,

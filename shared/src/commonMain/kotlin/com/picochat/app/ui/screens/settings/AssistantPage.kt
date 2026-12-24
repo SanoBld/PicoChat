@@ -38,6 +38,7 @@ import com.picochat.app.l10n.tr
 import com.picochat.app.platform.AssistantRole
 import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3LabelButton
+import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.navigation.NavController
 
 @Composable
@@ -46,8 +47,8 @@ fun AssistantPage(nav: NavController) {
     val accounts by CloudStore.accounts.collectAsState()
     val cloud = if (Prefs.cloudEnabled.value && accounts.isNotEmpty()) CloudStore.chatModels() else emptyList()
     val options = listOf(ChoiceOption("", tr("cs_assist_same"))) +
-        installed.map { ChoiceOption(it.id, it.displayName, Icons.Rounded.Smartphone) } +
-        cloud.map { ChoiceOption(it.id, it.displayName, Icons.Rounded.Cloud) }
+        installed.map { ChoiceOption(it.id, it.displayName, Icons.Rounded.Smartphone, makerLogo(it.displayName)) } +
+        cloud.map { ChoiceOption(it.id, it.displayName, Icons.Rounded.Cloud, makerLogo(it.info.id) ?: it.provider.logo) }
     val voice = rememberVoiceModels()
     val chosen = Prefs.assistModel.value
     // Read again when the person comes back from the Android settings

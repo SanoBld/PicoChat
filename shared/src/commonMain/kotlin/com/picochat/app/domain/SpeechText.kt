@@ -1,12 +1,11 @@
 package com.picochat.app.domain
 
-private val thinkBlock = Regex("""<think>[\s\S]*?</think>""")
 private val hiddenTag = Regex("""\[\[[\s\S]*?]]""")
 private val codeBlock = Regex("""```[\s\S]*?```""")
 
 /** What can be said of an answer that is being written: no reasoning, no code, no [[tags]], not even half-written ones. */
 internal fun speakable(raw: String): String =
-    raw.replace(thinkBlock, "").substringBefore("<think>").replace(codeBlock, " ").substringBefore("```").replace(hiddenTag, "").let { s ->
+    withoutThoughts(raw).replace(codeBlock, " ").substringBefore("```").replace(hiddenTag, "").let { s ->
         val open = s.lastIndexOf("[[")
         if (open >= 0) s.substring(0, open) else s
     }

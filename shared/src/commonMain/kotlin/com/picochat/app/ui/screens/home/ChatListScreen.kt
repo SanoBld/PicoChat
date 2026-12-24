@@ -2,11 +2,27 @@ package com.picochat.app.ui.screens.home
 
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.foundation.background
+import androidx.compose.foundation.hoverable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.layout.height
+import androidx.compose.material.icons.rounded.EditNote
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import com.picochat.app.util.isoToMillis
+import com.picochat.app.util.nowMillis
+import com.picochat.app.util.platformName
+import kotlin.time.Instant
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.toLocalDateTime
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -59,7 +75,6 @@ import com.picochat.app.ui.components.M3MorphSurface
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.M3SearchField
 import com.picochat.app.ui.components.M3SegmentTile
-import com.picochat.app.ui.components.M3ShapedBox
 import com.picochat.app.ui.components.m3MenuAnchor
 import com.picochat.app.ui.components.showM3Menu
 import com.picochat.app.ui.navigation.LocalBottomBarSpace
@@ -67,79 +82,133 @@ import com.picochat.app.ui.theme.m3Clickable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-/** The list of chats: title, search, one connected group of rows, and the button for a new chat. */
+/** The menu of a chat, the same in the lists and in the chat itself. Its dialogs are drawn by [Dialogs]. */
+@Stable
+internal class ChatActions(private val scope: CoroutineScope) {
+    private var toDelete by mutableStateOf<Conversation?>(null)
+    private var toRename by mutableStateOf<Conversation?>(null)
+
+    fun keep(chat: Conversation): List<M3MenuItem> = listOf(
+        M3MenuItem(tr(if (chat.pinned) "chat_unpin" else "chat_pin"), icon = Icons.Rounded.PushPin, onTap = { ChatStore.setPinned(chat.id, !chat.pinned) }),
+        M3MenuItem(tr("rename"), icon = Icons.Rounded.Edit, onTap = { toRename = chat }),
+    )
+
+    fun files(chat: Conversation): List<M3MenuItem> = listOf(
+        M3MenuItem(tr("export"), icon = Icons.Rounded.IosShare, onTap = { scope.launch { BackupManager.exportChat(chat) } }),
+        M3MenuItem(tr("import"), icon = Icons.Rounded.Download, onTap = { scope.launch { importChat() } }),
+    )
+
+    fun remove(chat: Conversation): List<M3MenuItem> =
+        listOf(M3MenuItem(tr("delete"), icon = Icons.Rounded.DeleteOutline, destructive = true, onTap = { toDelete = chat }))
+
+    @Composable
+    fun Dialogs() {
+        toRename?.let { RenameDialog(it) { toRename = null } }
+        toDelete?.let { c ->
+            AlertDialog(
+                onDismissRequest = { toDelete = null },
+                title = { Text(tr("delete_chat_q")) },
+                text = { Text(tr("delete_chat_body")) },
+                confirmButton = {
+                    M3DialogButtons(
+                        dismissLabel = tr("cancel"),
+                        onDismiss = { toDelete = null },
+                        confirmLabel = tr("delete"),
+                        destructive = true,
+                        onConfirm = {
+                            ChatStore.delete(c.id)
+                            toDelete = null
+                        },
+                    )
+                },
+            )
+        }
+    }
+}
+
+@Composable
+internal fun rememberChatActions(): ChatActions {
+    val scope = rememberCoroutineScope()
+    return remember { ChatActions(scope) }
+}
+
+/** The chats under the headings of the list: the pinned ones, then by day. The headings are keys of the texts. */
+internal fun chatSections(chats: List<Conversation>, today: LocalDate): List<Pair<String, List<Conversation>>> = chats.groupBy { c ->
+    val days = localDate(isoToMillis(c.updatedAt)).daysUntil(today)
+    when {
+        c.pinned -> "chats_pinned"
+        days <= 0 -> "chats_today"
+        days == 1 -> "chats_yesterday"
+        days <= 7 -> "chats_week"
+        else -> "chats_older"
+    }
+}.toList().sortedBy { SECTIONS.indexOf(it.first) }
+
+private val SECTIONS = listOf("chats_pinned", "chats_today", "chats_yesterday", "chats_week", "chats_older")
+
+private fun localDate(ms: Long): LocalDate = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.currentSystemDefault()).date
+
+/**
+ * The chats: title and new chat, search, then the chats by day.
+ *
+ * [pane]: next to the open chat, or in the side menu of a phone. Only the titles then, without cards.
+ */
 @Composable
 fun ChatListScreen(
     selectedId: String?,
     onOpen: (String) -> Unit,
     onNew: () -> Unit,
     modifier: Modifier = Modifier,
+    pane: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val chats by ChatStore.chats.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
-    var toDelete by remember { mutableStateOf<Conversation?>(null) }
-    var toRename by remember { mutableStateOf<Conversation?>(null) }
-    val shown = remember(chats, query) { ChatStore.search(query).sortedByDescending { it.pinned } }
+    val sections = remember(chats, query) { chatSections(ChatStore.search(query), localDate(nowMillis())) }
+    val actions = rememberChatActions()
     val barSpace = LocalBottomBarSpace.current
+    val side = if (pane) 12.dp else 16.dp
 
-    Box(modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxSize().statusBarsPadding()) {
+    Column(modifier.fillMaxSize().statusBarsPadding()) {
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = side, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 tr("nav_chats"),
-                style = MaterialTheme.typography.headlineSmall,
+                style = if (pane) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.ExtraBold,
                 color = scheme.primary,
-                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f).semantics { heading() },
             )
-            M3SearchField(hint = tr("search_chats"), onChanged = { query = it }, initial = query)
-            if (shown.isEmpty()) {
-                Box(Modifier.fillMaxSize().padding(bottom = barSpace + 72.dp), contentAlignment = Alignment.Center) {
-                    M3EmptyState(Icons.Rounded.Forum, tr(if (query.isEmpty()) "chats_empty" else "no_results"))
-                }
-            } else {
-                LazyColumn(
-                    Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = barSpace + 104.dp),
-                ) {
-                    itemsIndexed(shown, key = { _, c -> c.id }) { i, c ->
-                        ChatRow(
-                            chat = c,
-                            index = i,
-                            count = shown.size,
-                            selected = c.id == selectedId,
-                            onOpen = { onOpen(c.id) },
-                            onRename = { toRename = c },
-                            onDelete = { toDelete = c },
-                            modifier = Modifier.animateItem(),
+            NewChatButton(onNew)
+        }
+        M3SearchField(
+            hint = tr("search_chats"), onChanged = { query = it }, initial = query,
+            padding = PaddingValues(start = side, end = side, top = 10.dp, bottom = 4.dp),
+        )
+        if (sections.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(bottom = barSpace), contentAlignment = Alignment.Center) {
+                M3EmptyState(Icons.Rounded.Forum, tr(if (query.isEmpty()) "chats_empty" else "no_results"))
+            }
+        } else {
+            LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = side, end = side, bottom = barSpace + 16.dp)) {
+                for ((title, list) in sections) {
+                    item(key = title) {
+                        Text(
+                            tr(title), Modifier.animateItem().padding(start = 8.dp, top = 14.dp, bottom = 6.dp).semantics { heading() },
+                            style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = scheme.onSurfaceVariant,
                         )
+                    }
+                    itemsIndexed(list, key = { _, c -> c.id }) { i, c ->
+                        val open = { onOpen(c.id) }
+                        if (pane) PaneRow(c, c.id == selectedId, open, actions, Modifier.animateItem())
+                        else M3SegmentTile(i, list.size, Modifier.animateItem(), selected = c.id == selectedId) { ChatRow(c, open, actions) }
                     }
                 }
             }
         }
-        NewChatButton(onNew, Modifier.align(Alignment.BottomEnd).padding(end = 20.dp, bottom = barSpace + 20.dp))
     }
-
-    toRename?.let { RenameDialog(it) { toRename = null } }
-    toDelete?.let { c ->
-        AlertDialog(
-            onDismissRequest = { toDelete = null },
-            title = { Text(tr("delete_chat_q")) },
-            text = { Text(tr("delete_chat_body")) },
-            confirmButton = {
-                M3DialogButtons(
-                    dismissLabel = tr("cancel"),
-                    onDismiss = { toDelete = null },
-                    confirmLabel = tr("delete"),
-                    destructive = true,
-                    onConfirm = {
-                        ChatStore.delete(c.id)
-                        toDelete = null
-                    },
-                )
-            },
-        )
-    }
+    actions.Dialogs()
 }
 
 @Composable
@@ -172,103 +241,75 @@ private fun RenameDialog(chat: Conversation, onDismiss: () -> Unit) {
     )
 }
 
-/** Pill that squares off while it is pressed. */
+/** Round button that squares off while it is pressed. */
 @Composable
-private fun NewChatButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun NewChatButton(onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     M3MorphSurface(
-        rest = M3Corners.all(28.dp),
-        pressed = M3Corners.all(16.dp),
+        rest = M3Corners.all(22.dp),
+        pressed = M3Corners.all(12.dp),
         color = scheme.primaryContainer,
-        height = 56.dp,
-        padding = PaddingValues(horizontal = 20.dp),
+        height = 44.dp,
         haptic = M3Haptic.Light,
         onClick = onClick,
-        modifier = modifier,
+        modifier = Modifier.width(44.dp),
+    ) { Icon(Icons.Rounded.EditNote, contentDescription = tr("new_chat"), tint = scheme.onPrimaryContainer) }
+}
+
+/** A chat next to the open one: its title only. Its menu shows under the pointer, and always on a phone. */
+@Composable
+private fun PaneRow(chat: Conversation, selected: Boolean, onOpen: () -> Unit, actions: ChatActions, modifier: Modifier) {
+    val scheme = MaterialTheme.colorScheme
+    val anchor = remember { M3MenuAnchor() }
+    val source = remember { MutableInteractionSource() }
+    val hover by source.collectIsHoveredAsState()
+    val shape = RoundedCornerShape(16.dp)
+    val menu = { showM3Menu(listOf(actions.keep(chat), actions.files(chat), actions.remove(chat)), anchor = anchor.rect) }
+    Row(
+        modifier.fillMaxWidth().height(46.dp).hoverable(source)
+            .m3Clickable(onClick = onOpen, onLongClick = menu, shape = shape)
+            .background(if (selected) scheme.secondaryContainer else Color.Transparent).padding(start = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.Edit, contentDescription = null, tint = scheme.onPrimaryContainer)
-            Spacer(Modifier.width(12.dp))
-            Text(
-                tr("new_chat"),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = scheme.onPrimaryContainer,
-            )
-        }
+        Text(
+            chat.title.ifBlank { tr("new_chat") }, Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+            color = if (selected) scheme.onSecondaryContainer else scheme.onSurface,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        MoreButton(menu, anchor, Modifier.alpha(if (hover || selected || platformName != "desktop") 1f else 0f))
     }
 }
 
 @Composable
-private fun ChatRow(
-    chat: Conversation,
-    index: Int,
-    count: Int,
-    selected: Boolean,
-    onOpen: () -> Unit,
-    onRename: () -> Unit,
-    onDelete: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun MoreButton(onClick: () -> Unit, anchor: M3MenuAnchor, modifier: Modifier = Modifier) {
+    IconButton(onClick = onClick, modifier = modifier.m3MenuAnchor(anchor)) {
+        Icon(Icons.Rounded.MoreVert, contentDescription = tr("more"), tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f), modifier = Modifier.size(20.dp))
+    }
+}
+
+/** A chat of the full page: its title and one line of its last message. */
+@Composable
+private fun ChatRow(chat: Conversation, onOpen: () -> Unit, actions: ChatActions) {
     val scheme = MaterialTheme.colorScheme
-    val scope = rememberCoroutineScope()
     val anchor = remember { M3MenuAnchor() }
-    val title = chat.title.ifBlank { tr("new_chat") }
     val preview = remember(chat) { chat.messages.lastOrNull { it.text.isNotBlank() }?.text.orEmpty().let { MarkdownParser.plain(it.take(400)) }.replace('\n', ' ') }
-
-    fun menu() = showM3Menu(
-        listOf(
-            listOf(
-                M3MenuItem(tr(if (chat.pinned) "chat_unpin" else "chat_pin"), icon = Icons.Rounded.PushPin, onTap = { ChatStore.setPinned(chat.id, !chat.pinned) }),
-                M3MenuItem(tr("rename"), icon = Icons.Rounded.Edit, onTap = onRename),
-                M3MenuItem(tr("export"), icon = Icons.Rounded.IosShare, onTap = { scope.launch { BackupManager.exportChat(chat) } }),
-                M3MenuItem(tr("import"), icon = Icons.Rounded.Download, onTap = { scope.launch { importChat() } }),
-            ),
-            listOf(M3MenuItem(tr("delete"), icon = Icons.Rounded.DeleteOutline, destructive = true, onTap = onDelete)),
-        ),
-        anchor = anchor.rect,
-    )
-
-    M3SegmentTile(index, count, modifier, selected = selected) {
-        Row(
-            Modifier.fillMaxWidth()
-                .m3Clickable(onClick = onOpen, onLongClick = { menu() }, captureOrigin = true)
-                .padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            M3ShapedBox(seed = chat.id, size = 48.dp) {
-                Box(Modifier.fillMaxSize().background(scheme.tertiaryContainer), contentAlignment = Alignment.Center) {
-                    Text(
-                        title.first().uppercase(),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = scheme.onTertiaryContainer,
-                    )
-                }
-            }
-            Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (preview.isNotEmpty()) {
-                    Text(
-                        preview,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = scheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
-            if (chat.pinned) Icon(Icons.Rounded.PushPin, contentDescription = tr("chat_pin"), tint = scheme.primary, modifier = Modifier.size(18.dp))
-            IconButton(onClick = { menu() }, modifier = Modifier.m3MenuAnchor(anchor)) {
-                Icon(Icons.Rounded.MoreVert, contentDescription = tr("more"), tint = scheme.onSurfaceVariant)
+    val menu = { showM3Menu(listOf(actions.keep(chat), actions.files(chat), actions.remove(chat)), anchor = anchor.rect) }
+    Row(
+        Modifier.fillMaxWidth().m3Clickable(onClick = onOpen, onLongClick = menu, captureOrigin = true)
+            .padding(start = 18.dp, top = 10.dp, bottom = 10.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                chat.title.ifBlank { tr("new_chat") }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (preview.isNotEmpty()) {
+                Text(preview, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
+        MoreButton(menu, anchor)
     }
 }
 

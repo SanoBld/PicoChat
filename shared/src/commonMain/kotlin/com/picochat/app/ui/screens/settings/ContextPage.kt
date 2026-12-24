@@ -10,7 +10,6 @@ import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -37,18 +36,13 @@ fun ContextPage(nav: NavController) {
             row {
                 SettingChoiceRow(
                     Icons.Rounded.Search, tr("engine_title"),
-                    options = engines.map { (id, name) -> ChoiceOption(id, name) },
+                    options = engines.map { (id, name) -> ChoiceOption(id, name, logo = id) },
                     value = Prefs.searchEngine.value,
                     onChanged = { Prefs.searchEngine.set(it) },
                     description = tr("engine_sub"),
                 )
             }
-            row {
-                SettingSwitchRow(
-                    Icons.Rounded.TravelExplore, tr("ctx_web_auto"), Prefs.webAuto.value, { Prefs.webAuto.set(it) },
-                    subtitle = tr("ctx_web_auto_sub"),
-                )
-            }
+            row { WebModeRow() }
         }
         SettingsSection(tr("voice_section")) {
             row {

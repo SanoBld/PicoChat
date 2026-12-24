@@ -54,6 +54,7 @@ import com.picochat.app.ui.components.M3CarouselRow
 import com.picochat.app.ui.components.M3WavyCircle
 import com.picochat.app.ui.components.carouselIsStrip
 import com.picochat.app.ui.components.coverSize
+import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.theme.MaterialShapes
 import com.picochat.app.ui.theme.m3Clickable
 import com.picochat.app.ui.theme.toShape
@@ -88,18 +89,6 @@ internal object Shelves {
     }
 }
 
-/** Logo of the maker, for the families whose logo ships with the app. */
-internal fun makerLogo(model: String): String? {
-    val name = model.lowercase()
-    return when {
-        "gemma" in name -> "google"
-        "deepseek" in name -> "deepseek"
-        listOf("mistral", "mixtral", "ministral", "devstral", "codestral", "magistral").any { it in name } -> "mistral"
-        "gpt-oss" in name -> "chatgpt"
-        else -> null
-    }
-}
-
 /** Drawn cover of a model: its logo or first letter in a Material shape, always the same for one repo. */
 @Composable
 private fun BoxScope.ModelCover(repo: String, name: String) {
@@ -111,9 +100,10 @@ private fun BoxScope.ModelCover(repo: String, name: String) {
     BoxWithConstraints(Modifier.fillMaxSize().background(tint.container), contentAlignment = Alignment.Center) {
         val side = maxWidth
         Box(Modifier.size(side * 0.86f).background(tint.accent.copy(alpha = 0.14f), shape))
-        Box(Modifier.size(side * 0.5f).background(tint.accent, shape), contentAlignment = Alignment.Center) {
-            val logo = makerLogo(name)
-            if (logo != null) BrandIcon(logo, Icons.Rounded.Memory, size = side * 0.22f, color = tint.onAccent)
+        val logo = makerLogo(name)
+        val plain = MaterialTheme.colorScheme.surfaceContainerLowest
+        Box(Modifier.size(side * 0.5f).background(if (logo == null) tint.accent else plain, shape), contentAlignment = Alignment.Center) {
+            if (logo != null) BrandIcon(logo, Icons.Rounded.Memory, size = side * 0.24f, on = plain)
             else Text(
                 name.firstOrNull()?.uppercase() ?: "?", color = tint.onAccent, fontWeight = FontWeight.Black,
                 style = MaterialTheme.typography.displaySmall,

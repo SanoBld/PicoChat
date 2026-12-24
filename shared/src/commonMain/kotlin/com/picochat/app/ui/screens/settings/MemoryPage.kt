@@ -80,16 +80,13 @@ fun MemoryPage(nav: NavController, onBack: (() -> Unit)? = { nav.pop() }) {
             iconOff = Icons.Rounded.Psychology,
             pill = "${items.size}",
         )
+        val recommended by rememberRecommended()
         SettingsSection(tr("memory_title")) {
             row { SettingSwitchRow(Icons.Rounded.Psychology, tr("memory_enable"), Prefs.memoryEnabled.value, { Prefs.memoryEnabled.set(it) }) }
             row {
-                SettingChoiceRow(
-                    Icons.Rounded.Numbers, tr("mem_limit"),
-                    options = listOf(5, 10, 15, 25, 30, 50, 0).map { ChoiceOption("$it", if (it == 0) tr("mem_all") else "$it") },
-                    value = "${Prefs.memoryLimit.value}",
-                    onChanged = { Prefs.memoryLimit.set(it.toInt()) },
-                    description = tr("mem_limit_sub"),
-                )
+                AutoChoiceRow(Icons.Rounded.Numbers, tr("mem_limit"), Prefs.memoryLimit, listOf(5, 10, 15, 25, 30, 50, 0), recommended?.forEffort?.memories, tr("mem_limit_sub")) {
+                    if (it == 0) tr("mem_all") else "$it"
+                }
             }
             row { SettingActionRow(Icons.Rounded.Tune, tr("ai_style"), subtitle = own ?: tr("inst_none"), onClick = { ask = MemoryAsk.Instructions }) }
         }

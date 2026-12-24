@@ -107,6 +107,7 @@ import com.picochat.app.domain.VoiceTalk
 import com.picochat.app.l10n.tr
 import com.picochat.app.platform.AssistHost
 import com.picochat.app.ui.components.AssistGlow
+import com.picochat.app.ui.components.BrandIcon
 import com.picochat.app.ui.components.ErrorCard
 import com.picochat.app.ui.components.FadeSlideIn
 import com.picochat.app.ui.components.LensSelect
@@ -116,8 +117,10 @@ import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.MarkdownLite
 import com.picochat.app.ui.components.PicoImage
 import com.picochat.app.ui.components.ThinkingDots
+import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.navigation.PlatformBackHandler
 import com.picochat.app.ui.screens.settings.CloudProviderLogo
+import com.picochat.app.ui.screens.settings.logo
 import com.picochat.app.ui.theme.AppTooltip
 import com.picochat.app.ui.theme.M3Motion
 import com.picochat.app.ui.theme.PicoChatTheme
@@ -126,6 +129,10 @@ import com.picochat.app.ui.theme.rememberLoop
 import com.picochat.app.util.Disk
 import com.picochat.app.util.encodePng
 import com.picochat.app.util.nowMillis
+import kotlin.math.PI
+import kotlin.math.max
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -137,10 +144,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.Path.Companion.toPath
 import org.jetbrains.compose.resources.decodeToImageBitmap
-import kotlin.math.PI
-import kotlin.math.max
-import kotlin.math.roundToInt
-import kotlin.math.sin
 
 private enum class AssistPhase { Listening, Thinking, Answered }
 
@@ -544,7 +547,7 @@ private fun ModelChip(model: String, enabled: Boolean, onClick: () -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
         ) {
             if (cloud != null) CloudProviderLogo(cloud.provider, size = 18.dp, color = s.onSecondaryContainer)
-            else Icon(Icons.Rounded.Memory, null, Modifier.size(18.dp), tint = s.onSecondaryContainer)
+            else BrandIcon(name?.let(::makerLogo), Icons.Rounded.Memory, size = 18.dp, color = s.onSecondaryContainer)
             Text(
                 name ?: tr("no_installed"), maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.labelLarge, color = s.onSecondaryContainer,
@@ -706,9 +709,9 @@ private fun ModelSheet(current: String, onDismiss: () -> Unit, onPick: (String) 
         Column(Modifier.heightIn(max = tall).verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 16.dp)) {
             Text(tr("assist_choose_model"), Modifier.padding(horizontal = 12.dp, vertical = 4.dp), style = t.titleLarge, fontWeight = FontWeight.ExtraBold)
             if (installed.isNotEmpty()) Text(tr("assist_on_device"), Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), style = t.labelLarge, color = primary)
-            installed.forEach { line(it.id, it.displayName) }
+            installed.forEach { m -> line(m.id, m.displayName, logo = makerLogo(m.displayName)?.let { { BrandIcon(it, Icons.Rounded.Memory) } }) }
             if (cloud.isNotEmpty()) Text(tr("assist_cloud"), Modifier.padding(start = 12.dp, top = 12.dp, bottom = 4.dp), style = t.labelLarge, color = primary)
-            cloud.forEach { m -> line(m.id, m.displayName, m.info.vision) { CloudProviderLogo(m.provider) } }
+            cloud.forEach { m -> line(m.id, m.displayName, m.info.vision) { BrandIcon(makerLogo(m.info.id) ?: m.provider.logo, Icons.Rounded.Memory) } }
         }
     }
 }

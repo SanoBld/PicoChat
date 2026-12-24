@@ -56,7 +56,7 @@ One row per Kotlin file. `[x]` done, `[~]` partly done (see note), `[ ]` not sta
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/ImportMemorySheet.kt` | `lib/widgets/import_memory_sheet.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/BrandIcon.kt` | `lib/widgets/brand_icon.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/NetConsent.kt` | `lib/widgets/net_consent.dart` |
-| [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/OpeningSplash.kt` | `lib/widgets/opening_splash.dart` |
+| [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/BorderLight.kt` | `lib/widgets/opening_splash.dart` (border light only, no start animation) |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/components/AssistFx.kt` | `lib/widgets/assist_fx.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/intro/IntroScreen.kt` | `lib/screens/intro_screen.dart` |
 | [x] | `shared/src/commonMain/kotlin/com/picochat/app/ui/screens/home/HomeScreen.kt` | `lib/screens/home_screen.dart` |

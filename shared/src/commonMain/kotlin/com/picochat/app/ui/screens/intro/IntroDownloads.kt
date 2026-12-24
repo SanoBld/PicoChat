@@ -55,23 +55,25 @@ import com.picochat.app.data.model.recommendedModels
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.DeviceMemory
 import com.picochat.app.domain.DeviceSpecs
+import com.picochat.app.domain.DownloadState
 import com.picochat.app.domain.Fit
 import com.picochat.app.domain.ModelFit
 import com.picochat.app.domain.ModelFit.weights
-import com.picochat.app.domain.DownloadState
 import com.picochat.app.domain.ModelManager
 import com.picochat.app.domain.SherpaModels
 import com.picochat.app.domain.VoiceDownloads
 import com.picochat.app.domain.VoiceService
 import com.picochat.app.l10n.Strings
 import com.picochat.app.l10n.tr
+import com.picochat.app.ui.components.LogoBadge
 import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3Chip
 import com.picochat.app.ui.components.M3CookieBadge
 import com.picochat.app.ui.components.M3LabelButton
-import com.picochat.app.ui.components.M3WavyProgress
 import com.picochat.app.ui.components.M3LoadingIndicator
 import com.picochat.app.ui.components.M3PressCard
+import com.picochat.app.ui.components.M3WavyProgress
+import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.screens.models.TaskProgress
 import com.picochat.app.ui.screens.models.errorText
 import com.picochat.app.ui.screens.settings.SettingsSection
@@ -180,7 +182,8 @@ private fun ModelCard(model: RecommendedModel, memory: DeviceMemory?) {
 
     M3PressCard(color = if (best) scheme.secondaryContainer else scheme.surfaceContainer) {
         Column(Modifier.animateContentSize(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                makerLogo(model.title)?.let { LogoBadge(it, Icons.Rounded.Download) }
                 Column(Modifier.weight(1f)) {
                     if (best) Text(tr("store_for_you"), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = scheme.primary)
                     Text(model.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

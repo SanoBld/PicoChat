@@ -5,8 +5,8 @@ import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.model.Conversation
 import com.picochat.app.ui.screens.chat.greetingKey
 import com.picochat.app.ui.screens.chat.ideasFor
-import com.picochat.app.ui.screens.chat.recentQuestions
 import com.picochat.app.ui.screens.chat.sourcesLabel
+import com.picochat.app.ui.screens.home.chatSections
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -40,9 +40,13 @@ class EmptyChatTest {
     }
 
     @Test
-    fun recentChatsShowTheirLastQuestionOnOneLine() {
-        val chats = listOf(chat("one", "two\nlines"), Conversation(), chat("b"), chat("c"), chat("d"))
-        assertEquals(listOf("two lines", "b", "c"), recentQuestions(chats).map { it.second })
+    fun chatsAreListedByDayWithThePinnedOnesFirst() {
+        fun at(iso: String, pinned: Boolean = false) = Conversation(id = iso, updatedAt = iso, pinned = pinned)
+        val chats = listOf(at("2026-12-22T12:00:00Z"), at("2026-12-21T12:00:00Z"), at("2026-12-18T12:00:00Z"), at("2026-11-02T12:00:00Z", pinned = true), at("2026-11-01T12:00:00Z"))
+        val sections = chatSections(chats, noon.date)
+        assertEquals(listOf("chats_pinned", "chats_today", "chats_yesterday", "chats_week", "chats_older"), sections.map { it.first })
+        assertEquals(chats.size, sections.sumOf { it.second.size })
+        assertEquals("2026-11-02T12:00:00Z", sections.first().second.single().id)
     }
 
     @Test

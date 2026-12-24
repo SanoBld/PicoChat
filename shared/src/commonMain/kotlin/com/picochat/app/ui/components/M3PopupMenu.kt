@@ -246,7 +246,7 @@ private fun MenuRow(item: M3MenuItem, index: Int, count: Int, onPick: (() -> Uni
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (item.asset != null) {
-                BrandIcon(item.asset, item.icon, size = 20.dp, color = fg)
+                BrandIcon(item.asset, item.icon, size = 20.dp, color = if (item.selected) fg else null)
             } else {
                 Icon(item.icon, null, tint = fg, modifier = Modifier.size(20.dp))
             }

@@ -11,16 +11,16 @@ object FileOutput {
     private val openingLoose = Regex("```file:[^\\n`]*\\n?")
 
     private val ask = Regex(
-        "fichier|file|t[ée]l[ée]charg|download|export|datei|archivo|descarg|\\.(txt|csv|json|md|xlsx?|docx?|pdf|py|js|html|xml)\\b|" +
+        "\\bfichiers?\\b|\\bfiles?\\b|t[ée]l[ée]charg|download|export|datei|archivo|descarg|\\.(txt|csv|json|md|xlsx?|docx?|pdf|py|js|html|xml)\\b|" +
             "excel|tableur|spreadsheet|tabelle|hoja de c",
         RegexOption.IGNORE_CASE,
     )
 
-    // "make me a CV / a budget table / a report": a file even without the word "file".
+    // "make me a CV / a report": a file even without the word "file". A table is shown in the chat.
     private val make = Regex(
         "\\b(cr[ée]+(?:e|er|ez)?|fais|faire|fait|g[ée]n[èe]re[rz]?|[ée]cris|r[ée]dige[rz]?|pr[ée]pare[rz]?|make|create|generate|write|" +
-            "draft|prepare|erstelle|schreibe|crea|genera|escribe)(?!\\p{L})[^.\\n]{0,45}\\b(tableau|table|cv|r[ée]sum[ée]|lettre|letter|" +
-            "rapport|report|planning|budget|document|facture|invoice|contrat|contract|devis|tabelle|bericht|brief|informe|carta|hoja)\\b",
+            "draft|prepare|erstelle|schreibe|crea|genera|escribe)(?!\\p{L})[^.\\n]{0,45}\\b(cv|r[ée]sum[ée]|lettre|letter|" +
+            "rapport|report|document|facture|invoice|contrat|contract|devis|bericht|brief|informe|carta|hoja)\\b",
         RegexOption.IGNORE_CASE,
     )
     private val edit = Regex(
