@@ -1,6 +1,15 @@
 {
-  "updated": "2026-12-23T23:23:19Z",
+  "updated": "2026-12-24T00:28:56Z",
   "commits": [
+    {
+      "sha": "430a7659ca1e9b198ca8876a7167d6e94740494b",
+      "message": "feat: lighter chat, automatic settings, better answers, sync access and updates page (#48)\n\nReplaces #43, #44, #45 and #46, and contains #47.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQ2KxbWqyfhtbVrTVk",
+      "date": "2026-12-24T00:28:38Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/430a7659ca1e9b198ca8876a7167d6e94740494b",
+      "tags": []
+    },
     {
       "sha": "af1fc95d328973032a4c3cf459ceece918ea599c",
       "message": "fix: blue logo on the website, as in the app (#42)\n\nThe animated face, the icons and the sharing picture lose their red and orange.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpMt458amKxP2V3n8sA",
