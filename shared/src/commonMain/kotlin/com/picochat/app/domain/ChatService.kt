@@ -125,13 +125,13 @@ object ChatService {
 
     private fun wantsWeb(text: String, previous: List<ChatMessage>, model: AnswerModel): Boolean {
         val always = Prefs.webSearch.value
-        return (always || Prefs.webAuto.value) && WebIntent.needsWeb(text, previous, small = model.isSmall, always = always)
+        return (always || Prefs.webAuto.value) && WebIntent.needsWeb(text, previous, small = model.isGuided, always = always)
     }
 
     /** "Remember that..." and "forget that..." are done by the app: small models are unreliable. */
     private fun memoryCommands(text: String, model: AnswerModel): List<String> = buildList {
         val asked = MemoryTags.rememberIntent(text)
-        val facts = if (asked != null) listOf(asked) else if (model.isSmall) MemoryTags.personalFacts(text) else emptyList()
+        val facts = if (asked != null) listOf(asked) else if (model.isGuided) MemoryTags.personalFacts(text) else emptyList()
         facts.forEach { if (MemoryStore.add(it)) add("+ $it") }
         MemoryTags.forgetIntent(text)?.let { q -> MemoryStore.forget(q).forEach { add("− $it") } }
     }

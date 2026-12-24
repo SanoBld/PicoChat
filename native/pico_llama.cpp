@@ -86,21 +86,25 @@ std::string trim(const std::string &s) {
 }
 
 // Gemma 4 is not in llama.cpp's list of built-in formats (its template needs Jinja).
-std::string gemma4_prompt(const std::vector<llama_chat_message> &msgs) {
+// The small ones (E2B, E4B) start to think aloud when they are given an empty reasoning block: only the models whose own
+// template writes that block get it.
+std::string gemma4_prompt(const std::vector<llama_chat_message> &msgs, bool empty_thought) {
     std::string out;
     for (const auto &m : msgs) {
         std::string role = m.role;
         if (role == "assistant") role = "model";
         out += "<|turn>" + role + "\n" + trim(m.content) + "<turn|>\n";
     }
-    return out + "<|turn>model\n<|channel>thought\n<channel|>";
+    return out + (empty_thought ? "<|turn>model\n<|channel>thought\n<channel|>" : "<|turn>model\n");
 }
 
 // Prompt written with the model's own chat format. Empty = format not supported.
 std::string build_prompt(const llama_model *model, const std::vector<llama_chat_message> &msgs) {
     const char *raw = llama_model_chat_template(model, nullptr);
     const std::string tmpl = raw ? raw : "chatml";
-    if (tmpl.find("<|turn>") != std::string::npos) return gemma4_prompt(msgs);
+    if (tmpl.find("<|turn>") != std::string::npos) {
+        return gemma4_prompt(msgs, tmpl.find("<|channel>thought\\n<channel|>") != std::string::npos);
+    }
 
     std::vector<char> buf(16384);
     int len = llama_chat_apply_template(tmpl.c_str(), msgs.data(), msgs.size(), true, buf.data(), static_cast<int32_t>(buf.size()));

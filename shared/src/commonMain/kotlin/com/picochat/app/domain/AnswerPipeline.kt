@@ -35,6 +35,12 @@ internal sealed interface AnswerModel {
     /** So small (about 2 billion parameters or less) that it needs short instructions and gets facts wrong. */
     val isSmall: Boolean get() = this is Local && model.sizeBytes in 1..SMALL_BYTES
 
+    /**
+     * Models of phones and ordinary computers (about 8 billion parameters or less). They get lost in a list of tools: the app
+     * decides when a tool is useful, and explains only that one, next to the question.
+     */
+    val isGuided: Boolean get() = this is Local && model.sizeBytes in 1..GUIDED_BYTES
+
     data class Local(val model: InstalledModel) : AnswerModel {
         override val id get() = model.id
     }
@@ -45,6 +51,7 @@ internal sealed interface AnswerModel {
 
     private companion object {
         const val SMALL_BYTES = 1_400_000_000L
+        const val GUIDED_BYTES = 6_000_000_000L
     }
 }
 
@@ -71,10 +78,14 @@ internal class AnswerRequest(
     val spoken: Boolean = false,
 )
 
-private val thinkBlock = Regex("<think>.*?</think>", RegexOption.DOT_MATCHES_ALL)
+private val thinkBlock = Regex("<think>.*?</think>|<\\|channel>.*?<channel\\|>", RegexOption.DOT_MATCHES_ALL)
+
+/** Thoughts whose first mark was not written: everything before the end mark. */
+private const val THOUGHT_END = "<channel|>"
 
 /** Removes the private thoughts of reasoning models, also while they are being written. */
-internal fun withoutThoughts(text: String): String = text.replace(thinkBlock, "").substringBefore("<think>")
+internal fun withoutThoughts(text: String): String =
+    text.replace(thinkBlock, "").substringAfterLast(THOUGHT_END).substringBefore("<think>").substringBefore("<|channel>")
 
 /**
  * Writes one answer: files, exact data, device data, web, reasoning, then the text. Everything shown goes through
@@ -101,9 +112,10 @@ internal class AnswerPipeline(
     /** Files of an earlier question: "and the second paragraph?" is about them too. */
     private val earlier = history.lastOrNull { it.role == ChatRole.USER && FileContext.read(it.context).isNotEmpty() }
         ?.takeIf { it.id != userMessage.id && request.files.isEmpty() && (cloud == null || Prefs.cloudCtxFiles.value) }
-    private val base = request.continued?.let { Continuation.base(it.text) }
+    private val base = request.continued?.let { Continuation.base(it.text, unfinished = it.cut || it.stopped) }
 
-    private val tuned = Tuning.of(model)
+    private val before = history.takeWhile { it.id != userMessage.id }
+    private val tuned = Tuning.of(model, hard = AutoChoice.isHard(question, before))
     private val ultra = tuned.effort == Effort.ULTRA
     private val unlimited = ultra || Prefs.unlimited.value
     private val contextTokens = tuned.contextTokens
@@ -113,6 +125,15 @@ internal class AnswerPipeline(
         question,
         previousHadFile = history.lastOrNull { it.role == ChatRole.ASSISTANT }?.text.orEmpty().contains("```file:"),
     )
+
+    /** What the message does in the conversation: a check of the last answer, a correction... */
+    private val kind = ChatTopic.kind(question, before)
+
+    /** Photo that the app adds to the answer: a tool that these models forget. */
+    private val photo = if (model.isGuided && base == null && !request.spoken) AutoChoice.photo(question) else ""
+
+    /** The last answer was no answer: it is written again, without the conversation that misled the model. */
+    private var retrying = false
 
     private val context = StringBuilder()
     private val raw = StringBuilder()
@@ -171,6 +192,7 @@ internal class AnswerPipeline(
         canImage = painter != null,
         compact = compact,
         small = model.isSmall,
+        guided = model.isGuided,
         chatInstructions = ChatStore.get(chatId)?.instructions.orEmpty(),
         localRepo = (model as? AnswerModel.Local)?.model?.repo.orEmpty(),
         memories = tuned.memories,
@@ -188,7 +210,10 @@ internal class AnswerPipeline(
     /** What is said to the model next to the question, for this answer only. */
     private fun turnNote(): String = listOf(
         if (request.style.isEmpty()) "" else "Your previous answer:\n${request.previous.take(dataBudget() / 2)}\n\nWrite this answer again, with this change: ${request.style}",
-        CorePrompt.turnNote(question, model.isSmall, wantsFile, sources.isNotEmpty(), cloud, request.spoken),
+        // "un vrai tableau": with the answer far above, a small model writes another one with invented facts.
+        before.lastOrNull()?.takeIf { kind == MessageKind.REWORK && model.isGuided }?.let { "Your last answer:\n${Citations.remove(withoutThoughts(it.text)).take(dataBudget() / 2)}\n" }.orEmpty(),
+        CorePrompt.turnNote(question, model.isSmall, wantsFile, sources.isNotEmpty(), cloud, request.spoken, model.isGuided, kind, if (sources.isEmpty()) "" else ChatTopic.subject(before), photo),
+        if (retrying) "Write the complete result now, not only its announcement.${if (WeakAnswer.canChoose(question)) " Choose one yourself and ask no question." else ""}" else "",
     ).filter { it.isNotEmpty() }.joinToString("\n")
 
     /**
@@ -208,6 +233,7 @@ internal class AnswerPipeline(
         fun withFiles(m: ChatMessage, text: String) = m.copy(text = if (m.id == earlier?.id && files.isNotEmpty()) "$files\n\n$text" else text)
         // The numbers of old sources would be mixed up with the new ones.
         val older = messages.dropLast(1).map { if (it.role == ChatRole.ASSISTANT) it.copy(text = Citations.remove(withoutThoughts(it.text))) else it }
+            .let(WeakAnswer::withoutRepeats)
         val dropped = messagesToDrop(older.map { tokens(it.text) }, room)
         val kept = older.drop(dropped).dropWhile { it.role == ChatRole.ASSISTANT }.map { withFiles(it, it.text) }.toMutableList()
         if (files.isNotEmpty() && kept.none { it.id == earlier?.id }) earlier?.let { kept.add(0, withFiles(it, it.text.take(300))) }
@@ -230,7 +256,8 @@ internal class AnswerPipeline(
 
     /** The conversation as the model reads it. To go on with an answer, the start of that answer and the request to continue. */
     private fun turns(): List<ChatMessage> {
-        val done = base ?: return history
+        // A tiny model mixes up the subjects: to check an answer, it sees only that one.
+        val done = base ?: return if (model.isSmall && sources.isNotEmpty() && kind == MessageKind.CHECK) history.takeLast(3) else history
         return history + ChatMessage(role = ChatRole.ASSISTANT, text = done) +
             ChatMessage(role = ChatRole.USER, text = Continuation.request(done), context = history.first { it.id == userMessage.id }.context)
     }
@@ -422,8 +449,8 @@ internal class AnswerPipeline(
     /** What to search for [q]. The model only writes it when the message is long or incomplete, and never a small one. */
     private suspend fun webQuery(q: String): String {
         val own = WebIntent.query(q, history.dropLast(1))
-        if (model.isSmall || ultra || !WebIntent.isHard(q)) return own
-        val before = history.dropLast(1).takeLast(2).joinToString("\n") {
+        if (model.isSmall || ultra || !WebIntent.isHard(q, history.dropLast(1))) return own
+        val said = history.dropLast(1).takeLast(2).joinToString("\n") {
             "${if (it.role == ChatRole.USER) "User" else "Assistant"}: ${Citations.remove(withoutThoughts(it.text)).take(300)}"
         }
         val written = try {
@@ -431,7 +458,7 @@ internal class AnswerPipeline(
                 "You only write web search queries.",
                 "Write ONE web search query (max 10 words, keywords, in the language of the message) that finds what the last message " +
                     "asks. Replace words like \"it\" or \"there\" with the real names. Today is ${localDateTimeString().take(10)}. " +
-                    "Answer with the query only.\n$before\nLast message: ${q.take(1500)}",
+                    "Answer with the query only.\n$said\nLast message: ${q.take(1500)}",
                 GenerationOptions(temperature = 0f, maxTokens = if (cloud != null) 400 else 40, side = true),
             )
         } catch (e: CancellationException) {
@@ -459,7 +486,7 @@ internal class AnswerPipeline(
         }.filter { r -> sources.none { it.url == r.url } }.take(if (ultra) 20 else if (per == 0) 40 else per)
         if (found.isEmpty()) return false
         // The question too: the query of a follow-up holds the subject, the question holds the details.
-        val about = (queries + question.take(300)).joinToString(" ")
+        val about = (if (kind == MessageKind.CHECK) queries else queries + question.take(300)).joinToString(" ")
         val room = webRoom()
         val pages = if (ultra) 6 else if (cloud != null) 4 else if (room < 3000) 2 else 3
         step("step_read", found.map { it.domain }.distinct().take(6).joinToString())
@@ -567,10 +594,11 @@ internal class AnswerPipeline(
         // A tiny one never knows the tag: the app decides for it, before.
         val canSearch = (Prefs.webAuto.value || Prefs.webSearch.value) && webAllowed && !hasCard && question.isNotBlank() &&
             !model.isSmall && base == null && (!webUsed || sources.isNotEmpty())
-        for (pass in 0..1) {
-            val searchNow = pass == 0 && canSearch
+        var searched = false
+        while (true) {
+            val searchNow = !searched && !retrying && canSearch
             val options = options()
-            val messages = prompt(systemPrompt(searchNow), turns(), options.maxTokens, turnNote())
+            val messages = prompt(systemPrompt(searchNow), if (retrying) again() else turns(), options.maxTokens, turnNote())
             if (Prefs.devMode.value) {
                 sentText = dump(messages)
                 edit { it.copy(prompt = sentText) }
@@ -605,11 +633,18 @@ internal class AnswerPipeline(
                 }
             }
             if (!asked) {
+                if (isWeak()) {
+                    retrying = true
+                    raw.clear()
+                    edit { it.copy(text = "") }
+                    continue
+                }
                 // One streamed piece of the local engine is about one token.
                 val cut = !looping && (engine.cut ?: (passPieces >= options.maxTokens * 97 / 100))
                 edit { it.copy(cut = cut) }
                 break
             }
+            searched = true
             val queries = SelfSearch.queries(withoutThoughts(raw.toString()))
             raw.clear()
             edit { it.copy(text = "") }
@@ -627,6 +662,17 @@ internal class AnswerPipeline(
         edit { it.copy(stats = stats) }
         runTags(scope)
     }
+
+    /** The conversation without the answer that keeps coming back. A text to write needs only its question. */
+    private fun again(): List<ChatMessage> {
+        if (WeakAnswer.asksText(question)) return turns().takeLast(1)
+        val repeated = history.lastOrNull { it.role == ChatRole.ASSISTANT }?.text
+        return turns().filterNot { it.role == ChatRole.ASSISTANT && it.text == repeated }
+    }
+
+    /** Only once, and never for a voice: it is already heard. */
+    private fun isWeak(): Boolean = model.isGuided && !retrying && base == null && !request.spoken && request.style.isEmpty() &&
+        WeakAnswer.isWeak(question, shown(), before)
 
     /** Cards asked by the model: calculator at once, pictures with an animation until they are ready. */
     private fun runTags(scope: CoroutineScope) {
@@ -648,6 +694,7 @@ internal class AnswerPipeline(
     /** Final text and memories, also after a stop or an error. */
     private fun finish() {
         val text = shown().let { if (wantsFile) FileOutput.adopt(it, question) else it }
+            .let { if (photo.isEmpty() || it.isBlank() || "[[image:" in it) it else "$it\n\n[[image: $photo]]" }
         val harvested = if (Prefs.memoryEnabled.value) {
             MemoryTags.harvest(withoutThoughts(raw.toString()), question, request.files.isNotEmpty())
         } else {

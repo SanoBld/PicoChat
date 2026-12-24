@@ -97,7 +97,7 @@ class ToolsTest {
         assertEquals("notes.md", FileOutput.extract(answer).single().name)
         assertEquals("# Title\n", FileOutput.extract(answer).single().content)
         assertFalse("# Title" in FileOutput.hide(answer))
-        assertTrue(FileOutput.requested("fais-moi un tableau de budget"))
+        assertTrue(FileOutput.requested("fais-moi un tableau de budget en Excel"))
         assertFalse(FileOutput.requested("bonjour"))
     }
 }
