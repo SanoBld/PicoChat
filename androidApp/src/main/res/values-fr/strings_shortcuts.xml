@@ -6,4 +6,6 @@
     <string name="sc_voice_long">Dictée vocale</string>
     <string name="sc_web">Recherche web</string>
     <string name="sc_web_long">Recherche web</string>
+    <string name="widget_ask">Demander à PicoChat…</string>
+    <string name="widget_desc">Lancer une discussion, dicter ou chercher sur le web</string>
 </resources>

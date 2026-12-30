@@ -1067,5 +1067,13 @@
  "composer_more": "Ajouter et options",
  "composer_web_sub": "Cherche sur Internet avant de répondre",
  "composer_all": "Tous les réglages",
- "web_off": "Couper la recherche web"
+ "web_off": "Couper la recherche web",
+ "file_too_big": "Ce fichier est trop gros (30 Mo au maximum)",
+ "sys_title": "Sur cet ordinateur",
+ "sys_startup": "Ouvrir avec la session",
+ "sys_startup_sub": "PicoChat démarre sans se montrer et répond tout de suite",
+ "sys_hotkey": "Raccourci clavier",
+ "sys_hotkey_sub": "Ctrl+Alt+Espace ouvre PicoChat depuis n'importe quel logiciel",
+ "tray_new": "Nouvelle discussion",
+ "tray_voice": "Dictée vocale"
 }

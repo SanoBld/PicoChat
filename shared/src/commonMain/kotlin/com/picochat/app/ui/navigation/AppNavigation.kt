@@ -79,7 +79,7 @@ private fun MainHost() {
                 Prefs.webSearch.set(true)
                 nav.newChat()
             }
-            is LaunchAction.Draft -> nav.newChat(ChatStart(draft = action.text))
+            is LaunchAction.Draft -> nav.newChat(ChatStart(draft = action.text, files = action.files))
             is LaunchAction.OpenChat -> nav.showChat(action.chatId)
         }
         LaunchActions.consume()

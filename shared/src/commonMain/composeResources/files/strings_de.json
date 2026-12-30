@@ -1067,5 +1067,13 @@
  "composer_more": "Hinzufügen und Optionen",
  "composer_web_sub": "Sucht vor der Antwort im Internet",
  "composer_all": "Alle Einstellungen",
- "web_off": "Websuche ausschalten"
+ "web_off": "Websuche ausschalten",
+ "file_too_big": "Diese Datei ist zu groß (höchstens 30 MB)",
+ "sys_title": "Auf diesem Computer",
+ "sys_startup": "Mit der Anmeldung öffnen",
+ "sys_startup_sub": "PicoChat startet unsichtbar und ist sofort bereit",
+ "sys_hotkey": "Tastenkürzel",
+ "sys_hotkey_sub": "Strg+Alt+Leertaste öffnet PicoChat aus jedem Programm",
+ "tray_new": "Neuer Chat",
+ "tray_voice": "Sprachdiktat"
 }
