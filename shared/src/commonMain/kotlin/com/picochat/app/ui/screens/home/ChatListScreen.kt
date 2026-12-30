@@ -63,6 +63,14 @@ import com.picochat.app.core.M3Haptic
 import com.picochat.app.data.backup.BackupManager
 import com.picochat.app.data.model.Conversation
 import com.picochat.app.data.store.ChatStore
+import com.picochat.app.data.store.ProjectStore
+import com.picochat.app.ui.navigation.currentNav
+import com.picochat.app.ui.screens.projects.openProjects
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.Dp
 import androidx.compose.runtime.collectAsState
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.MarkdownParser
@@ -87,10 +95,12 @@ import kotlinx.coroutines.launch
 internal class ChatActions(private val scope: CoroutineScope) {
     private var toDelete by mutableStateOf<Conversation?>(null)
     private var toRename by mutableStateOf<Conversation?>(null)
+    private var toMove by mutableStateOf<Conversation?>(null)
 
     fun keep(chat: Conversation): List<M3MenuItem> = listOf(
         M3MenuItem(tr(if (chat.pinned) "chat_unpin" else "chat_pin"), icon = Icons.Rounded.PushPin, onTap = { ChatStore.setPinned(chat.id, !chat.pinned) }),
         M3MenuItem(tr("rename"), icon = Icons.Rounded.Edit, onTap = { toRename = chat }),
+        M3MenuItem(tr("proj_move"), icon = Icons.Rounded.FolderOpen, onTap = { toMove = chat }),
     )
 
     fun files(chat: Conversation): List<M3MenuItem> = listOf(
@@ -104,6 +114,7 @@ internal class ChatActions(private val scope: CoroutineScope) {
     @Composable
     fun Dialogs() {
         toRename?.let { RenameDialog(it) { toRename = null } }
+        toMove?.let { MoveDialog(it) { toMove = null } }
         toDelete?.let { c ->
             AlertDialog(
                 onDismissRequest = { toDelete = null },
@@ -186,6 +197,7 @@ fun ChatListScreen(
             hint = tr("search_chats"), onChanged = { query = it }, initial = query,
             padding = PaddingValues(start = side, end = side, top = 10.dp, bottom = 4.dp),
         )
+        ProjectsRow(side)
         if (sections.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(bottom = barSpace), contentAlignment = Alignment.Center) {
                 M3EmptyState(Icons.Rounded.Forum, tr(if (query.isEmpty()) "chats_empty" else "no_results"))
@@ -209,6 +221,55 @@ fun ChatListScreen(
         }
     }
     actions.Dialogs()
+}
+
+/** The way to the projects, above the chats. */
+@Composable
+private fun ProjectsRow(side: Dp) {
+    val scheme = MaterialTheme.colorScheme
+    val nav = currentNav()
+    val projects by ProjectStore.projects.collectAsState()
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = side).height(46.dp)
+            .m3Clickable(onClick = { nav.openProjects() }, shape = RoundedCornerShape(16.dp)).padding(start = 12.dp, end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+        Text(tr("proj_title"), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+        if (projects.isNotEmpty()) Text("${projects.count { !it.archived }}", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+    }
+}
+
+/** Puts a chat in a project, or takes it out. */
+@Composable
+private fun MoveDialog(chat: Conversation, onDismiss: () -> Unit) {
+    val projects by ProjectStore.projects.collectAsState()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("proj_move")) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                val choices = projects.filter { !it.archived || it.id == chat.projectId }.map { it.id to "${it.icon}  ${it.name}" }
+                if (choices.isEmpty()) Text(tr("proj_none_yet"))
+                else for ((id, label) in listOf("" to tr("proj_none")) + choices) {
+                    Row(
+                        Modifier.fillMaxWidth().m3Clickable(
+                            onClick = {
+                                ChatStore.update(chat.id) { it.copy(projectId = id) }
+                                onDismiss()
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                        ).padding(horizontal = 12.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(label, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (id == chat.projectId) Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(20.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = { M3DialogButtons(tr("cancel"), onDismiss, null, {}) },
+    )
 }
 
 @Composable
@@ -305,6 +366,10 @@ private fun ChatRow(chat: Conversation, onOpen: () -> Unit, actions: ChatActions
                 chat.title.ifBlank { tr("new_chat") }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
+            val project = ProjectStore.get(chat.projectId)
+            if (project != null) {
+                Text("${project.icon} ${project.name}", style = MaterialTheme.typography.labelMedium, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
             if (preview.isNotEmpty()) {
                 Text(preview, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

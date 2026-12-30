@@ -3,7 +3,7 @@ package com.picochat.app.domain
 /** The hidden context of a question is a list of titled parts. The text of its files is needed again for the next questions. */
 internal object FileContext {
     private const val FILE = "File: "
-    private val title = Regex("^--- (File: .+|Verified data|Map control|Phone data .*|Web results for .*|Note|App action) ---$", RegexOption.MULTILINE)
+    private val title = Regex("^--- (File: .+|Verified data|Map control|Phone data .*|Project documents|Web results for .*|Note|App action) ---$", RegexOption.MULTILINE)
 
     /** The files whose text is in [context]. */
     fun read(context: String): List<Attachment> {

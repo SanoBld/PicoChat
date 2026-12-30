@@ -9,6 +9,7 @@ import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.domain.Attachment
 import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.NetGate
@@ -125,6 +126,23 @@ class ChatPipelineTest {
     }
 
     private fun sent(i: Int = requests.lastIndex) = requests[i].at("messages").list().map { it.at("role").text() to it.at("content").text().orEmpty() }
+
+    @Test
+    fun aChatOfAProjectGetsWhatTheProjectHolds() = runBlocking {
+        val project = ProjectStore.create("Lycée")
+        ProjectStore.update(project.id) { it.copy(instructions = "Always answer in one line.") }
+        ProjectStore.addText(project.id, "notes.txt", "Mathematics: 15 out of 20.")
+        ChatStore.importChat(chat.copy(projectId = project.id))
+        say("What is my mathematics grade?")
+        val system = sent().first().second
+        assertTrue("Lycée" in system && "Always answer in one line." in system, system)
+        assertTrue("[notes.txt]" in system && "15 out of 20" in system, system)
+        // A fact told in the project stays in the project
+        say("remember that I am in the final year")
+        assertEquals(listOf("I am in the final year"), ProjectStore.get(project.id)!!.memory)
+        assertTrue(MemoryStore.facts().isEmpty())
+        ProjectStore.clear()
+    }
 
     @Test
     fun answerIsStreamedAndSaved() = runBlocking {

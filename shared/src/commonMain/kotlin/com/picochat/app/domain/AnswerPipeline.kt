@@ -10,6 +10,7 @@ import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.model.InstalledModel
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.engine.GenerationOptions
 import com.picochat.app.engine.InferenceEngine
 import com.picochat.app.l10n.tr
@@ -141,6 +142,19 @@ internal class AnswerPipeline(
     /** The last answer was no answer: it is written again, without the conversation that misled the model. */
     private var retrying = false
 
+    private val project = ProjectStore.get(ChatStore.get(chatId)?.projectId.orEmpty())
+
+    /** Characters the project's documents may take: half of what the model can read besides its answer. */
+    private val projectRoom = ((contextTokens - answerTokens - 700) * 3 / 2).coerceIn(0, if (cloud != null) 200_000 else 40_000)
+    private val shareProjectFiles = cloud == null || Prefs.cloudCtxFiles.value
+
+    /**
+     * Documents that fit whole go in the system prompt, read once for the whole chat. Small and medium models follow what
+     * is next to the question much better: they get passages there (see [addProject]).
+     */
+    private val projectWhole = project != null && shareProjectFiles && !model.isGuided && ProjectKnowledge.size(project) in 1..projectRoom
+    private val projectDocuments by lazy { if (projectWhole && project != null) ProjectKnowledge.whole(project) else "" }
+
     private val context = StringBuilder()
     private val raw = StringBuilder()
     private val consents = mutableMapOf<String, Boolean>()
@@ -201,6 +215,8 @@ internal class AnswerPipeline(
         guided = model.isGuided,
         chatInstructions = ChatStore.get(chatId)?.instructions.orEmpty(),
         memories = tuned.memories,
+        project = project,
+        projectDocuments = projectDocuments,
     )
 
     private fun tokens(text: String) = text.length / 3 + 8
@@ -347,6 +363,7 @@ internal class AnswerPipeline(
             )
         }
         addFiles()
+        addProject()
         if (addCard() && !request.spoken) return // a single calculation is answered by the calculator only
         addDeviceData()
         loadModel()
@@ -393,6 +410,25 @@ internal class AnswerPipeline(
         step("step_files", request.files.joinToString { it.name })
         // Kept at once: the files are still there if the rest fails and the person tries again.
         publishContext()
+    }
+
+    private fun addProject() {
+        val p = project ?: return
+        if (request.query.isEmpty() || projectWhole || ProjectKnowledge.size(p) == 0) return
+        if (!shareProjectFiles) {
+            note("Note", "The project has documents, but the user chose not to share files with this cloud AI. Do not guess their content.")
+            return
+        }
+        val budget = when {
+            model.isSmall -> minOf(projectRoom, SMALL_PROJECT)
+            model.isGuided -> minOf(projectRoom, GUIDED_PROJECT)
+            else -> projectRoom
+        }
+        val previous = before.lastOrNull { it.role == ChatRole.USER }?.text.orEmpty()
+        val found = ProjectKnowledge.excerpts(p, question, budget, previous)
+        if (found.isEmpty()) return
+        step("step_project", p.name)
+        note("Project documents", found + "\n\n" + CorePrompt.projectRules(model.isSmall))
     }
 
     /** Calculator, weather, scores, map. True when the card is the whole answer. */
@@ -447,7 +483,7 @@ internal class AnswerPipeline(
     /** Search asked by the person, or found necessary before writing. True when it was tried. */
     private suspend fun addWeb(): Boolean {
         val q = request.query
-        if (q.isEmpty() || !webAllowed || !(ultra || (request.web && !hasCard))) return false
+        if (q.isEmpty() || !webAllowed || !((ultra && project?.web != false) || (request.web && !hasCard))) return false
         var queries = listOf(webQuery(q))
         if (ultra) {
             step("step_plan")
@@ -604,7 +640,7 @@ internal class AnswerPipeline(
         // The model may decide by itself to search the web ("[[search: ...]]"), once. After a first search only a model
         // big enough to judge the results may ask for another one.
         // A tiny one never knows the tag: the app decides for it, before.
-        val canSearch = (Prefs.webAuto.value || Prefs.webSearch.value) && webAllowed && !hasCard && question.isNotBlank() &&
+        val canSearch = (Prefs.webAuto.value || Prefs.webSearch.value) && webAllowed && project?.web != false && !hasCard && question.isNotBlank() &&
             !model.isSmall && base == null && (!webUsed || sources.isNotEmpty())
         var searched = false
         while (true) {
@@ -708,7 +744,10 @@ internal class AnswerPipeline(
         val text = shown().let { if (wantsFile) FileOutput.adopt(it, question) else it }
             .let { if (photo.isEmpty() || it.isBlank() || "[[image:" in it) it else "$it\n\n[[image: $photo]]" }
         val harvested = if (Prefs.memoryEnabled.value) {
-            MemoryTags.harvest(withoutThoughts(raw.toString()), question, request.files.isNotEmpty())
+            val answered = withoutThoughts(raw.toString())
+            val id = project?.id
+            if (id == null) MemoryTags.harvest(answered, question, request.files.isNotEmpty())
+            else MemoryTags.harvest(answered, question, request.files.isNotEmpty()) { ProjectStore.addFact(id, it) }
         } else {
             emptyList()
         }
@@ -746,6 +785,9 @@ internal class AnswerPipeline(
         /** Tokens left for the prompt under which the short instructions are used. */
         const val COMPACT_BELOW = 2560
         const val SMALL_SOURCES = 4
+        /** Characters of project passages given to a tiny model, and to a medium one. */
+        const val SMALL_PROJECT = 2200
+        const val GUIDED_PROJECT = 9000
         const val LOOP_CHECK = 16
         val listMark = Regex("^[\\s\\-*\\d.)]+")
     }

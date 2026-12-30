@@ -7,6 +7,8 @@ import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.l10n.Strings
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.store.ProjectBundle
+import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.util.at
 import com.picochat.app.util.list
 import com.picochat.app.util.nowMillis
@@ -24,6 +26,8 @@ import kotlinx.serialization.json.putJsonObject
 
 /** Reads and writes the data of each category. Shared by the backup file and the device sync: both move the same things. */
 object SyncData {
+    private const val PROJECTS = "projects"
+
     /** Defaults are written: the other side (maybe the Flutter app) must not have to guess them. */
     internal val wire = Json(AppJson) { encodeDefaults = true }
 
@@ -32,6 +36,10 @@ object SyncData {
     internal fun encodeMessage(m: ChatMessage): JsonElement = wire.encodeToJsonElement(ChatMessage.serializer(), m)
     internal fun decodeMessage(e: JsonElement): ChatMessage? =
         runCatching { AppJson.decodeFromJsonElement(ChatMessage.serializer(), e) }.getOrNull()
+
+    internal fun encodeProject(p: ProjectBundle): JsonElement = wire.encodeToJsonElement(ProjectBundle.serializer(), p)
+    internal fun decodeProject(e: JsonElement): ProjectBundle? =
+        runCatching { AppJson.decodeFromJsonElement(ProjectBundle.serializer(), e) }.getOrNull()
 
     internal fun memory(): JsonObject = buildJsonObject {
         put("facts", JsonArray(MemoryStore.facts().map(::JsonPrimitive)))
@@ -44,6 +52,8 @@ object SyncData {
     fun collect(categories: Set<String>): JsonObject = buildJsonObject {
         if (SyncCategory.CHATS in categories) {
             put(SyncCategory.CHATS, JsonArray(ChatStore.chats.value.filter { it.messages.isNotEmpty() }.map(::encodeChat)))
+            // Projects go with the chats: a chat of a project needs it.
+            put(PROJECTS, JsonArray(ProjectStore.projects.value.mapNotNull { ProjectStore.bundle(it.id) }.map(::encodeProject)))
         }
         if (SyncCategory.MEMORY in categories) put(SyncCategory.MEMORY, memory())
         val prefs = SyncPrefs.all.filter { it.category in categories }
@@ -62,7 +72,10 @@ object SyncData {
      * is deleted. Settings are overwritten.
      */
     fun restore(data: JsonObject, categories: Set<String>) {
-        if (SyncCategory.CHATS in categories) data[SyncCategory.CHATS].list().mapNotNull(::decodeChat).forEach(ChatStore::applyRemoteChat)
+        if (SyncCategory.CHATS in categories) {
+            data[PROJECTS].list().mapNotNull(::decodeProject).forEach(ProjectStore::applyRemote)
+            data[SyncCategory.CHATS].list().mapNotNull(::decodeChat).forEach(ChatStore::applyRemoteChat)
+        }
         if (SyncCategory.MEMORY in categories && data[SyncCategory.MEMORY] != null) {
             MemoryStore.applyRemote(MemoryStore.unionWith(facts(data[SyncCategory.MEMORY])), nowMillis())
         }
