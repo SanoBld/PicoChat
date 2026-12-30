@@ -79,6 +79,7 @@ import com.picochat.app.AppContainer
 import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.store.ChatStore
+import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.collectAsState
 import com.picochat.app.domain.ChatService
@@ -284,6 +285,16 @@ private fun QuietAction(icon: ImageVector, label: String, modifier: Modifier = M
 /** Actions of every message: a chat that starts there, and delete. */
 private fun commonItems(chatId: String, m: ChatMessage, busy: Boolean, actions: MessageActions): List<M3MenuItem> = buildList {
     add(M3MenuItem(tr("msg_branch"), Icons.AutoMirrored.Rounded.CallSplit, onTap = { actions.onBranch(m) }))
+    // In a project, an answer worth keeping becomes one of its documents
+    val chat = ChatStore.get(chatId)
+    val project = ProjectStore.get(chat?.projectId.orEmpty())
+    if (project != null && m.role == ChatRole.ASSISTANT && m.text.isNotBlank()) {
+        add(M3MenuItem(tr("proj_save_answer"), Icons.Rounded.BookmarkAdd, onTap = {
+            val at = chat?.messages.orEmpty().indexOfFirst { it.id == m.id }
+            val question = chat?.messages.orEmpty().take(at.coerceAtLeast(0)).lastOrNull { it.role == ChatRole.USER }?.text.orEmpty()
+            if (ProjectStore.addText(project.id, question.lineSequence().first().ifBlank { chat?.title.orEmpty() }, m.text)) M3Overlay.toast(tr("proj_saved"))
+        }))
+    }
     if (!busy) add(M3MenuItem(tr("delete"), Icons.Rounded.DeleteOutline, destructive = true, onTap = { ChatService.delete(chatId, m.id) }))
 }
 

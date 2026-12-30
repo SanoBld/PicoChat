@@ -1,5 +1,6 @@
 // Automatic settings: what the app recommends for the AI and the device in use, and the rows that offer it as a choice.
 // settings-search: chat
+// settings-tab: answers
 package com.picochat.app.ui.screens.settings
 
 import androidx.compose.material.icons.Icons
@@ -112,6 +113,7 @@ internal enum class WebMode(val label: String) {
     }
 }
 
+// settings-tab: talk
 @Composable
 internal fun WebModeRow() = SettingChoiceRow(
     Icons.Rounded.Public, tr("web_mode"),
@@ -121,6 +123,7 @@ internal fun WebModeRow() = SettingChoiceRow(
     description = tr("web_mode_sub"),
 )
 
+// settings-tab: answers
 /** A list of values with the automatic one first. [best]: what the app recommends. */
 @Composable
 internal fun <T> AutoChoiceRow(

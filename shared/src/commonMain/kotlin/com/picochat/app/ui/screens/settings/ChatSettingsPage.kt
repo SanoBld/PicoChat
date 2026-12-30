@@ -2,11 +2,14 @@
 // Ported from Flutter: lib/screens/settings/chat_settings_page.dart
 package com.picochat.app.ui.screens.settings
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.FormatAlignLeft
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -48,71 +51,82 @@ internal enum class WritingStyle(val temperature: Double, val label: String) {
 }
 
 @Composable
-fun ChatSettingsPage(nav: NavController) {
+fun ChatSettingsPage(nav: NavController, tab: MutableState<String> = remember { SettingsTabs.start("chat") }) {
     var resetting by remember { mutableStateOf(false) }
     val recommended by rememberRecommended()
     val best = recommended?.forEffort
-    SettingsPageFrame(nav, tr("set_chat")) {
-        RecommendedSection(recommended)
-        SettingsSection(tr("cs_behaviour")) {
-            row { EffortRow(best) }
-            row {
-                SettingChoiceRow(
-                    Icons.Rounded.Lightbulb, tr("opt_reasoning"),
-                    listOf(autoOption()) + listOf("on", "off").map { ChoiceOption(it, tr("opt_reason_$it")) }, Prefs.reasoningMode.value,
-                    onChanged = { Prefs.reasoningMode.set(it) },
-                    description = tr("opt_reason_sub"),
-                )
-            }
-            row {
-                SettingChoiceRow(
-                    Icons.Rounded.Palette, tr("cs_temperature"),
-                    listOf(autoOption()) + WritingStyle.entries.map { ChoiceOption(it.name, tr(it.label)) },
-                    if (Prefs.temperature.isAuto) "auto" else WritingStyle.current().name,
-                    onChanged = { id -> WritingStyle.entries.firstOrNull { it.name == id }?.let { Prefs.temperature.set(it.temperature) } ?: Prefs.temperature.resetToDefault() },
-                    description = tr("style_sub"),
-                )
-            }
-            row {
-                SettingChoiceRow(
-                    Icons.Rounded.FormatAlignLeft, tr("answer_len"),
-                    listOf(autoOption()) + listOf("short", "medium", "long").map { ChoiceOption(it, tr("len_$it")) }, Prefs.answerLength.value,
-                    onChanged = { Prefs.answerLength.set(it) },
-                    description = tr("answer_len_sub"),
-                )
-            }
-            row { AutoChoiceRow(Icons.Rounded.History, tr("mem_limit"), Prefs.memoryLimit, listOf(5, 15, 30, 0), best?.memories, tr("mem_limit_sub")) { if (it == 0) tr("mem_all") else "$it" } }
-            row { AutoChoiceRow(Icons.Rounded.Quiz, tr("opt_follow_ups"), Prefs.followUps, listOf(true, false), best?.followUps, tr("opt_follow_ups_sub")) { tr(if (it) "opt_yes" else "opt_no") } }
-        }
-        SettingsSection(tr("cs_tools")) {
-            row { WebModeRow() }
-            switchRow(Icons.Rounded.Shield, "cs_web_ask", Prefs.webAsk)
-            switchRow(Icons.Rounded.Bolt, "ctx_auto_cmd", Prefs.autoCommands)
-        }
-        SettingsSection(tr("cs_personal")) {
-            row {
-                SettingTextRow(
-                    Icons.Rounded.Badge, tr("ap_name"), tr("ap_name_hint"), Prefs.userName.value,
-                    onChanged = { Prefs.userName.set(it.trim()) },
-                )
-            }
-            row {
-                SettingTextRow(
-                    Icons.Rounded.Psychology, tr("cs_system_prompt"), tr("cs_system_prompt_hint"), Prefs.systemPrompt.value,
-                    onChanged = { Prefs.systemPrompt.set(it.trim().ifEmpty { DEFAULT_SYSTEM_PROMPT }) },
-                )
+    SettingsPageFrame(nav, tr("set_chat"), tabs = "chat", tab = tab) {
+        // settings-tab: answers
+        if (tab.value == "answers") {
+            RecommendedSection(recommended)
+            SettingsSection(tr("cs_behaviour")) {
+                row { EffortRow(best) }
+                row {
+                    SettingChoiceRow(
+                        Icons.Rounded.Lightbulb, tr("opt_reasoning"),
+                        listOf(autoOption()) + listOf("on", "off").map { ChoiceOption(it, tr("opt_reason_$it")) }, Prefs.reasoningMode.value,
+                        onChanged = { Prefs.reasoningMode.set(it) },
+                        description = tr("opt_reason_sub"),
+                    )
+                }
+                row {
+                    SettingChoiceRow(
+                        Icons.Rounded.Palette, tr("cs_temperature"),
+                        listOf(autoOption()) + WritingStyle.entries.map { ChoiceOption(it.name, tr(it.label)) },
+                        if (Prefs.temperature.isAuto) "auto" else WritingStyle.current().name,
+                        onChanged = { id -> WritingStyle.entries.firstOrNull { it.name == id }?.let { Prefs.temperature.set(it.temperature) } ?: Prefs.temperature.resetToDefault() },
+                        description = tr("style_sub"),
+                    )
+                }
+                row {
+                    SettingChoiceRow(
+                        Icons.Rounded.FormatAlignLeft, tr("answer_len"),
+                        listOf(autoOption()) + listOf("short", "medium", "long").map { ChoiceOption(it, tr("len_$it")) }, Prefs.answerLength.value,
+                        onChanged = { Prefs.answerLength.set(it) },
+                        description = tr("answer_len_sub"),
+                    )
+                }
+                row { AutoChoiceRow(Icons.Rounded.History, tr("mem_limit"), Prefs.memoryLimit, listOf(5, 15, 30, 0), best?.memories, tr("mem_limit_sub")) { if (it == 0) tr("mem_all") else "$it" } }
+                row { AutoChoiceRow(Icons.Rounded.Quiz, tr("opt_follow_ups"), Prefs.followUps, listOf(true, false), best?.followUps, tr("opt_follow_ups_sub")) { tr(if (it) "opt_yes" else "opt_no") } }
             }
         }
-        SettingsSection(tr("adv_title")) { switchRow(Icons.Rounded.Tune, "adv_show", Prefs.advancedSettings) }
-        AnimatedVisibility(Prefs.advancedSettings.value) { AdvancedSettings(best) }
-        SettingsSection(tr("cs_developer")) { switchRow(Icons.Rounded.Terminal, "cs_dev", Prefs.devMode) }
-        SettingsSection(tr("cs_interface")) {
-            switchRow(Icons.Rounded.Stream, "cs_stream", Prefs.streamResponses)
-            switchRow(Icons.Rounded.Title, "cs_auto_title", Prefs.autoTitle)
-            switchRow(Icons.AutoMirrored.Rounded.KeyboardReturn, "cs_enter", Prefs.sendOnEnter)
+        // settings-tab: talk
+        if (tab.value == "talk") {
+            SettingsSection(tr("cs_tools")) {
+                row { WebModeRow() }
+                switchRow(Icons.Rounded.Shield, "cs_web_ask", Prefs.webAsk)
+                switchRow(Icons.Rounded.Bolt, "ctx_auto_cmd", Prefs.autoCommands)
+                switchRow(Icons.Rounded.Campaign, "set_ai_say", Prefs.sayActions)
+            }
+            SettingsSection(tr("cs_personal")) {
+                row {
+                    SettingTextRow(
+                        Icons.Rounded.Badge, tr("ap_name"), tr("ap_name_hint"), Prefs.userName.value,
+                        onChanged = { Prefs.userName.set(it.trim()) },
+                    )
+                }
+                row {
+                    SettingTextRow(
+                        Icons.Rounded.Psychology, tr("cs_system_prompt"), tr("cs_system_prompt_hint"), Prefs.systemPrompt.value,
+                        onChanged = { Prefs.systemPrompt.set(it.trim().ifEmpty { DEFAULT_SYSTEM_PROMPT }) },
+                    )
+                }
+            }
+            SettingsSection(tr("cs_interface")) {
+                switchRow(Icons.Rounded.Stream, "cs_stream", Prefs.streamResponses)
+                switchRow(Icons.Rounded.Title, "cs_auto_title", Prefs.autoTitle)
+                switchRow(Icons.AutoMirrored.Rounded.KeyboardReturn, "cs_enter", Prefs.sendOnEnter)
+                row { SettingSwitchRow(Icons.AutoMirrored.Rounded.VolumeUp, tr("tools_auto_speak"), Prefs.autoSpeak.value, { Prefs.autoSpeak.set(it) }) }
+            }
         }
-        SettingsSection(tr("cs_reset")) {
-            row { SettingActionRow(Icons.Rounded.RestartAlt, tr("cs_reset"), subtitle = tr("cs_reset_sub"), onClick = { resetting = true }) }
+        // settings-tab: advanced
+        if (tab.value == "advanced") {
+            SettingsSection(tr("adv_title")) { switchRow(Icons.Rounded.Tune, "adv_show", Prefs.advancedSettings) }
+            AnimatedVisibility(Prefs.advancedSettings.value) { AdvancedSettings(best) }
+            SettingsSection(tr("cs_developer")) { switchRow(Icons.Rounded.Terminal, "cs_dev", Prefs.devMode) }
+            SettingsSection(tr("cs_reset")) {
+                row { SettingActionRow(Icons.Rounded.RestartAlt, tr("cs_reset"), subtitle = tr("cs_reset_sub"), onClick = { resetting = true }) }
+            }
         }
     }
     if (resetting) {

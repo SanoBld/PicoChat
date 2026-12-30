@@ -1,5 +1,6 @@
 package com.picochat.app.ui.screens.settings
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -55,7 +56,7 @@ import com.picochat.app.ui.navigation.NavController
 
 /** Power saving: three triggers, a live status card and the list of what changes. */
 @Composable
-fun BatterySaverPage(nav: NavController) {
+fun BatterySaverPage(nav: NavController, tab: MutableState<String> = remember { SettingsTabs.start("battery") }) {
     val container = AppContainer.instance
     val settings = container.settings
     val canSystem = EcoModeController.systemSaverSupported
@@ -69,121 +70,126 @@ fun BatterySaverPage(nav: NavController) {
     var drag by remember { mutableStateOf<Int?>(null) }
     val threshold = drag ?: saved
 
-    SettingsPageFrame(nav, tx("ui_battery_saver")) {
-        StatusCard(container.state.ecoModeReason.collectFlowAsState().value, container.state.ecoBatteryLevel.collectFlowAsState().value)
+    SettingsPageFrame(nav, tx("ui_battery_saver"), tabs = "battery", tab = tab) {
+        // settings-tab: triggers
+        if (tab.value == "triggers") {
+            StatusCard(container.state.ecoModeReason.collectFlowAsState().value, container.state.ecoBatteryLevel.collectFlowAsState().value)
 
-        SettingsSection(tx("eco_trig")) {
-            row {
-                SettingSwitchRow(
-                    icon = Icons.Rounded.BatterySaver,
-                    title = tx("ui_always_on"),
-                    subtitle = tx("ui_force_eco_mode_on_rega"),
-                    value = manual,
-                    onChanged = { settings.put(Prefs.ecoMode, it) },
-                )
-            }
-            row {
-                SettingSwitchRow(
-                    icon = Icons.Rounded.Smartphone,
-                    title = tx("eco_sys_t"),
-                    subtitle = if (canSystem) tx("eco_sys_s") else tx("eco_sys_na"),
-                    value = system && canSystem,
-                    onChanged = if (canSystem) { v -> settings.put(Prefs.ecoModeSystem, v) } else null,
-                )
-            }
-            row {
-                SettingSwitchRow(
-                    icon = Icons.Rounded.BatteryAlert,
-                    title = tx("ui_turn_on_below_a_batter"),
-                    subtitle = tx("ui_switches_on_by_itself_"),
-                    value = auto,
-                    onChanged = { settings.put(Prefs.ecoModeAuto, it) },
-                )
-            }
-            row {
-                SettingSliderRow(
-                    icon = Icons.Rounded.Percent,
-                    title = tx("ui_threshold"),
-                    valueLabel = "$threshold%",
-                    value = threshold.toFloat(),
-                    min = 5f,
-                    max = 90f,
-                    divisions = 17,
-                    enabled = auto,
-                    onChanged = { drag = it.toInt() },
-                    onChangeEnd = {
-                        settings.put(Prefs.ecoModeThreshold, it.toInt())
-                        drag = null
-                    },
-                )
+            SettingsSection(tx("eco_trig")) {
+                row {
+                    SettingSwitchRow(
+                        icon = Icons.Rounded.BatterySaver,
+                        title = tx("ui_always_on"),
+                        subtitle = tx("ui_force_eco_mode_on_rega"),
+                        value = manual,
+                        onChanged = { settings.put(Prefs.ecoMode, it) },
+                    )
+                }
+                row {
+                    SettingSwitchRow(
+                        icon = Icons.Rounded.Smartphone,
+                        title = tx("eco_sys_t"),
+                        subtitle = if (canSystem) tx("eco_sys_s") else tx("eco_sys_na"),
+                        value = system && canSystem,
+                        onChanged = if (canSystem) { v -> settings.put(Prefs.ecoModeSystem, v) } else null,
+                    )
+                }
+                row {
+                    SettingSwitchRow(
+                        icon = Icons.Rounded.BatteryAlert,
+                        title = tx("ui_turn_on_below_a_batter"),
+                        subtitle = tx("ui_switches_on_by_itself_"),
+                        value = auto,
+                        onChanged = { settings.put(Prefs.ecoModeAuto, it) },
+                    )
+                }
+                row {
+                    SettingSliderRow(
+                        icon = Icons.Rounded.Percent,
+                        title = tx("ui_threshold"),
+                        valueLabel = "$threshold%",
+                        value = threshold.toFloat(),
+                        min = 5f,
+                        max = 90f,
+                        divisions = 17,
+                        enabled = auto,
+                        onChanged = { drag = it.toInt() },
+                        onChangeEnd = {
+                            settings.put(Prefs.ecoModeThreshold, it.toInt())
+                            drag = null
+                        },
+                    )
+                }
             }
         }
-
-        SettingsSection(tx("anim_sec")) {
-            row {
-                SettingChoiceRow(
-                    icon = Icons.Rounded.Animation,
-                    title = tx("anim_t"),
-                    description = when (animLevel) {
-                        2 -> tx("anim_none_s")
-                        1 -> tx("anim_reduce_s")
-                        else -> tx("anim_full_s")
-                    },
-                    options = listOf(
-                        ChoiceOption("0", tx("anim_full")),
-                        ChoiceOption("1", tx("anim_reduce")),
-                        ChoiceOption("2", tx("anim_none")),
-                    ),
-                    value = animLevel.toString(),
-                    onChanged = { settings.put(Prefs.animLevel, it.toIntOrNull() ?: 0) },
-                )
+        // settings-tab: display
+        if (tab.value == "display") {
+            SettingsSection(tx("anim_sec")) {
+                row {
+                    SettingChoiceRow(
+                        icon = Icons.Rounded.Animation,
+                        title = tx("anim_t"),
+                        description = when (animLevel) {
+                            2 -> tx("anim_none_s")
+                            1 -> tx("anim_reduce_s")
+                            else -> tx("anim_full_s")
+                        },
+                        options = listOf(
+                            ChoiceOption("0", tx("anim_full")),
+                            ChoiceOption("1", tx("anim_reduce")),
+                            ChoiceOption("2", tx("anim_none")),
+                        ),
+                        value = animLevel.toString(),
+                        onChanged = { settings.put(Prefs.animLevel, it.toIntOrNull() ?: 0) },
+                    )
+                }
             }
-        }
-        Text(
-            tx("anim_perf_note"),
-            modifier = Modifier.padding(horizontal = 16.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+            Text(
+                tx("anim_perf_note"),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
-        SettingsSection(tx("lite_sec")) {
-            row {
-                SettingChoiceRow(
-                    icon = Icons.Rounded.Memory,
-                    title = tx("lite_t"),
-                    description = when (lite) {
-                        LiteMode.ON -> tx("lite_on_s")
-                        LiteMode.OFF -> tx("lite_off_s")
-                        else -> if (PlatformCaps.lowEnd) tx("lite_auto_on") else tx("lite_auto_off")
-                    },
-                    options = listOf(
-                        ChoiceOption(LiteMode.AUTO, tx("lite_auto")),
-                        ChoiceOption(LiteMode.ON, tx("lite_on")),
-                        ChoiceOption(LiteMode.OFF, tx("lite_off")),
-                    ),
-                    value = lite,
-                    onChanged = { settings.put(Prefs.liteMode, it) },
-                )
+            SettingsSection(tx("lite_sec")) {
+                row {
+                    SettingChoiceRow(
+                        icon = Icons.Rounded.Memory,
+                        title = tx("lite_t"),
+                        description = when (lite) {
+                            LiteMode.ON -> tx("lite_on_s")
+                            LiteMode.OFF -> tx("lite_off_s")
+                            else -> if (PlatformCaps.lowEnd) tx("lite_auto_on") else tx("lite_auto_off")
+                        },
+                        options = listOf(
+                            ChoiceOption(LiteMode.AUTO, tx("lite_auto")),
+                            ChoiceOption(LiteMode.ON, tx("lite_on")),
+                            ChoiceOption(LiteMode.OFF, tx("lite_off")),
+                        ),
+                        value = lite,
+                        onChanged = { settings.put(Prefs.liteMode, it) },
+                    )
+                }
             }
-        }
-        Text(
-            tx("lite_note"),
-            modifier = Modifier.padding(horizontal = 16.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+            Text(
+                tx("lite_note"),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
-        SettingsSection(tx("eco_chg")) {
-            row { SettingTile(title = tx("eco_chg2"), icon = Icons.Rounded.Speed) }
-            row { SettingTile(title = tx("eco_chg4"), icon = Icons.Rounded.Animation) }
-        }
+            SettingsSection(tx("eco_chg")) {
+                row { SettingTile(title = tx("eco_chg2"), icon = Icons.Rounded.Speed) }
+                row { SettingTile(title = tx("eco_chg4"), icon = Icons.Rounded.Animation) }
+            }
 
-        Text(
-            tx("eco_chg_note"),
-            modifier = Modifier.padding(horizontal = 16.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+            Text(
+                tx("eco_chg_note"),
+                modifier = Modifier.padding(horizontal = 16.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

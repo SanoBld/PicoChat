@@ -4,6 +4,7 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 
 ## v0.1.0
 
+- The big settings pages (chat, appearance, sync, cloud AI, battery saver, storage, assistant) are cut into sub-tabs. On a computer, the pages that open keep the side menu visible.
 - Faster local AI: a conversation goes on from what the model already read instead of reading everything again, the engine uses the instructions of your exact processor and its fast cores only, and the graphics card when there is one (Vulkan on Windows and Linux, Metal on Apple silicon). What does not fit in its memory stays on the processor.
 - Less memory and battery: the conversation takes half the memory when it matters, the model leaves the memory after 10 minutes without a question or when the phone runs short, and nothing is redrawn for no reason.
 - Smaller apps, and files that nothing uses any more are deleted at startup.
@@ -13,8 +14,10 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 - The AI follows the conversation: "check", "no, for Fortnite" or "shorter" are about what was said before, for the answer and for the web search. An answer that only announces a text or copies the last one is written again by itself.
 - Tools start by themselves with local AIs: web search for facts, lists and tables of real things, photos when you ask to see something. A table stays in the chat unless you ask for a file.
 - Small AIs answer much better: they get short instructions in your language, no web search for what needs none ("I am tired today", "three dinner ideas"), and one for the facts they get wrong. A calculation no longer disturbs the next question.
+- Tools no longer start for an ordinary sentence: "my school results" shows no hockey score, "how to feel better" no map, "24/7" no calculation. Scores, weather, routes, phone data, files and the web search start for a real request only. "And in English, what grade did I get?" is no longer taken for a translation.
 - Better small models are suggested: Luth LFM2 700M (made for French) instead of Qwen3 0.6B, LFM2.5 1.2B, and Qwen3.5 2B instead of Qwen3 1.7B.
 - Answers show nested lists, task lists and simple formulas.
+- On wide screens, the list of chats and the side menu can be reduced or hidden (Ctrl or Cmd with B, with Shift for the menu), you choose what they become, and the list can be dragged wider.
 - An Updates page, like LastStats: the new version and what it brings, installed from the app (Android, Windows, macOS, Linux packages), automatic check, beta versions, version history.
 - Sync between your devices on the local network, encrypted, without a server. It also works with the Flutter version.
 - Sync access can be closed: no new device can join and nothing is searched for, your devices keep syncing. Devices can be removed, and you choose their icon, which way the data goes and which chats are shared.

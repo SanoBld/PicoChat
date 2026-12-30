@@ -1,6 +1,12 @@
 package com.picochat.app.ui.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -88,9 +94,12 @@ private fun MainHost() {
     CompositionLocalProvider(LocalNavController provides nav) {
         Box(Modifier.fillMaxSize().appShortcuts(nav).mouseBack { nav.dismiss() }) {
             // Under an opaque page the tabs are neither drawn nor animated (saves GPU and battery).
-            val covered = nav.coverIndex >= 0
+            // The pages of a wide window only cover what is beside the rail.
+            val top = nav.stack.getOrNull(nav.coverIndex)
+            val beside = nav.besideRail(top)
+            val covered = top != null && !beside
             Box(Modifier.fillMaxSize().tabsMotion(nav, LocalReducedMotion.current).drawWithContent { if (!covered) drawContent() }) {
-                CompositionLocalProvider(LocalPageActive provides !covered) {
+                CompositionLocalProvider(LocalPageActive provides (top == null)) {
                     AdaptiveScaffold(
                         selectedTab = nav.selectedTab,
                         onSelect = { picked ->
@@ -98,6 +107,8 @@ private fun MainHost() {
                             if (picked == AppTab.Home && nav.selectedTab == AppTab.Home) nav.newChat() else nav.selectTab(picked)
                         },
                         onTwoPane = { nav.paneState = it },
+                        onRail = { nav.railWidth = it },
+                        contentModifier = Modifier.underPanel(nav, hidden = beside),
                     ) { TabContent(it) }
                 }
             }
@@ -159,8 +170,13 @@ private fun PageStack(nav: NavController) {
                     if (!entry.closing) entry.back = v
                 }
             }
+            val panel = if (!nav.besideRail(entry)) Modifier else Modifier
+                .windowInsetsPadding(WindowInsets.safeDrawing)
+                .padding(start = nav.railWidth ?: 0.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)
+                .clip(RoundedCornerShape(28.dp))
             Box(
                 Modifier.fillMaxSize()
+                    .then(panel)
                     .backPeek(entry, density.density)
                     .pageMotion(entry, above, reduced, blurOn, origin, startScale, density.density)
                     .drawWithContent { if (!hidden) drawContent() },
@@ -275,6 +291,7 @@ private fun Modifier.tabsMotion(nav: NavController, reduced: Boolean): Modifier 
     .graphicsLayer {
         if (reduced) return@graphicsLayer
         val first = nav.stack.firstOrNull() ?: return@graphicsLayer
+        if (nav.besideRail(first)) return@graphicsLayer
         // Metrolist style: the tabs shrink back a little instead of sliding away
         val sc = 1f - 0.04f * first.coverOf()
         scaleX = sc
@@ -285,11 +302,19 @@ private fun Modifier.tabsMotion(nav: NavController, reduced: Boolean): Modifier 
     .drawWithContent {
         drawContent()
         val first = nav.stack.firstOrNull()
-        if (!reduced && first != null) {
+        if (!reduced && first != null && !nav.besideRail(first)) {
             val u = first.coverOf()
             if (u > 0.001f) drawRect(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.16f * u))
         }
     }
+
+/** What is beside the rail makes way for a page opening there; the rail itself stays. */
+private fun Modifier.underPanel(nav: NavController, hidden: Boolean): Modifier = this
+    .graphicsLayer {
+        val first = nav.stack.firstOrNull() ?: return@graphicsLayer
+        if (nav.besideRail(first) && !first.peeking) alpha = 1f - com.picochat.app.ui.theme.interval(first.raw.value.coerceIn(0f, 1f), 0f, 0.35f)
+    }
+    .drawWithContent { if (!hidden) drawContent() }
 
 /** What each tab shows. Every tab screen is plugged in here as it is written. */
 @Composable

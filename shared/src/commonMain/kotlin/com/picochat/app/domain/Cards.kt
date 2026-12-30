@@ -46,20 +46,14 @@ val JsonObject.cardType: String get() = this["type"].text().orEmpty()
 
 /** Exact data for cards: calculations, weather (Open-Meteo), scores (ESPN). The app fetches, the AI only comments. */
 object CardService {
-    private val weatherAsk = Regex(
-        "m[ée]t[ée]o|weather|wetter|\\bclima\\b|quel temps|temps qu'il|qu'il fait|forecast|pr[ée]visions",
-        RegexOption.IGNORE_CASE,
-    )
-    private val scoreAsk = Regex("\\bscore\\b|r[ée]sultat|\\bmatch\\b|gagn[ée]|\\bwon\\b|resultado|ergebnis|spiel", RegexOption.IGNORE_CASE)
-
     /** True when answering needs the internet (weather, scores), not the local calculator. */
     fun needsNetwork(q: String): Boolean =
-        Calculator.find(q) == null && (weatherAsk.containsMatchIn(q) || scoreAsk.containsMatchIn(q))
+        Calculator.find(q) == null && (ToolIntent.weather(q) || (ToolIntent.score(q) && ToolIntent.teams(q).isNotEmpty()))
 
     suspend fun build(q: String, client: HttpClient = Http.api): CardResult? = try {
         Calculator.find(q) ?: when {
-            weatherAsk.containsMatchIn(q) -> weather(q, client)
-            scoreAsk.containsMatchIn(q) -> score(q, client)
+            ToolIntent.weather(q) -> weather(q, client)
+            ToolIntent.score(q) -> score(q, client)
             else -> null
         }
     } catch (e: CancellationException) {
@@ -72,21 +66,9 @@ object CardService {
 
     // ---- Weather
 
-    private val cityAsk = Regex(
-        "(?:^|\\s)(?:à|a|in|en|pour|for|de|im|para)\\s+(\\p{L}[\\p{L}'\\-]*(?:\\s+\\p{L}[\\p{L}'\\-]*){0,2})",
-        RegexOption.IGNORE_CASE,
-    )
-    private val notCity = Regex(
-        "(?:^|\\s+)(?:aujourd'hui|demain|ce soir|maintenant|ce week-end|today|tomorrow|tonight|now|heute|morgen|hoy|ma[ñn]ana)(?:\\s.*)?$",
-        RegexOption.IGNORE_CASE,
-    )
-
-    internal fun cityFrom(q: String): String? =
-        cityAsk.find(q.replace(Regex("[?!.,]"), " "))?.groupValues?.get(1)?.replace(notCity, "")?.trim()?.takeIf { it.length >= 2 }
-
     private suspend fun weather(q: String, client: HttpClient): CardResult? {
         val here = if (Prefs.locationEnabled.value) ChatHooks.place()?.city else null
-        val place = cityFrom(q) ?: here?.takeIf { it.isNotEmpty() } ?: return null
+        val place = ToolIntent.city(q) ?: here?.takeIf { it.isNotEmpty() } ?: return null
         val geo = "https://geocoding-api.open-meteo.com/v1/search?name=${place.encodeURLParameter()}&count=1&language=${Strings.lang}"
         val g = json(client, geo).at("results").list().firstOrNull() ?: return null
         val name = listOfNotNull(g.at("name").text(), g.at("country").text()).joinToString(", ")
@@ -146,23 +128,14 @@ object CardService {
         "hockey/nhl" to "NHL",
         "baseball/mlb" to "MLB",
     )
-    private val scoreStop = setOf(
-        "score", "resultat", "resultats", "match", "matchs", "gagne", "won", "resultado", "ergebnis", "spiel", "les", "des", "the",
-        "quel", "quelle", "est", "fait", "hier", "aujourd", "hui", "ce", "soir", "last", "night", "today", "dernier", "derniere",
-        "contre", "versus", "vs", "live", "direct", "sur", "pour", "entre", "dans", "une", "avec", "about", "what", "did", "how",
-    )
-
     internal fun plain(s: String): String {
         val from = "àâäáãåçéèêëíìîïñóòôöõúùûüýÿœ"
         val to = "aaaaaaceeeeiiiinooooouuuuyyo"
         return s.lowercase().map { c -> from.indexOf(c).let { if (it >= 0) to[it] else c } }.joinToString("")
     }
 
-    internal fun scoreTokens(q: String): List<String> =
-        plain(q).split(Regex("[^a-z0-9]+")).filter { it.length >= 3 && it !in scoreStop }
-
     private suspend fun score(q: String, client: HttpClient): CardResult? {
-        val tokens = scoreTokens(q)
+        val tokens = ToolIntent.teams(q)
         if (tokens.isEmpty()) return null
         val dayMs = 86_400_000L
         val matches = matchesOn(nowMillis(), tokens, client).ifEmpty { matchesOn(nowMillis() - dayMs, tokens, client) }.take(3)
@@ -207,9 +180,8 @@ object CardService {
         j.at("events").list().mapNotNull { e ->
             val teams = e.at("competitions").list().firstOrNull().at("competitors").list()
             fun name(t: JsonElement) = listOf("displayName", "shortDisplayName", "location").joinToString(" ") { t.at("team").at(it).text().orEmpty() }
-            val names = plain(teams.joinToString(" ", transform = ::name))
-            val short = teams.map { plain(it.at("team").at("abbreviation").text().orEmpty()) }
-            if (tokens.none { it in names || it in short }) return@mapNotNull null
+            val names = teams.joinToString(" ") { "${name(it)} ${it.at("team").at("abbreviation").text().orEmpty()}" }
+            if (!ToolIntent.isTeam(tokens, names)) return@mapNotNull null
             val home = teams.firstOrNull { it.at("homeAway").text() == "home" } ?: return@mapNotNull null
             val away = teams.firstOrNull { it.at("homeAway").text() == "away" } ?: return@mapNotNull null
             val status = e.at("status")
@@ -298,6 +270,12 @@ object Calculator {
     }
 
     private val endOfNumberOrWord = Regex("(\\d\\s*|[.,]|\\p{L})$")
+    /** "24/7", "le 11/09", "2024-2025", "16/9", "un écran 1920x1080": written like a calculation, but it is not one. */
+    private val signOnly = Regex("\\d+(?:\\.\\d+)?[-/x×*]\\d+(?:\\.\\d+)?")
+    private val expressions = setOf("24/7", "7/7", "9/11", "50/50", "16/9", "4/3")
+    private val explicit = Regex(
+        "calcul|\\bcombien (?:font|fait|ca fait|vaut|donne)\\b|compute|how much is|berechne|wie ?viel ist|cu[áa]nto es|\\bfais\\b|r[ée]sultat de|=|(?:quoi|what is|what's|was ist)\\s*\\(?-?\\d",
+    )
     private val dateLike = Regex("\\d{1,4}[-/]\\d{1,2}[-/]\\d{1,4}|\\d{4}[-/]\\d{1,2}|\\d{1,2}[-/]\\d{4}")
 
     internal fun find(q: String): CardResult? {
@@ -309,11 +287,14 @@ object Calculator {
         val leftover = s.removeRange(best.range).split(Regex("[^\\p{L}\\p{N}]+")).count { it.length >= 2 && it !in filler }
         val asked = intent.containsMatchIn(s)
         val compact = best.value.replace(Regex("\\s+"), "")
+        val clear = explicit.containsMatchIn(s) && compact !in expressions
+        val tight = signOnly.matches(best.value.trim()) && !Regex("\\d\\s+x\\s+\\d|\\d\\s*(?:fois|times|plus|moins|minus|\\p{L}{4,}\\s+(?:par|by))\\s*\\d").containsMatchIn(q.lowercase())
+        if (!clear && (dateLike.matches(compact) || (tight && (leftover > 0 || compact in expressions || Regex("(?:^|\\D)0\\d").containsMatchIn(compact))))) return null
         val minusOnly = compact.none { it in "+*/^" } && ' ' !in best.value.trim()
         // "2024-11-09", "12/05", or a sentence about something else
         if (!asked && (dateLike.matches(compact) || leftover > 2 || (leftover > 0 && minusOnly))) return null
         val line = "${card["expr"].text()} = ${card["result"].text()}"
-        val only = leftover <= 1
+        val only = leftover == 0 || (leftover == 1 && clear)
         val summary = if (only) {
             "Exact result computed by the app: $line. State this result; do not recompute."
         } else {

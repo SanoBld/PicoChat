@@ -2,6 +2,7 @@
 // Ported from Flutter: lib/screens/settings/storage_page.dart
 package com.picochat.app.ui.screens.settings
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -74,7 +75,7 @@ import kotlinx.coroutines.withContext
 private class Confirm(val title: String, val body: String, val word: String? = null, val action: () -> Unit)
 
 @Composable
-fun StoragePage(nav: NavController) {
+fun StoragePage(nav: NavController, tab: MutableState<String> = remember { SettingsTabs.start("storage") }) {
     val s = MaterialTheme.colorScheme
     val installed by ModelManager.installed.collectAsState()
     val chats by ChatStore.chats.collectAsState()
@@ -95,74 +96,80 @@ fun StoragePage(nav: NavController) {
         Part(tr("st_memory"), memories.sumOf { it.text.encodeToByteArray().size + 1L }, s.outline),
     )
 
-    SettingsPageFrame(nav, tr("set_storage")) {
-        TotalCard(parts)
-        if (models.isNotEmpty()) SettingsSection("${tr("st_models_list")} · ${models.size}") {
-            models.forEach { m ->
-                row {
-                    StorageRow(
-                        title = m.displayName,
-                        subtitle = if (m.quant.isEmpty()) m.fileName else "${m.quant} · ${m.fileName}",
-                        bytes = m.sizeBytes, biggest = models.first().sizeBytes, color = s.primary,
-                        badge = {
-                            val logo = makerLogo(m.displayName)
-                            if (logo != null) LogoBadge(logo, Icons.Rounded.Memory, 40.dp)
-                            else M3CookieBadge(s.primaryContainer, size = 40.dp) { Icon(Icons.Rounded.Memory, null, Modifier.size(20.dp), tint = s.onPrimaryContainer) }
-                        },
-                        onDelete = { confirm = Confirm(m.displayName, tr("st_delete_model_q")) { ModelManager.delete(m) } },
-                    )
+    SettingsPageFrame(nav, tr("set_storage"), tabs = "storage", tab = tab) {
+        // settings-tab: contents
+        if (tab.value == "contents") {
+            TotalCard(parts)
+            if (models.isNotEmpty()) SettingsSection("${tr("st_models_list")} · ${models.size}") {
+                models.forEach { m ->
+                    row {
+                        StorageRow(
+                            title = m.displayName,
+                            subtitle = if (m.quant.isEmpty()) m.fileName else "${m.quant} · ${m.fileName}",
+                            bytes = m.sizeBytes, biggest = models.first().sizeBytes, color = s.primary,
+                            badge = {
+                                val logo = makerLogo(m.displayName)
+                                if (logo != null) LogoBadge(logo, Icons.Rounded.Memory, 40.dp)
+                                else M3CookieBadge(s.primaryContainer, size = 40.dp) { Icon(Icons.Rounded.Memory, null, Modifier.size(20.dp), tint = s.onPrimaryContainer) }
+                            },
+                            onDelete = { confirm = Confirm(m.displayName, tr("st_delete_model_q")) { ModelManager.delete(m) } },
+                        )
+                    }
+                }
+            }
+            if (topChats.isNotEmpty()) SettingsSection("${tr("st_top_chats")} · ${chats.size}") {
+                topChats.forEach { c ->
+                    row {
+                        val title = c.title.ifEmpty { "PicoChat" }
+                        StorageRow(
+                            title = title,
+                            subtitle = "${c.messages.size}",
+                            bytes = chatSizes[c.id] ?: 0, biggest = chatSizes[topChats.first().id] ?: 0, color = s.tertiary,
+                            badge = {
+                                M3CookieBadge(s.tertiaryContainer, size = 40.dp) { Icon(Icons.Rounded.ChatBubble, null, Modifier.size(18.dp), tint = s.onTertiaryContainer) }
+                            },
+                            onDelete = { confirm = Confirm(title, tr("delete_chat_body")) { ChatStore.delete(c.id) } },
+                        )
+                    }
                 }
             }
         }
-        if (topChats.isNotEmpty()) SettingsSection("${tr("st_top_chats")} · ${chats.size}") {
-            topChats.forEach { c ->
+        // settings-tab: clean
+        if (tab.value == "clean") {
+            SettingsSection(tr("st_clean")) {
                 row {
-                    val title = c.title.ifEmpty { "PicoChat" }
-                    StorageRow(
-                        title = title,
-                        subtitle = "${c.messages.size}",
-                        bytes = chatSizes[c.id] ?: 0, biggest = chatSizes[topChats.first().id] ?: 0, color = s.tertiary,
-                        badge = {
-                            M3CookieBadge(s.tertiaryContainer, size = 40.dp) { Icon(Icons.Rounded.ChatBubble, null, Modifier.size(18.dp), tint = s.onTertiaryContainer) }
+                    SettingActionRow(
+                        Icons.Rounded.CleaningServices, tr("st_clear_partials"), subtitle = tr("st_clear_partials_sub"),
+                        onClick = {
+                            ModelManager.clearPartials()
+                            M3Overlay.toast(tr("st_cleaned"), M3Haptic.Success)
                         },
-                        onDelete = { confirm = Confirm(title, tr("delete_chat_body")) { ChatStore.delete(c.id) } },
+                    )
+                }
+                row {
+                    SettingActionRow(
+                        Icons.Rounded.DeleteSweep, tr("st_clear_chats"), subtitle = tr("st_clear_chats_sub"),
+                        danger = true, enabled = chats.isNotEmpty(),
+                        onClick = { confirm = Confirm(tr("st_clear_chats"), tr("st_clear_chats_q")) { ResetManager.eraseChats() } },
                     )
                 }
             }
-        }
-        SettingsSection(tr("st_clean")) {
-            row {
-                SettingActionRow(
-                    Icons.Rounded.CleaningServices, tr("st_clear_partials"), subtitle = tr("st_clear_partials_sub"),
-                    onClick = {
-                        ModelManager.clearPartials()
-                        M3Overlay.toast(tr("st_cleaned"), M3Haptic.Success)
-                    },
-                )
-            }
-            row {
-                SettingActionRow(
-                    Icons.Rounded.DeleteSweep, tr("st_clear_chats"), subtitle = tr("st_clear_chats_sub"),
-                    danger = true, enabled = chats.isNotEmpty(),
-                    onClick = { confirm = Confirm(tr("st_clear_chats"), tr("st_clear_chats_q")) { ResetManager.eraseChats() } },
-                )
-            }
-        }
-        SettingsSection(tr("set_danger")) {
-            row {
-                SettingActionRow(
-                    Icons.Rounded.FormatPaint, tr("reset_appearance"), subtitle = tr("reset_appearance_sub"),
-                    onClick = { confirm = Confirm(tr("reset_appearance"), tr("reset_settings_body")) { Prefs.resetAppearance() } },
-                )
-            }
-            row {
-                SettingActionRow(
-                    Icons.Rounded.DeleteForever, tr("reset_all"), subtitle = tr("reset_all_sub"), danger = true,
-                    onClick = {
-                        val body = listOf("reset_all_1", "reset_all_2", "reset_all_3").joinToString("\n\n") { tr(it) }
-                        confirm = Confirm(tr("reset_all"), body, word = "RESET") { ResetManager.resetAll() }
-                    },
-                )
+            SettingsSection(tr("set_danger")) {
+                row {
+                    SettingActionRow(
+                        Icons.Rounded.FormatPaint, tr("reset_appearance"), subtitle = tr("reset_appearance_sub"),
+                        onClick = { confirm = Confirm(tr("reset_appearance"), tr("reset_settings_body")) { Prefs.resetAppearance() } },
+                    )
+                }
+                row {
+                    SettingActionRow(
+                        Icons.Rounded.DeleteForever, tr("reset_all"), subtitle = tr("reset_all_sub"), danger = true,
+                        onClick = {
+                            val body = listOf("reset_all_1", "reset_all_2", "reset_all_3").joinToString("\n\n") { tr(it) }
+                            confirm = Confirm(tr("reset_all"), body, word = "RESET") { ResetManager.resetAll() }
+                        },
+                    )
+                }
             }
         }
     }

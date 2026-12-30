@@ -1,3 +1,4 @@
+// settings-tab: interface
 package com.picochat.app.ui.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
@@ -47,6 +48,15 @@ import androidx.compose.material.icons.rounded.CallSplit
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material.icons.rounded.Vibration
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Menu
+import androidx.compose.material.icons.rounded.ViewSidebar
+import androidx.compose.material.icons.rounded.SwapHoriz
+import androidx.compose.runtime.mutableFloatStateOf
+import com.picochat.app.l10n.tr
+import com.picochat.app.ui.screens.home.CHAT_LIST_MAX_WIDTH
+import com.picochat.app.ui.screens.home.CHAT_LIST_MIN_WIDTH
+import kotlin.math.roundToInt
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -115,6 +125,7 @@ internal fun AppearanceShapeSections() {
     }
 }
 
+// settings-tab: interface
 /** Navigation bar, layout on large screens, vibration and motion blur. */
 @Composable
 internal fun AppearanceInterfaceSections() {
@@ -160,6 +171,8 @@ internal fun AppearanceInterfaceSections() {
         }
     }
 
+    PanelSections()
+
     SettingsSection(L.apInteractionsSection) {
         row {
             SettingSwitchRow(
@@ -177,6 +190,69 @@ internal fun AppearanceInterfaceSections() {
                 Icons.Rounded.LensBlur, tx("set_mblur_t"), blur,
                 { settings.put(Prefs.motionBlur, it) },
                 subtitle = tx("set_mblur_s"),
+            )
+        }
+    }
+}
+
+/** The panels of wide screens: reduced or not, and what each becomes then. */
+@Composable
+private fun PanelSections() {
+    val settings = AppContainer.instance.settings
+    val listCollapsed by settings.collectAsState(Prefs.chatListCollapsed)
+    val listReduced by settings.collectAsState(Prefs.chatListReduced)
+    val listWidth by settings.collectAsState(Prefs.chatListWidth)
+    val railCollapsed by settings.collectAsState(Prefs.railCollapsed)
+    val railReduced by settings.collectAsState(Prefs.railReduced)
+    var width by remember(listWidth) { mutableFloatStateOf(listWidth.toFloat()) }
+
+    SettingsSection(tr("panel_list")) {
+        row {
+            SettingSwitchRow(
+                Icons.Rounded.Forum, tr("panel_list_reduced"), listCollapsed,
+                { settings.put(Prefs.chatListCollapsed, it) },
+                subtitle = tr("panel_list_reduced_s"),
+            )
+        }
+        row {
+            SettingChoiceRow(
+                icon = Icons.Rounded.ViewSidebar,
+                title = tr("panel_when_reduced"),
+                options = listOf(ChoiceOption("strip", tr("panel_strip")), ChoiceOption("hidden", tr("panel_hidden"))),
+                value = listReduced,
+                onChanged = { settings.put(Prefs.chatListReduced, it) },
+            )
+        }
+        row {
+            SettingSliderRow(
+                icon = Icons.Rounded.SwapHoriz,
+                title = tr("panel_width"),
+                valueLabel = "${width.roundToInt()}",
+                value = width,
+                min = CHAT_LIST_MIN_WIDTH.toFloat(),
+                max = CHAT_LIST_MAX_WIDTH.toFloat(),
+                divisions = (CHAT_LIST_MAX_WIDTH - CHAT_LIST_MIN_WIDTH) / 10,
+                onChanged = { width = it },
+                onChangeEnd = { settings.put(Prefs.chatListWidth, it.roundToInt()) },
+            )
+        }
+    }
+
+    SettingsSection(tr("panel_menu")) {
+        row {
+            SettingSwitchRow(
+                Icons.Rounded.Menu, tr("panel_menu_reduced"), railCollapsed,
+                { settings.put(Prefs.railCollapsed, it) },
+                subtitle = tr("panel_menu_reduced_s"),
+            )
+        }
+        row {
+            SettingChoiceRow(
+                icon = Icons.Rounded.ViewSidebar,
+                title = tr("panel_when_reduced"),
+                options = listOf(ChoiceOption("icons", tr("panel_icons")), ChoiceOption("hidden", tr("panel_hidden"))),
+                value = railReduced,
+                onChanged = { settings.put(Prefs.railReduced, it) },
             )
         }
     }

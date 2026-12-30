@@ -89,6 +89,7 @@ import com.picochat.app.data.model.Conversation
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.store.Project
 import com.picochat.app.data.sync.SyncService
 import com.picochat.app.domain.LocationService
 import com.picochat.app.domain.ModelManager
@@ -121,6 +122,7 @@ internal fun EmptyChat(
     canChat: Boolean,
     onSuggest: (String) -> Unit,
     onOpenModels: () -> Unit,
+    project: Project? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
@@ -132,7 +134,9 @@ internal fun EmptyChat(
     val city = place.label?.takeIf { Prefs.locationEnabled.value }
     val web = Prefs.webSearch.value
     val facts = if (Prefs.memoryEnabled.value) memories.map { it.text } else emptyList()
-    val ideas = remember(chats, facts, city, web) { ideasFor(now, city, chats, facts, web) }
+    val usual = remember(chats, facts, city, web) { ideasFor(now, city, chats, facts, web) }
+    // In a project, the questions written for it
+    val ideas = project?.prompts?.takeIf { it.isNotEmpty() }?.map { Idea(Icons.Rounded.Lightbulb, it) } ?: usual
 
     BoxWithConstraints(Modifier.fillMaxSize().rightClickOrHold { at -> openIdeasMenu(at, canChat, ideas, onSuggest, onOpenModels) }) {
         val wide = maxWidth >= 560.dp
@@ -145,6 +149,7 @@ internal fun EmptyChat(
             Text(
                 buildAnnotatedString {
                     if (!canChat) append(tr("no_model_title"))
+                    else if (project != null) append("${project.icon} ${project.name}")
                     else {
                         append(tr(greetingKey(now.hour)))
                         if (name.isNotEmpty()) withStyle(SpanStyle(color = scheme.primary)) { append(", $name") }

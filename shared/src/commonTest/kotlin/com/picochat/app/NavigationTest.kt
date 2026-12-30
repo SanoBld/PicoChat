@@ -6,6 +6,8 @@ import com.picochat.app.ui.screens.chat.ChatDrafts
 import com.picochat.app.ui.screens.chat.ChatStart
 import com.picochat.app.ui.screens.home.newChat
 import com.picochat.app.ui.screens.home.showChat
+import com.picochat.app.ui.screens.settings.SettingsTabs
+import androidx.compose.ui.unit.dp
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -97,5 +99,21 @@ class NavigationTest {
         assertNull(nav.home.chatId)
         assertEquals("shared", ChatDrafts[null])
         ChatDrafts[null] = ""
+    }
+
+    @Test
+    fun aPageOpensBesideTheRailWhereThereIsOne() {
+        val nav = NavController()
+        nav.push("settings_chat") { }
+        assertFalse(nav.besideRail(nav.stack.last()), "a phone: the page takes the whole screen")
+        nav.railWidth = 240.dp
+        assertTrue(nav.besideRail(nav.stack.last()))
+    }
+
+    @Test
+    fun aSettingsPageOpensOnTheAskedTabOrItsFirstOne() {
+        assertEquals("talk", SettingsTabs.start("chat", "talk").value)
+        assertEquals("answers", SettingsTabs.start("chat").value)
+        assertEquals("answers", SettingsTabs.start("chat", "gone").value)
     }
 }

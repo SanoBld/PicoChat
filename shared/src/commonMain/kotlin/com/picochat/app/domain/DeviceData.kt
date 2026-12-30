@@ -41,27 +41,10 @@ object DeviceData {
     private const val DENIED = "The user asked about this but did not give PicoChat the Android permission. " +
         "Tell them to grant it in PicoChat Settings → Phone access."
 
-    private val contactWords = Regex(
-        "contacts?|num[ée]ro de|t[ée]l[ée]phone de|phone number|telefonnummer|n[úu]mero de tel",
-        RegexOption.IGNORE_CASE,
-    )
-    private val smsWords = Regex(
-        "\\bsms\\b|\\btexto|mes messages|derniers? messages?|messages? re[çc]us?|text messages?|my messages|nachrichten|mensajes",
-        RegexOption.IGNORE_CASE,
-    )
-    private val notifWords = Regex("notifications?|benachrichtigung|notificaci", RegexOption.IGNORE_CASE)
-    private val calendarWords = Regex(
-        "agenda|calendrier|rendez-vous|[ée]v[ée]nements?|calendar|appointments?|meetings?|r[ée]union|planning|termine|calendario|reuni[óo]n",
-        RegexOption.IGNORE_CASE,
-    )
+    private val contactWords = Regex("contacts?|num[ée]ro|t[ée]l[ée]phone|phone|telefon", RegexOption.IGNORE_CASE)
 
     /** The enabled source that [question] is about, or null. */
-    internal fun sourceFor(question: String): PhoneSource? = listOf(
-        PhoneSource.NOTIFICATIONS to notifWords,
-        PhoneSource.SMS to smsWords,
-        PhoneSource.CALENDAR to calendarWords,
-        PhoneSource.CONTACTS to contactWords,
-    ).firstOrNull { (source, words) -> pref(source).value && words.containsMatchIn(question) }?.first
+    internal fun sourceFor(question: String): PhoneSource? = ToolIntent.phone(question)?.takeIf { pref(it).value }
 
     /** What the phone knows about [question], or null when it is not about the phone. */
     suspend fun build(question: String): DeviceResult? {

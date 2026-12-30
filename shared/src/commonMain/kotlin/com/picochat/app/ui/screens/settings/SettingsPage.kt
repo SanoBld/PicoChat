@@ -101,24 +101,31 @@ val isMobileApp: Boolean get() = PlatformCaps.name == "android" || PlatformCaps.
 
 /** Opens one settings page above the tabs. */
 object SettingsPages {
-    fun open(nav: NavController, id: String) {
+    /** The way to a page, in words: "Settings › Appearance › Interface". */
+    fun path(id: String, tab: String? = null): String =
+        listOfNotNull(tr("nav_settings"), buildCards().firstOrNull { it.id == id }?.title?.invoke(), tab?.let { tr("stab_$it") }).joinToString(" › ")
+
+    /** [tab]: the sub-tab to show, for the pages of [SettingsTabs]. */
+    fun open(nav: NavController, id: String, tab: String? = null) {
+        // Kept with the page: coming back to it finds the same tab
+        val shown = if (id in SettingsTabs.pages) SettingsTabs.start(id, tab) else null
         when (id) {
-            "appearance" -> nav.push("settings_appearance") { AppearancePage(it) }
+            "appearance" -> nav.push("settings_appearance") { AppearancePage(it, shown!!) }
             "startup" -> nav.push("settings_startup") { StartupPage(it) }
             "language" -> nav.push("settings_language") { LanguagePage(it) }
-            "chat" -> nav.push("settings_chat") { ChatSettingsPage(it) }
+            "chat" -> nav.push("settings_chat") { ChatSettingsPage(it, shown!!) }
             "memory" -> nav.push("settings_memory") { MemoryPage(it) }
-            "assistant" -> nav.push("settings_assistant") { AssistantPage(it) }
+            "assistant" -> nav.push("settings_assistant") { AssistantPage(it, shown!!) }
             "context" -> nav.push("settings_context") { ContextPage(it) }
             "access" -> nav.push("settings_access") { AccessSettingsPage(it) }
             "notifications" -> nav.push("settings_notifications") { NotificationsSettingsPage(it) }
             "background" -> nav.push("settings_background") { BackgroundPage(it) }
-            "cloud" -> nav.push("settings_cloud") { CloudPage(it) }
-            "sync" -> nav.push("settings_sync") { SyncPage(it) }
+            "cloud" -> nav.push("settings_cloud") { CloudPage(it, shown!!) }
+            "sync" -> nav.push("settings_sync") { SyncPage(it, shown!!) }
             "backup" -> nav.push("settings_backup") { BackupPage(it) }
             "hf" -> nav.push("settings_hf") { HfPage(it) }
-            "battery" -> nav.push("settings_battery") { BatterySaverPage(it) }
-            "storage" -> nav.push("settings_storage") { StoragePage(it) }
+            "battery" -> nav.push("settings_battery") { BatterySaverPage(it, shown!!) }
+            "storage" -> nav.push("settings_storage") { StoragePage(it, shown!!) }
             "privacy" -> nav.push("settings_privacy") { PrivacyPage(it) }
             "updates" -> nav.push("settings_updates") { UpdatesPage(it) }
             "about" -> nav.push("settings_about") { AboutPage(it) }
@@ -140,6 +147,7 @@ private class QuickLink(
     val icon: ImageVector,
     val titleKey: String,
     val page: String,
+    val tab: String? = null,
 )
 
 private class CardData(
@@ -169,9 +177,9 @@ private fun quickToggles(): List<QuickToggle> = listOf(
 )
 
 private fun quickLinks(): List<QuickLink> = listOf(
-    QuickLink(SettingsKeywords.linkAccent, Icons.Rounded.Palette, "qs_l1_t", "appearance"),
-    QuickLink(SettingsKeywords.linkTheme, Icons.Rounded.DarkMode, "qs_l2_t", "appearance"),
-    QuickLink(SettingsKeywords.linkFont, Icons.Rounded.FontDownload, "qs_l8_t", "appearance"),
+    QuickLink(SettingsKeywords.linkAccent, Icons.Rounded.Palette, "qs_l1_t", "appearance", "colors"),
+    QuickLink(SettingsKeywords.linkTheme, Icons.Rounded.DarkMode, "qs_l2_t", "appearance", "colors"),
+    QuickLink(SettingsKeywords.linkFont, Icons.Rounded.FontDownload, "qs_l8_t", "appearance", "text"),
     QuickLink(SettingsKeywords.linkLanguage, Icons.Rounded.Language, "qs_l3_t", "language"),
 )
 
@@ -288,12 +296,12 @@ fun SettingsPage(onBack: (() -> Unit)? = null) {
                             theme = theme,
                             font = font,
                             locale = localeCode,
-                            onOpen = { page -> haptic(M3Haptic.Light); SettingsPages.open(nav, page) },
+                            onOpen = { page, tab -> haptic(M3Haptic.Light); SettingsPages.open(nav, page, tab) },
                         )
                     }
                     if (deep.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
-                        DeepResults(deep, cards) { page -> haptic(M3Haptic.Light); SettingsPages.open(nav, page) }
+                        DeepResults(deep, cards) { page, tab -> haptic(M3Haptic.Light); SettingsPages.open(nav, page, tab) }
                     }
                 }
             }
@@ -365,7 +373,7 @@ private fun QuickResults(
     theme: String,
     font: String,
     locale: String,
-    onOpen: (String) -> Unit,
+    onOpen: (String, String?) -> Unit,
 ) {
     val settings = AppContainer.instance.settings
     val scheme = MaterialTheme.colorScheme
@@ -386,7 +394,7 @@ private fun QuickResults(
     var links = 0
     for (l in quickLinks()) {
         if (!SettingsLogic.matches(q, listOf(tx(l.titleKey)) + l.keywords)) continue
-        QuickLinkTile(l.icon, tx(l.titleKey), onClick = { onOpen(l.page) }) {
+        QuickLinkTile(l.icon, tx(l.titleKey), onClick = { onOpen(l.page, l.tab) }) {
             when (l.titleKey) {
                 "qs_l1_t" -> Box(Modifier.size(22.dp).clip(CircleShape).background(accentFromString(accent)).border(1.dp, scheme.outlineVariant, CircleShape))
                 "qs_l2_t" -> Text(
@@ -495,19 +503,22 @@ private fun NavigationRowFrame(
 }
 
 /** One hit of the full search: the page it is on and the text found there. */
-private class DeepHit(val route: String, val text: String)
+private class DeepHit(val route: String, val tab: String?, val text: String)
 
 private fun deepSearch(q: String): List<DeepHit> {
     if (q.length < 2) return emptyList()
     val out = ArrayList<DeepHit>()
     val seen = HashSet<String>()
-    for ((route, keys) in settingsSearchIndex) {
+    // The entries with a tab first: a text shown twice on a page then opens on its tab
+    for ((where, keys) in settingsSearchIndex.sortedByDescending { '#' in it.first }) {
+        val route = where.substringBefore('#')
+        val tab = where.substringAfter('#', "").ifEmpty { null }
         for (k in keys.split(' ')) {
             // "tr:" marks a text of l10n/Strings, the others are in the table shared with LastStats
             val raw = if (k.startsWith("tr:")) tr(k.removePrefix("tr:")) else StringTable.getOrNull(k) ?: continue
             val text = SettingsLogic.cleanLabel(raw)
             if (text.length < 3 || !SettingsLogic.matchesText(q, text)) continue
-            if (seen.add(route + "|" + text.lowercase())) out.add(DeepHit(route, text))
+            if (seen.add(route + "|" + text.lowercase())) out.add(DeepHit(route, tab, text))
         }
     }
     // Short texts first: they are titles of settings, long ones are explanations
@@ -516,7 +527,7 @@ private fun deepSearch(q: String): List<DeepHit> {
 
 /** Settings found inside the pages, grouped under the name of their page. */
 @Composable
-private fun DeepResults(hits: List<DeepHit>, cards: List<CardData>, onOpen: (String) -> Unit) {
+private fun DeepResults(hits: List<DeepHit>, cards: List<CardData>, onOpen: (String, String?) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(scheme.surfaceContainer),
@@ -530,13 +541,13 @@ private fun DeepResults(hits: List<DeepHit>, cards: List<CardData>, onOpen: (Str
             }
             for (h in group.take(5)) {
                 Row(
-                    Modifier.fillMaxWidth().m3Clickable(onClick = { onOpen(route) }).padding(horizontal = 16.dp, vertical = 10.dp),
+                    Modifier.fillMaxWidth().m3Clickable(onClick = { onOpen(route, h.tab) }).padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(
-                        h.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
-                        maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(h.text, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        h.tab?.let { Text(tr("stab_$it"), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant) }
+                    }
                     Icon(Icons.Rounded.ChevronRight, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                 }
             }

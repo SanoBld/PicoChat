@@ -239,7 +239,9 @@ private fun InstalledTab(onDiscover: () -> Unit) {
                     logo = makerLogo(m.info.id) ?: m.provider.logo,
                     badge = { CloudProviderLogo(m.provider, color = it) },
                 ) {
-                    Icon(Icons.Rounded.Cloud, null, Modifier.padding(horizontal = 12.dp).size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    IconButton(onClick = { CloudStore.removeModel(m.account.id, m.info.id) }) {
+                        Icon(Icons.Rounded.DeleteOutline, tr("cst_remove"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
                 }
             }
             if (online.isEmpty() && files.isEmpty()) item(key = "none") { M3EmptyState(Icons.Rounded.Palette, tr("no_results")) }

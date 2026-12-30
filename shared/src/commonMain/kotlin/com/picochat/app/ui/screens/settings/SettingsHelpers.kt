@@ -1,5 +1,6 @@
 package com.picochat.app.ui.screens.settings
 
+import com.picochat.app.l10n.tr
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -591,27 +592,46 @@ fun SettingsPageFrame(
     actionCount: Int = 0,
     /** Null when the page is a tab: there is nothing to go back to. */
     onBack: (() -> Unit)? = { nav.pop() },
+    /** The id of a page of [SettingsTabs] whose tabs stay under the title, with the tab on screen. */
+    tabs: String? = null,
+    tab: androidx.compose.runtime.MutableState<String>? = null,
     content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
 ) {
     com.picochat.app.ui.components.PageScaffold(title = title, onBack = onBack, actions = actions, actionCount = actionCount) { pad ->
-        // Whole width scrolls (mouse wheel anywhere), content stays at a readable width on big screens
-        androidx.compose.foundation.layout.Box(
-            Modifier
-                .fillMaxSize()
-                .padding(pad)
-                .verticalScroll(rememberScrollState()),
-            contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+        androidx.compose.foundation.layout.Column(
+            Modifier.fillMaxSize().padding(pad),
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
         ) {
-            Column(
-                Modifier
-                    .widthIn(max = 760.dp)
-                    .fillMaxWidth()
-                    .padding(20.dp)
-                    .padding(bottom = com.picochat.app.ui.navigation.LocalBottomBarSpace.current)
-                    .navigationBarsPadding(),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-                content = content,
-            )
+            if (tabs != null && tab != null) {
+                val ids = SettingsTabs.pages.getValue(tabs)
+                com.picochat.app.ui.components.M3FilterGroup(
+                    options = ids,
+                    selected = tab.value,
+                    onSelected = { tab.value = it },
+                    label = { tr("stab_$it") },
+                    modifier = Modifier.widthIn(max = 760.dp).padding(vertical = 8.dp),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 20.dp),
+                )
+            }
+            // Each tab starts at its top
+            androidx.compose.runtime.key(tab?.value) {
+                // Whole width scrolls (mouse wheel anywhere), content stays at a readable width on big screens
+                androidx.compose.foundation.layout.Box(
+                    Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                    contentAlignment = androidx.compose.ui.Alignment.TopCenter,
+                ) {
+                    Column(
+                        Modifier
+                            .widthIn(max = 760.dp)
+                            .fillMaxWidth()
+                            .padding(20.dp)
+                            .padding(bottom = com.picochat.app.ui.navigation.LocalBottomBarSpace.current)
+                            .navigationBarsPadding(),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        content = content,
+                    )
+                }
+            }
         }
     }
 }

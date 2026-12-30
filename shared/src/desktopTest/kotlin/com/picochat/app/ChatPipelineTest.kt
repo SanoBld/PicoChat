@@ -9,6 +9,7 @@ import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.domain.Attachment
 import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.NetGate
@@ -127,6 +128,23 @@ class ChatPipelineTest {
     private fun sent(i: Int = requests.lastIndex) = requests[i].at("messages").list().map { it.at("role").text() to it.at("content").text().orEmpty() }
 
     @Test
+    fun aChatOfAProjectGetsWhatTheProjectHolds() = runBlocking {
+        val project = ProjectStore.create("Lycée")
+        ProjectStore.update(project.id) { it.copy(instructions = "Always answer in one line.") }
+        ProjectStore.addText(project.id, "notes.txt", "Mathematics: 15 out of 20.")
+        ChatStore.importChat(chat.copy(projectId = project.id))
+        say("What is my mathematics grade?")
+        val system = sent().first().second
+        assertTrue("Lycée" in system && "Always answer in one line." in system, system)
+        assertTrue("[notes.txt]" in system && "15 out of 20" in system, system)
+        // A fact told in the project stays in the project
+        say("remember that I am in the final year")
+        assertEquals(listOf("I am in the final year"), ProjectStore.get(project.id)!!.memory)
+        assertTrue(MemoryStore.facts().isEmpty())
+        ProjectStore.clear()
+    }
+
+    @Test
     fun answerIsStreamedAndSaved() = runBlocking {
         val a = say("Bonjour")
         assertEquals("Hello there", a.text)
@@ -135,6 +153,34 @@ class ChatPipelineTest {
         assertEquals("system", sent().first().first)
         assertTrue("test-model" in sent().first().second)
         assertEquals("user" to "Bonjour", sent().last())
+    }
+
+    @Test
+    fun settingsAreChangedByTheAppAndCanBeAskedAbout() = runBlocking {
+        Prefs.webAuto.set(true)
+        val a = say("active le truc pour enlever la recherche sur internet", web = null)
+        assertTrue(requests.isEmpty())
+        assertFalse(Prefs.webAuto.value || Prefs.webSearch.value)
+        assertEquals("setting", a.cards.single().cardType)
+        assertTrue(a.text.isNotEmpty() && !a.failed)
+        assertTrue("web" !in say("qu'est-ce que tu as changé ?").text.lowercase().substringBefore(':'))
+        assertTrue(requests.isEmpty())
+        say("turn on web search")
+        say("annule")
+        assertFalse(Prefs.webAuto.value || Prefs.webSearch.value)
+        // The model is told what was done, and why, when the person asks.
+        say("pourquoi as-tu fait ça ?")
+        assertTrue("turn on web search" in sent().last().second || sent().any { "turn on web search" in it.second })
+    }
+
+    @Test
+    fun theAppStaysQuietWhenToldSo() = runBlocking {
+        Prefs.sayActions.set(false)
+        val a = say("active le noir pur")
+        assertTrue(Prefs.pureBlack.value && a.text.isEmpty() && !a.failed)
+        say("annule")
+        assertFalse(Prefs.pureBlack.value)
+        assertTrue(requests.isEmpty())
     }
 
     @Test

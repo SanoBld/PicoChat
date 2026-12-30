@@ -37,6 +37,9 @@ class ChatToolsTest {
             "Quel est le prix du Galaxy S25 Ultra ?", "Il faut au minimum 3 oeufs", "Mets au minimum 3 oeufs dans la recette", "C'est quoi le mode max ?",
             "What is deep research?", "the maximum speed of a car", "Quelle est la puissance maximale d'une prise", "un ultra trail en montagne",
         )) assertNull(AutoCommands.effort(t), t)
+        for (t in listOf("mon lave-vaisselle en mode éco consomme combien", "passe mon iPhone en mode normal", "le mode max de ma clim est bruyant")) {
+            assertNull(AutoCommands.effort(t), t)
+        }
         assertEquals(Effort.ULTRA, AutoCommands.effort("passe en mode ultra"))
         assertEquals(Effort.ULTRA, AutoCommands.effort("Fais une recherche approfondie sur les volcans"))
         assertEquals(Effort.MAX, AutoCommands.effort("mets au max et explique la relativité"))
