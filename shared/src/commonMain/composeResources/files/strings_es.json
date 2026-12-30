@@ -1084,5 +1084,22 @@
   "assist_no_model": "Primero necesito una IA. Elige una en PicoChat.",
   "vm_mic_on": "Micrófono",
   "vm_mic_off": "Silenciado",
-  "vm_write": "Escribir"
+  "vm_write": "Escribir",
+  "stab_answers": "Respuestas",
+  "stab_talk": "Chat",
+  "stab_advanced": "Avanzado",
+  "stab_colors": "Colores",
+  "stab_text": "Texto",
+  "stab_interface": "Interfaz",
+  "stab_devices": "Equipos",
+  "stab_content": "Contenido",
+  "stab_network": "Red",
+  "stab_accounts": "Cuentas",
+  "stab_context": "Contexto",
+  "stab_triggers": "Activación",
+  "stab_display": "Pantalla",
+  "stab_contents": "Ocupado",
+  "stab_clean": "Limpieza",
+  "stab_assistant": "Asistente",
+  "stab_voice": "Voz"
 }

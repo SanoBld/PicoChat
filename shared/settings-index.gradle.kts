@@ -2,6 +2,7 @@
 // added later is found by the search with no extra work. A page file maps to its route through the
 // page function SettingsPages.open pushes, its file name, or a "// settings-search: <route>" line.
 // Keys read by tr() are written "tr:key", the others are keys of the tx() tables.
+// What follows a "// settings-tab: <id>" line is on that sub-tab of the page ("-": on none): "route#tab".
 val settingsIndexDir = layout.buildDirectory.dir("generated/settingsindex")
 val screensDir = file("src/commonMain/kotlin/com/picochat/app/ui/screens")
 val stringsFile = file("src/commonMain/kotlin/com/picochat/app/core/Strings.kt")
@@ -30,14 +31,24 @@ tasks.register("generateSettingsIndex") {
                 ?: pageRoute.entries.firstOrNull { Regex("fun ${it.key}\\(").containsMatchIn(text) }?.value
                 ?: pageRoute.entries.filter { f.name.startsWith(it.key.removeSuffix("Page")) }.maxByOrNull { it.key.length }?.value
                 ?: continue
-            val keys = byRoute.getOrPut(route) { linkedSetOf() }
-            Regex("""\b(tx|tr)\("([a-zA-Z0-9_]+)"""").findAll(text).forEach { m ->
+            // The file cut at its tab markers: the text before the first one belongs to no tab
+            val marker = Regex("""// settings-tab: (\S+)""")
+            val tabs = listOf("-") + marker.findAll(text).map { it.groupValues[1] }.toList()
+            text.split(marker).zip(tabs).forEach { (part, tab) ->
+            val keys = byRoute.getOrPut(if (tab == "-") route else "$route#$tab") { linkedSetOf() }
+            Regex("""\b(tx|tr)\("([a-zA-Z0-9_]+)"""").findAll(part).forEach { m ->
                 val k = m.groupValues[2]
                 if (!noise.containsMatchIn(k)) keys.add(if (m.groupValues[1] == "tr") "tr:$k" else "tx_" + k.lowercase())
             }
-            Regex("""\bL\.(\w+)\b(?!\s*\()""").findAll(text).forEach { m ->
+            // A switch built from one key: its title is "key", its explanation "key_sub"
+            Regex("""\bswitchRow\([^,()]+, "([a-zA-Z0-9_]+)"""").findAll(part).forEach { m ->
+                keys.add("tr:${m.groupValues[1]}")
+                keys.add("tr:${m.groupValues[1]}_sub")
+            }
+            Regex("""\bL\.(\w+)\b(?!\s*\()""").findAll(part).forEach { m ->
                 val k = lKeys[m.groupValues[1]] ?: return@forEach
                 if (!noise.containsMatchIn(m.groupValues[1].lowercase()) && !noise.containsMatchIn(k)) keys.add(k)
+            }
             }
         }
         val code = StringBuilder("package com.picochat.app.ui.screens.settings\n\n")

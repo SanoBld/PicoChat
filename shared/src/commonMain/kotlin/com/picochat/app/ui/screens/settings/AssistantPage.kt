@@ -2,6 +2,7 @@
 // Ported from Flutter: lib/screens/settings/assistant_page.dart
 package com.picochat.app.ui.screens.settings
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,7 +43,7 @@ import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.navigation.NavController
 
 @Composable
-fun AssistantPage(nav: NavController) {
+fun AssistantPage(nav: NavController, tab: MutableState<String> = remember { SettingsTabs.start("assistant") }) {
     val installed by ModelManager.installed.collectAsState()
     val accounts by CloudStore.accounts.collectAsState()
     val cloud = if (Prefs.cloudEnabled.value && accounts.isNotEmpty()) CloudStore.chatModels() else emptyList()
@@ -55,50 +56,54 @@ fun AssistantPage(nav: NavController) {
     val visible by AppVisibility.visible.collectAsState()
     val held = remember(visible) { AssistantRole.held() }
 
-    SettingsPageFrame(nav, tr("set_assistant")) {
-        if (AssistantRole.supported) {
-            SettingsSection(tr("as_role"), footer = tr("as_role_foot")) {
+    SettingsPageFrame(nav, tr("set_assistant"), tabs = "assistant", tab = tab) {
+        // settings-tab: assistant
+        if (tab.value == "assistant") {
+            if (AssistantRole.supported) {
+                SettingsSection(tr("as_role"), footer = tr("as_role_foot")) {
+                    row {
+                        SettingTile(
+                            title = tr(if (held) "as_role_on" else "as_role_off"),
+                            icon = if (held) Icons.Rounded.CheckCircle else Icons.Rounded.Assistant,
+                            subtitle = tr(if (held) "as_role_on_sub" else "as_role_off_sub"),
+                            trailing = {
+                                M3LabelButton(
+                                    tr(if (held) "as_role_change" else "as_role_choose"), AssistantRole::openSettings,
+                                    kind = if (held) M3ButtonKind.Tonal else M3ButtonKind.Filled, height = 40.dp,
+                                )
+                            },
+                        )
+                    }
+                }
+            }
+            SettingsSection(tr("cs_assistant")) {
                 row {
-                    SettingTile(
-                        title = tr(if (held) "as_role_on" else "as_role_off"),
-                        icon = if (held) Icons.Rounded.CheckCircle else Icons.Rounded.Assistant,
-                        subtitle = tr(if (held) "as_role_on_sub" else "as_role_off_sub"),
-                        trailing = {
-                            M3LabelButton(
-                                tr(if (held) "as_role_change" else "as_role_choose"), AssistantRole::openSettings,
-                                kind = if (held) M3ButtonKind.Tonal else M3ButtonKind.Filled, height = 40.dp,
-                            )
-                        },
+                    SettingSwitchRow(
+                        Icons.Rounded.RecordVoiceOver, tr("as_talk"), Prefs.assistTalk.value, { Prefs.assistTalk.set(it) },
+                        subtitle = tr("as_talk_sub"),
+                    )
+                }
+                row {
+                    SettingChoiceRow(
+                        Icons.Rounded.Assistant, tr("cs_assist_model"), options,
+                        // A model that was deleted since: the assistant uses the one of the app.
+                        value = if (options.any { it.id == chosen }) chosen else "",
+                        onChanged = { Prefs.assistModel.set(it) },
+                        description = tr("cs_assist_model_sub"),
                     )
                 }
             }
-        }
-        SettingsSection(tr("cs_assistant")) {
-            row {
-                SettingSwitchRow(
-                    Icons.Rounded.RecordVoiceOver, tr("as_talk"), Prefs.assistTalk.value, { Prefs.assistTalk.set(it) },
-                    subtitle = tr("as_talk_sub"),
-                )
+            SettingsSection(tr("as_howto")) {
+                (1..3).forEach { n -> row { Step(n, tr("as_s$n")) } }
             }
-            row {
-                SettingChoiceRow(
-                    Icons.Rounded.Assistant, tr("cs_assist_model"), options,
-                    // A model that was deleted since: the assistant uses the one of the app.
-                    value = if (options.any { it.id == chosen }) chosen else "",
-                    onChanged = { Prefs.assistModel.set(it) },
-                    description = tr("cs_assist_model_sub"),
-                )
+            SettingsSection(tr("set_assistant")) {
+                row { SettingTile(title = tr("as_lens_t"), icon = Icons.Rounded.Gesture, subtitle = tr("as_lens_s")) }
+                row { SettingTile(title = tr("as_lock_t"), icon = Icons.Rounded.Lock, subtitle = tr("as_lock_s")) }
+                row { SettingTile(title = tr("as_hist_t"), icon = Icons.Rounded.History, subtitle = tr("as_hist_s")) }
             }
         }
-        SettingsSection(tr("as_howto")) {
-            (1..3).forEach { n -> row { Step(n, tr("as_s$n")) } }
-        }
-        SettingsSection(tr("voice_section")) { voiceModelsRows(voice) }
-        SettingsSection(tr("set_assistant")) {
-            row { SettingTile(title = tr("as_lens_t"), icon = Icons.Rounded.Gesture, subtitle = tr("as_lens_s")) }
-            row { SettingTile(title = tr("as_lock_t"), icon = Icons.Rounded.Lock, subtitle = tr("as_lock_s")) }
-            row { SettingTile(title = tr("as_hist_t"), icon = Icons.Rounded.History, subtitle = tr("as_hist_s")) }
-        }
+        // settings-tab: voice
+        if (tab.value == "voice") SettingsSection(tr("voice_section")) { voiceModelsRows(voice) }
     }
 }
 

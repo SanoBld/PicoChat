@@ -1,5 +1,6 @@
 package com.picochat.app.ui.screens.settings
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.animation.animateColorAsState
 import com.picochat.app.core.M3Haptic
 import com.picochat.app.ui.theme.m3Clickable
@@ -93,7 +94,7 @@ private fun onColor(c: Color): Color = if (c.luminance() < 0.5f) Color.White els
 /** Text, icon, theme, colours and everything else about how the app looks. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AppearancePage(nav: NavController) {
+fun AppearancePage(nav: NavController, tab: MutableState<String> = remember { SettingsTabs.start("appearance") }) {
     val settings = AppContainer.instance.settings
     val scope = rememberCoroutineScope()
     val scheme = MaterialTheme.colorScheme
@@ -125,289 +126,297 @@ fun AppearancePage(nav: NavController) {
     val isCustomAccent = accent.startsWith("#") || SettingsAccentOptions.none { it.key == accent }
     val isDarkNow = scheme.surface.luminance() < 0.5f
 
-    SettingsPageFrame(nav, L.settingsAppearance) {
-        // Interface and shapes each open their own page
-        AppearanceSubPageLinks(nav)
-
-        // ── Text ─────────────────────────────────────────────────────────────
-        SettingsSection(tx("txt_sec")) {
-            row {
-                SettingSliderRow(
-                    icon = Icons.Rounded.FormatSize,
-                    title = tx("txt_size"),
-                    valueLabel = "${(scaleDraft * 100).roundToInt()} %",
-                    value = scaleDraft,
-                    min = 0.8f,
-                    max = 1.5f,
-                    divisions = 14,
-                    onChanged = { scaleDraft = it },
-                    onChangeEnd = { settings.put(Prefs.textScale, it.toDouble()) },
-                )
-            }
-            row {
-                val options = FontCatalog.options.map { o ->
-                    ChoiceOption(o.key, if (o.key.isEmpty()) tx("txt_font_def") else o.label)
-                } + if (customName.isNotEmpty()) listOf(ChoiceOption(CustomFontStore.FAMILY, customName)) else emptyList()
-                SettingChoiceRow(
-                    icon = Icons.Rounded.FontDownload,
-                    title = tx("txt_font"),
-                    options = options,
-                    value = appFont,
-                    onChanged = { settings.put(Prefs.appFont, it) },
-                    fontFamilyFor = { key -> FontCatalog.familyFor(key, customFamily) },
-                )
-            }
-            row {
-                SettingTile(
-                    title = tx("font_import"),
-                    icon = Icons.Rounded.UploadFile,
-                    subtitle = tx("font_import_s"),
-                    onClick = {
-                        scope.launch {
-                            val file = FilePick.open(listOf("ttf", "otf")).firstOrNull() ?: return@launch
-                            val err = CustomFontStore.import(settings, file.bytes(), file.name)
-                            if (err == null) settings.put(Prefs.appFont, CustomFontStore.FAMILY)
-                            else M3Overlay.toast(tx("font_bad"), M3Haptic.Error)
-                        }
-                    },
-                )
-            }
-            if (customName.isNotEmpty()) {
+    SettingsPageFrame(nav, L.settingsAppearance, tabs = "appearance", tab = tab) {
+        // settings-tab: colors
+        if (tab.value == "colors") {
+            // ── Theme ────────────────────────────────────────────────────────────
+            SettingsSection(L.settingsTheme) {
                 row {
-                    SettingTile(
-                        title = tx("font_remove"),
-                        icon = Icons.Rounded.DeleteOutline,
-                        onClick = { CustomFontStore.remove(settings) },
+                    SettingChoiceRow(
+                        icon = Icons.Rounded.Contrast,
+                        title = L.settingsTheme,
+                        options = listOf(
+                            ChoiceOption("system", L.settingsThemeAuto),
+                            ChoiceOption("light", L.settingsThemeLight),
+                            ChoiceOption("dark", L.settingsThemeDark),
+                        ),
+                        value = SettingsLogic.themeKey(theme),
+                        onChanged = { settings.put(Prefs.themeMode, it) },
+                    )
+                }
+                row {
+                    SettingSwitchRow(
+                        Icons.Rounded.PhoneAndroid, L.apOledTitle, oled,
+                        if (theme == "light") null else ({ v -> settings.put(Prefs.pureBlack, v) }),
+                        modifier = Modifier.alpha(if (theme == "light") 0.4f else 1f),
+                        subtitle = L.apOledPureBlack,
                     )
                 }
             }
-        }
 
-        // ── Theme ────────────────────────────────────────────────────────────
-        SettingsSection(L.settingsTheme) {
-            row {
-                SettingChoiceRow(
-                    icon = Icons.Rounded.Contrast,
-                    title = L.settingsTheme,
-                    options = listOf(
-                        ChoiceOption("system", L.settingsThemeAuto),
-                        ChoiceOption("light", L.settingsThemeLight),
-                        ChoiceOption("dark", L.settingsThemeDark),
-                    ),
-                    value = SettingsLogic.themeKey(theme),
-                    onChanged = { settings.put(Prefs.themeMode, it) },
-                )
+            SettingsSection(tx("ap_harmony_title")) {
+                row {
+                    // One row; the styles open in a bubble menu with a little bounce (Metrolist style),
+                    // each with a preview of its colours
+                    var open by remember { mutableStateOf(false) }
+                    Box {
+                        val cur = buildAppScheme(accentColor, isDarkNow, harmony)
+                        SettingTile(
+                            title = tx("ap_harmony_title"),
+                            subtitle = tx("ap_harmony_${harmony}_sub"),
+                            leading = { PaletteDots(cur) },
+                            trailing = {
+                                // The menu opens right under this pill
+                                Box {
+                                    Text(
+                                        tx("ap_harmony_$harmony"),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = scheme.onSecondaryContainer,
+                                        modifier = Modifier.clip(RoundedCornerShape(50)).background(scheme.secondaryContainer)
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                    )
+                                    com.picochat.app.ui.components.M3BubbleMenu(
+                                        expanded = open,
+                                        onDismiss = { open = false },
+                                        options = HarmonyKeys,
+                                        selected = harmony,
+                                        onSelect = { settings.put(Prefs.colorHarmony, it) },
+                                        label = { tx("ap_harmony_$it") },
+                                        icon = { key -> PaletteDots(buildAppScheme(accentColor, isDarkNow, key)) },
+                                    )
+                                }
+                            },
+                            onClick = { open = true },
+                        )
+                    }
+                }
             }
-            row {
-                SettingSwitchRow(
-                    Icons.Rounded.PhoneAndroid, L.apOledTitle, oled,
-                    if (theme == "light") null else ({ v -> settings.put(Prefs.pureBlack, v) }),
-                    modifier = Modifier.alpha(if (theme == "light") 0.4f else 1f),
-                    subtitle = L.apOledPureBlack,
-                )
-            }
-        }
 
-        SettingsSection(tx("ap_harmony_title")) {
-            row {
-                // One row; the styles open in a bubble menu with a little bounce (Metrolist style),
-                // each with a preview of its colours
-                var open by remember { mutableStateOf(false) }
-                Box {
-                    val cur = buildAppScheme(accentColor, isDarkNow, harmony)
-                    SettingTile(
-                        title = tx("ap_harmony_title"),
-                        subtitle = tx("ap_harmony_${harmony}_sub"),
-                        leading = { PaletteDots(cur) },
-                        trailing = {
-                            // The menu opens right under this pill
-                            Box {
+            // ── Accent colour ────────────────────────────────────────────────────
+            SettingsSection(L.settingsAccentColor) {
+                row {
+                    Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Palette, null, tint = scheme.primary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(L.settingsAccentColor, style = text.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            if (autoAccent) {
+                                Spacer(Modifier.width(8.dp))
                                 Text(
-                                    tx("ap_harmony_$harmony"),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = scheme.onSecondaryContainer,
-                                    modifier = Modifier.clip(RoundedCornerShape(50)).background(scheme.secondaryContainer)
-                                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                                )
-                                com.picochat.app.ui.components.M3BubbleMenu(
-                                    expanded = open,
-                                    onDismiss = { open = false },
-                                    options = HarmonyKeys,
-                                    selected = harmony,
-                                    onSelect = { settings.put(Prefs.colorHarmony, it) },
-                                    label = { tx("ap_harmony_$it") },
-                                    icon = { key -> PaletteDots(buildAppScheme(accentColor, isDarkNow, key)) },
+                                    L.settingsAccentAuto,
+                                    style = text.labelSmall,
+                                    color = scheme.onSurfaceVariant,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(scheme.surfaceContainerHighest)
+                                        .border(1.dp, scheme.outlineVariant, RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp),
                                 )
                             }
-                        },
-                        onClick = { open = true },
-                    )
-                }
-            }
-        }
-
-        // ── Accent colour ────────────────────────────────────────────────────
-        SettingsSection(L.settingsAccentColor) {
-            row {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.Palette, null, tint = scheme.primary, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(L.settingsAccentColor, style = text.bodyMedium, fontWeight = FontWeight.SemiBold)
-                        if (autoAccent) {
-                            Spacer(Modifier.width(8.dp))
-                            Text(
-                                L.settingsAccentAuto,
-                                style = text.labelSmall,
-                                color = scheme.onSurfaceVariant,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .background(scheme.surfaceContainerHighest)
-                                    .border(1.dp, scheme.outlineVariant, RoundedCornerShape(12.dp))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
                         }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    FlowRow(
-                        modifier = Modifier.alpha(if (autoAccent) 0.35f else 1f),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        for (opt in SettingsAccentOptions) {
-                            val sel = accent == opt.key
-                            val ringColor by animateColorAsState(if (sel) scheme.onSurface else Color.Transparent, label = "accRing")
+                        Spacer(Modifier.height(12.dp))
+                        FlowRow(
+                            modifier = Modifier.alpha(if (autoAccent) 0.35f else 1f),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            for (opt in SettingsAccentOptions) {
+                                val sel = accent == opt.key
+                                val ringColor by animateColorAsState(if (sel) scheme.onSurface else Color.Transparent, label = "accRing")
+                                Box(
+                                    Modifier
+                                        .size(36.dp)
+                                        .then(if (sel) Modifier.shadow(6.dp, CircleShape, spotColor = opt.color) else Modifier)
+                                        .clip(CircleShape)
+                                        .background(opt.color)
+                                        .border(2.5.dp, ringColor, CircleShape)
+                                        .m3Clickable(onClick = { settings.put(Prefs.accent, opt.key) }, enabled = !autoAccent),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    if (sel) Icon(Icons.Rounded.Check, tx(opt.labelKey), tint = onColor(opt.color), modifier = Modifier.size(18.dp))
+                                }
+                            }
                             Box(
                                 Modifier
                                     .size(36.dp)
-                                    .then(if (sel) Modifier.shadow(6.dp, CircleShape, spotColor = opt.color) else Modifier)
                                     .clip(CircleShape)
-                                    .background(opt.color)
-                                    .border(2.5.dp, ringColor, CircleShape)
-                                    .m3Clickable(onClick = { settings.put(Prefs.accent, opt.key) }, enabled = !autoAccent),
+                                    .background(if (isCustomAccent) accentColor else Color.Transparent)
+                                    .border(
+                                        if (isCustomAccent) 2.5.dp else 1.5.dp,
+                                        if (isCustomAccent) scheme.onSurface else scheme.outlineVariant,
+                                        CircleShape,
+                                    )
+                                    .m3Clickable(onClick = { dialog = "accent" }, enabled = !autoAccent),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                if (sel) Icon(Icons.Rounded.Check, tx(opt.labelKey), tint = onColor(opt.color), modifier = Modifier.size(18.dp))
+                                Icon(
+                                    Icons.Rounded.Colorize, L.apCustomColorTooltip,
+                                    tint = if (isCustomAccent) onColor(accentColor) else scheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
                             }
                         }
-                        Box(
-                            Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .background(if (isCustomAccent) accentColor else Color.Transparent)
-                                .border(
-                                    if (isCustomAccent) 2.5.dp else 1.5.dp,
-                                    if (isCustomAccent) scheme.onSurface else scheme.outlineVariant,
-                                    CircleShape,
-                                )
-                                .m3Clickable(onClick = { dialog = "accent" }, enabled = !autoAccent),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Icon(
-                                Icons.Rounded.Colorize, L.apCustomColorTooltip,
-                                tint = if (isCustomAccent) onColor(accentColor) else scheme.onSurfaceVariant,
-                                modifier = Modifier.size(18.dp),
-                            )
+                        if (isCustomAccent && !autoAccent) {
+                            Spacer(Modifier.height(10.dp))
+                            HexRow(accentColor, 18.dp) { dialog = "accent" }
                         }
-                    }
-                    if (isCustomAccent && !autoAccent) {
-                        Spacer(Modifier.height(10.dp))
-                        HexRow(accentColor, 18.dp) { dialog = "accent" }
                     }
                 }
             }
-        }
 
-        SettingsSection(L.settingsDayNightAccent) {
-            val a = if (autoAccent) 0.3f else 1f
-            row {
-                SettingSwitchRow(
-                    Icons.Rounded.Brightness4, L.settingsDayNightAccentToggle, useDayNight,
-                    if (autoAccent) null else ({ v -> settings.put(Prefs.useDayNightAccent, v) }),
-                    modifier = Modifier.alpha(a),
-                    subtitle = L.settingsDayNightAccentToggleSub,
-                )
-            }
-            if (useDayNight) {
-                row {
-                    Column(Modifier.fillMaxWidth().alpha(a).padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 10.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.DarkMode, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
-                            Spacer(Modifier.width(12.dp))
-                            Text(L.settingsDayNightAccentDark, style = text.bodyMedium, modifier = Modifier.weight(1f))
-                            Box(
-                                Modifier
-                                    .size(28.dp)
-                                    .m3Clickable(onClick = { dialog = "dark" }, enabled = !autoAccent)
-                                    .clip(CircleShape)
-                                    .background(darkAccentColor)
-                                    .border(1.dp, scheme.outlineVariant, CircleShape),
-                            )
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(
-                            colorToHex(darkAccentColor),
-                            style = text.bodySmall,
-                            fontFamily = FontFamily.Monospace,
-                            color = scheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 32.dp),
-                        )
-                    }
-                }
+            SettingsSection(L.settingsDayNightAccent) {
+                val a = if (autoAccent) 0.3f else 1f
                 row {
                     SettingSwitchRow(
-                        Icons.Rounded.Schedule, L.settingsDayNightUseHours, useHours,
-                        if (autoAccent) null else ({ v -> settings.put(Prefs.dayNightUseHours, v) }),
+                        Icons.Rounded.Brightness4, L.settingsDayNightAccentToggle, useDayNight,
+                        if (autoAccent) null else ({ v -> settings.put(Prefs.useDayNightAccent, v) }),
                         modifier = Modifier.alpha(a),
-                        subtitle = L.settingsDayNightUseHoursSub,
+                        subtitle = L.settingsDayNightAccentToggleSub,
                     )
                 }
-                if (useHours) {
+                if (useDayNight) {
                     row {
-                        SettingTile(
-                            title = L.settingsDayNightDayStart,
-                            icon = Icons.Rounded.WbSunny,
-                            modifier = Modifier.alpha(a),
-                            trailing = { TextButton(onClick = { if (!autoAccent) dialog = "dayStart" }) { Text(hourLabel(dayStart)) } },
-                            onClick = if (autoAccent) null else ({ dialog = "dayStart" }),
-                        )
+                        Column(Modifier.fillMaxWidth().alpha(a).padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 10.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Rounded.DarkMode, null, tint = scheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+                                Spacer(Modifier.width(12.dp))
+                                Text(L.settingsDayNightAccentDark, style = text.bodyMedium, modifier = Modifier.weight(1f))
+                                Box(
+                                    Modifier
+                                        .size(28.dp)
+                                        .m3Clickable(onClick = { dialog = "dark" }, enabled = !autoAccent)
+                                        .clip(CircleShape)
+                                        .background(darkAccentColor)
+                                        .border(1.dp, scheme.outlineVariant, CircleShape),
+                                )
+                            }
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                colorToHex(darkAccentColor),
+                                style = text.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = scheme.onSurfaceVariant,
+                                modifier = Modifier.padding(start = 32.dp),
+                            )
+                        }
                     }
                     row {
-                        SettingTile(
-                            title = L.settingsDayNightNightStart,
-                            icon = Icons.Rounded.NightlightRound,
+                        SettingSwitchRow(
+                            Icons.Rounded.Schedule, L.settingsDayNightUseHours, useHours,
+                            if (autoAccent) null else ({ v -> settings.put(Prefs.dayNightUseHours, v) }),
                             modifier = Modifier.alpha(a),
-                            trailing = { TextButton(onClick = { if (!autoAccent) dialog = "nightStart" }) { Text(hourLabel(nightStart)) } },
-                            onClick = if (autoAccent) null else ({ dialog = "nightStart" }),
+                            subtitle = L.settingsDayNightUseHoursSub,
+                        )
+                    }
+                    if (useHours) {
+                        row {
+                            SettingTile(
+                                title = L.settingsDayNightDayStart,
+                                icon = Icons.Rounded.WbSunny,
+                                modifier = Modifier.alpha(a),
+                                trailing = { TextButton(onClick = { if (!autoAccent) dialog = "dayStart" }) { Text(hourLabel(dayStart)) } },
+                                onClick = if (autoAccent) null else ({ dialog = "dayStart" }),
+                            )
+                        }
+                        row {
+                            SettingTile(
+                                title = L.settingsDayNightNightStart,
+                                icon = Icons.Rounded.NightlightRound,
+                                modifier = Modifier.alpha(a),
+                                trailing = { TextButton(onClick = { if (!autoAccent) dialog = "nightStart" }) { Text(hourLabel(nightStart)) } },
+                                onClick = if (autoAccent) null else ({ dialog = "nightStart" }),
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (PlatformCaps.dynamicColor) {
+                SettingsSection(L.settingsDynamicColor) {
+                    row {
+                        SettingSwitchRow(
+                            Icons.Rounded.Colorize, L.settingsMaterialYou, useDynamic,
+                            { v -> settings.put(Prefs.dynamicColor, v) },
+                            subtitle = if (PlatformCaps.name == "desktop") tx("my_desktop_s") else L.settingsMaterialYouSub,
                         )
                     }
                 }
             }
         }
+        // settings-tab: text
+        if (tab.value == "text") {
+            // ── Text ─────────────────────────────────────────────────────────────
+            SettingsSection(tx("txt_sec")) {
+                row {
+                    SettingSliderRow(
+                        icon = Icons.Rounded.FormatSize,
+                        title = tx("txt_size"),
+                        valueLabel = "${(scaleDraft * 100).roundToInt()} %",
+                        value = scaleDraft,
+                        min = 0.8f,
+                        max = 1.5f,
+                        divisions = 14,
+                        onChanged = { scaleDraft = it },
+                        onChangeEnd = { settings.put(Prefs.textScale, it.toDouble()) },
+                    )
+                }
+                row {
+                    val options = FontCatalog.options.map { o ->
+                        ChoiceOption(o.key, if (o.key.isEmpty()) tx("txt_font_def") else o.label)
+                    } + if (customName.isNotEmpty()) listOf(ChoiceOption(CustomFontStore.FAMILY, customName)) else emptyList()
+                    SettingChoiceRow(
+                        icon = Icons.Rounded.FontDownload,
+                        title = tx("txt_font"),
+                        options = options,
+                        value = appFont,
+                        onChanged = { settings.put(Prefs.appFont, it) },
+                        fontFamilyFor = { key -> FontCatalog.familyFor(key, customFamily) },
+                    )
+                }
+                row {
+                    SettingTile(
+                        title = tx("font_import"),
+                        icon = Icons.Rounded.UploadFile,
+                        subtitle = tx("font_import_s"),
+                        onClick = {
+                            scope.launch {
+                                val file = FilePick.open(listOf("ttf", "otf")).firstOrNull() ?: return@launch
+                                val err = CustomFontStore.import(settings, file.bytes(), file.name)
+                                if (err == null) settings.put(Prefs.appFont, CustomFontStore.FAMILY)
+                                else M3Overlay.toast(tx("font_bad"), M3Haptic.Error)
+                            }
+                        },
+                    )
+                }
+                if (customName.isNotEmpty()) {
+                    row {
+                        SettingTile(
+                            title = tx("font_remove"),
+                            icon = Icons.Rounded.DeleteOutline,
+                            onClick = { CustomFontStore.remove(settings) },
+                        )
+                    }
+                }
+            }
+        }
+        // settings-tab: interface
+        if (tab.value == "interface") {
+            AppearanceShapeSections()
+            AppearanceInterfaceSections()
 
-        if (PlatformCaps.dynamicColor) {
-            SettingsSection(L.settingsDynamicColor) {
+            // ── PicoChat's own style settings ────────────────────────────────────
+            SettingsSection(tr("nav_chats")) {
                 row {
                     SettingSwitchRow(
-                        Icons.Rounded.Colorize, L.settingsMaterialYou, useDynamic,
-                        { v -> settings.put(Prefs.dynamicColor, v) },
-                        subtitle = if (PlatformCaps.name == "desktop") tx("my_desktop_s") else L.settingsMaterialYouSub,
+                        Icons.Rounded.ChatBubble, tr("ap_shapes"), boxed,
+                        { v -> settings.put(Prefs.boxedAnswers, v) },
+                        subtitle = tr("ap_shapes_sub"),
                     )
                 }
             }
         }
-
-        // ── PicoChat's own style settings ────────────────────────────────────
-        SettingsSection(tr("nav_chats")) {
-            row {
-                SettingSwitchRow(
-                    Icons.Rounded.ChatBubble, tr("ap_shapes"), boxed,
-                    { v -> settings.put(Prefs.boxedAnswers, v) },
-                    subtitle = tr("ap_shapes_sub"),
-                )
-            }
-        }
+        // settings-tab: -
     }
 
     when (dialog) {

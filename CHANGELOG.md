@@ -4,6 +4,7 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 
 ## v0.1.0
 
+- The big settings pages (chat, appearance, sync, cloud AI, battery saver, storage, assistant) are cut into sub-tabs. On a computer, the pages that open keep the side menu visible.
 - Faster local AI: a conversation goes on from what the model already read instead of reading everything again, the engine uses the instructions of your exact processor and its fast cores only, and the graphics card when there is one (Vulkan on Windows and Linux, Metal on Apple silicon). What does not fit in its memory stays on the processor.
 - Less memory and battery: the conversation takes half the memory when it matters, the model leaves the memory after 10 minutes without a question or when the phone runs short, and nothing is redrawn for no reason.
 - Smaller apps, and files that nothing uses any more are deleted at startup.

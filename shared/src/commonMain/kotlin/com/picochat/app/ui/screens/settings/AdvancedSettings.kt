@@ -1,5 +1,6 @@
 // Fine tuning of the local models. Only shown when the person asks for it: every value has a default that suits most models.
 // settings-search: chat
+// settings-tab: advanced
 package com.picochat.app.ui.screens.settings
 
 import androidx.compose.foundation.layout.Arrangement

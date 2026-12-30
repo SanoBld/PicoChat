@@ -1084,5 +1084,22 @@
   "assist_no_model": "Ich brauche zuerst eine KI. Wähle eine in PicoChat.",
   "vm_mic_on": "Mikrofon",
   "vm_mic_off": "Stumm",
-  "vm_write": "Schreiben"
+  "vm_write": "Schreiben",
+  "stab_answers": "Antworten",
+  "stab_talk": "Chat",
+  "stab_advanced": "Erweitert",
+  "stab_colors": "Farben",
+  "stab_text": "Text",
+  "stab_interface": "Oberfläche",
+  "stab_devices": "Geräte",
+  "stab_content": "Inhalt",
+  "stab_network": "Netzwerk",
+  "stab_accounts": "Konten",
+  "stab_context": "Kontext",
+  "stab_triggers": "Aktivieren",
+  "stab_display": "Anzeige",
+  "stab_contents": "Belegt",
+  "stab_clean": "Aufräumen",
+  "stab_assistant": "Assistent",
+  "stab_voice": "Stimme"
 }

@@ -2,6 +2,7 @@
 // Ported from Flutter: lib/screens/settings/cloud_page.dart
 package com.picochat.app.ui.screens.settings
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -123,24 +124,28 @@ internal fun describe(m: CloudModelInfo): List<String> = listOfNotNull(
 // ── Main page ────────────────────────────────────────────────────────────────
 
 @Composable
-fun CloudPage(nav: NavController) {
+fun CloudPage(nav: NavController, tab: MutableState<String> = remember { SettingsTabs.start("cloud") }) {
     val accounts by CloudStore.accounts.collectAsState()
     var asking by remember { mutableStateOf(false) }
     var adding by remember { mutableStateOf(false) }
     val on = Prefs.cloudEnabled.value
 
-    SettingsPageFrame(nav, tr("cloud_title")) {
-        SettingsNote(Icons.Rounded.Info, tr("cloud_info"), tone = 1)
-        SettingsSection(tr("cloud_title")) {
-            row {
-                SettingSwitchRow(
-                    Icons.Rounded.Cloud, tr("cloud_enable"), on,
-                    { if (it) asking = true else Prefs.cloudEnabled.set(false) },
-                    subtitle = tr("cloud_enable_sub"),
-                )
+    SettingsPageFrame(nav, tr("cloud_title"), tabs = "cloud".takeIf { on }, tab = tab) {
+        // Off: only the switch, without tabs
+        // settings-tab: accounts
+        if (!on || tab.value == "accounts") {
+            SettingsNote(Icons.Rounded.Info, tr("cloud_info"), tone = 1)
+            SettingsSection(tr("cloud_title")) {
+                row {
+                    SettingSwitchRow(
+                        Icons.Rounded.Cloud, tr("cloud_enable"), on,
+                        { if (it) asking = true else Prefs.cloudEnabled.set(false) },
+                        subtitle = tr("cloud_enable_sub"),
+                    )
+                }
             }
         }
-        if (on) {
+        if (on && tab.value == "accounts") {
             SettingsSection(tr("cloud_accounts"), footer = if (accounts.isEmpty()) tr("cloud_no_accounts") else null) {
                 accounts.forEach { a ->
                     row {
@@ -158,6 +163,9 @@ fun CloudPage(nav: NavController) {
                 }
                 row { SettingActionRow(Icons.Rounded.Add, tr("cloud_add"), onClick = { adding = true }) }
             }
+        }
+        // settings-tab: context
+        if (on && tab.value == "context") {
             SettingsSection(tr("cloud_ctx"), footer = tr("cloud_ctx_info")) {
                 row { ContextSwitch(Icons.Rounded.Psychology, "memory", Prefs.cloudCtxMemory) }
                 row { ContextSwitch(Icons.Rounded.Schedule, "time", Prefs.cloudCtxTime) }
@@ -240,6 +248,7 @@ private fun ProviderSheet(onDismiss: () -> Unit, onPick: (CloudProvider) -> Unit
 
 // ── One account ──────────────────────────────────────────────────────────────
 
+// settings-tab: -
 @Composable
 fun CloudAccountPage(nav: NavController, accountId: String) {
     val scope = rememberCoroutineScope()

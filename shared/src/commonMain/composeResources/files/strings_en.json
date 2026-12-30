@@ -1084,5 +1084,22 @@
   "assist_no_model": "I need an AI first. Pick one in PicoChat.",
   "vm_mic_on": "Mic",
   "vm_mic_off": "Mic off",
-  "vm_write": "Type"
+  "vm_write": "Type",
+  "stab_answers": "Answers",
+  "stab_talk": "Chat",
+  "stab_advanced": "Advanced",
+  "stab_colors": "Colours",
+  "stab_text": "Text",
+  "stab_interface": "Interface",
+  "stab_devices": "Devices",
+  "stab_content": "Content",
+  "stab_network": "Network",
+  "stab_accounts": "Accounts",
+  "stab_context": "Context",
+  "stab_triggers": "Activation",
+  "stab_display": "Display",
+  "stab_contents": "Used",
+  "stab_clean": "Clean up",
+  "stab_assistant": "Assistant",
+  "stab_voice": "Voice"
 }
