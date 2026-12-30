@@ -1,5 +1,5 @@
 // "Cloud" tab of the model store: everything the connected providers offer for the person's own keys.
-// Add a model to its account, or use it for the chats.
+// Add a model to its account, take it away, or use it for the chats. Services are added and removed here too.
 // Ported from Flutter: lib/screens/cloud_store_tab.dart
 package com.picochat.app.ui.screens.models
 
@@ -21,10 +21,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.CloudOff
-import androidx.compose.material.icons.rounded.Done
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -32,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +58,7 @@ import com.picochat.app.ui.components.CardTool
 import com.picochat.app.ui.components.LogoBadge
 import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3CircleButton
+import com.picochat.app.ui.components.M3DialogButtons
 import com.picochat.app.ui.components.M3EmptyState
 import com.picochat.app.ui.components.M3FilterGroup
 import com.picochat.app.ui.components.M3LabelButton
@@ -62,8 +66,11 @@ import com.picochat.app.ui.components.M3PressCard
 import com.picochat.app.ui.components.M3WavyCircle
 import com.picochat.app.ui.components.makerLogo
 import com.picochat.app.ui.navigation.NavController
+import com.picochat.app.ui.screens.settings.CloudAccountPage
 import com.picochat.app.ui.screens.settings.CloudPage
 import com.picochat.app.ui.screens.settings.CloudProviderLogo
+import com.picochat.app.ui.screens.settings.ProviderSheet
+import com.picochat.app.ui.screens.settings.addCloudAccount
 import com.picochat.app.ui.screens.settings.logo
 import com.picochat.app.ui.screens.settings.shortTokens
 import kotlinx.coroutines.CancellationException
@@ -90,7 +97,9 @@ fun CloudStoreTab(nav: NavController, modifier: Modifier = Modifier) {
     val t = MaterialTheme.typography
     val scope = rememberCoroutineScope()
     val all by CloudStore.accounts.collectAsState()
-    val accounts = all.filter { it.ready }
+    val accounts = all
+    var adding by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<CloudAccount?>(null) }
     val lists = remember { mutableStateMapOf<String, Listing>() }
     var filter by remember { mutableStateOf("all") }
     var only by remember { mutableStateOf<String?>(null) } // one account, or null = all
@@ -108,15 +117,14 @@ fun CloudStoreTab(nav: NavController, modifier: Modifier = Modifier) {
     }
 
     // Ask again when an account appears or when its key or address changes, not when a model is added.
-    accounts.forEach { a -> LaunchedEffect(a.id, a.apiKey, a.effectiveBaseUrl) { load(a) } }
+    accounts.filter { it.ready }.forEach { a -> key(a.id) { LaunchedEffect(a.apiKey, a.effectiveBaseUrl) { load(a) } } }
 
     if (accounts.isEmpty()) {
         Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             M3EmptyState(Icons.Rounded.CloudOff, tr("cst_none"))
-            M3LabelButton(tr("cst_add_account"), { openCloud(nav) }, icon = Icons.Rounded.Add)
+            M3LabelButton(tr("cst_add_account"), { adding = true }, icon = Icons.Rounded.Add)
         }
-        return
-    }
+    } else
     LazyColumn(
         modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, top = 4.dp, end = 16.dp, bottom = 24.dp),
@@ -150,19 +158,59 @@ fun CloudStoreTab(nav: NavController, modifier: Modifier = Modifier) {
                 Row(Modifier.padding(start = 4.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     CloudProviderLogo(a.provider, size = 20.dp)
                     Text(a.name, Modifier.weight(1f), style = t.titleMedium, fontWeight = FontWeight.ExtraBold)
-                    CardTool(Icons.Rounded.Refresh, tr("cst_refresh")) { scope.launch { load(a) } }
+                    if (a.ready) CardTool(Icons.Rounded.Refresh, tr("cst_refresh")) { scope.launch { load(a) } }
+                    CardTool(Icons.Rounded.DeleteOutline, tr("cloud_remove")) { removing = a }
                 }
             }
-            val listing = lists[a.id]
-            val models = listing?.models
+            if (!a.ready) {
+                item("key:${a.id}") {
+                    M3LabelButton(
+                        tr("cloud_key_missing_short"), { nav.push("settings_cloud_account:${a.id}") { n -> CloudAccountPage(n, a.id) } },
+                        kind = M3ButtonKind.Tonal, icon = Icons.Rounded.Key, height = 40.dp,
+                    )
+                }
+            }
+            val listing = lists[a.id].takeIf { a.ready }
+            val offered = listing?.models.orEmpty()
+            // A model typed by hand, or one the service no longer lists, stays here so it can be taken away.
+            val models = offered + a.models.filter { m -> offered.none { it.id == m.id } }
             when {
+                !a.ready -> Unit
                 listing?.error != null -> item("error:${a.id}") { Text(listing.error, Modifier.padding(4.dp), style = t.bodyMedium, color = s.error) }
-                models == null -> item("wait:${a.id}") {
+                listing?.models == null -> item("wait:${a.id}") {
                     Box(Modifier.fillMaxWidth().padding(20.dp), contentAlignment = Alignment.Center) { M3WavyCircle() }
                 }
-                else -> items(models.filter { keep(filter, a, it) }, key = { "${a.id}/${it.id}" }) { StoreModel(a, it, Modifier.animateItem()) }
             }
+            items(models.filter { keep(filter, a, it) }, key = { "${a.id}/${it.id}" }) { StoreModel(a, it, Modifier.animateItem()) }
         }
+        item("add") {
+            M3LabelButton(tr("cst_add_account"), { adding = true }, Modifier.padding(top = 12.dp), kind = M3ButtonKind.Tonal, icon = Icons.Rounded.Add)
+        }
+    }
+
+    if (adding) {
+        ProviderSheet(onDismiss = { adding = false }) { p ->
+            adding = false
+            addCloudAccount(nav, p)
+        }
+    }
+    removing?.let { a ->
+        AlertDialog(
+            onDismissRequest = { removing = null },
+            title = { Text(tr("cloud_remove_q")) },
+            text = { Text(tr("cloud_remove_body")) },
+            confirmButton = {
+                M3DialogButtons(
+                    tr("cancel"), { removing = null },
+                    tr("delete"), {
+                        removing = null
+                        lists.remove(a.id)
+                        CloudStore.remove(a.id)
+                    },
+                    destructive = true,
+                )
+            },
+        )
     }
 }
 
@@ -189,13 +237,9 @@ private fun StoreModel(a: CloudAccount, m: CloudModelInfo, modifier: Modifier) {
             when {
                 Prefs.activeCloud.value == id -> Icon(Icons.Rounded.CheckCircle, tr("in_use"), tint = s.primary)
                 added && !m.imageOnly -> M3LabelButton(tr("cst_use"), { CloudStore.select(id) }, kind = M3ButtonKind.Tonal, height = 40.dp)
-                added -> Icon(Icons.Rounded.Done, tr("cst_added"), tint = s.onSurfaceVariant)
-                else -> M3CircleButton(
-                    Icons.Rounded.Add,
-                    onTap = { CloudStore.accountById(a.id)?.let { CloudStore.save(it.copy(models = it.models + m)) } },
-                    tooltip = tr("cst_add"),
-                )
+                !added && a.ready -> M3CircleButton(Icons.Rounded.Add, onTap = { CloudStore.addModel(a.id, m) }, tooltip = tr("cst_add"))
             }
+            if (added) CardTool(Icons.Rounded.DeleteOutline, tr("cst_remove")) { CloudStore.removeModel(a.id, m.id) }
         }
     }
 }

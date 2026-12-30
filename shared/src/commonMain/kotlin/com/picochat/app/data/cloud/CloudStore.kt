@@ -94,6 +94,16 @@ object CloudStore {
         write()
     }
 
+    fun addModel(accountId: String, model: CloudModelInfo) {
+        val a = accountById(accountId) ?: return
+        if (a.models.none { it.id == model.id }) save(a.copy(models = a.models + model))
+    }
+
+    fun removeModel(accountId: String, modelId: String) {
+        val a = accountById(accountId) ?: return
+        save(a.copy(models = a.models.filterNot { it.id == modelId }))
+    }
+
     fun remove(accountId: String) {
         _accounts.update { list -> list.filterNot { it.id == accountId } }
         dropDeadSelection(accountId)

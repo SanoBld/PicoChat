@@ -681,6 +681,7 @@
  "cst_tab": "Cloud",
  "cst_none": "No cloud account ready. Add an API key (Claude, Gemini, ChatGPT…) to see every model it offers.",
  "cst_add_account": "Add an account",
+ "cst_remove": "Remove",
  "cst_refresh": "Refresh",
  "cst_use": "Use",
  "cst_add": "Add",

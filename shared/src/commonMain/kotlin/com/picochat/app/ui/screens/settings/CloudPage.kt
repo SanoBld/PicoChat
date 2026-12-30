@@ -198,9 +198,7 @@ fun CloudPage(nav: NavController) {
     if (adding) {
         ProviderSheet(onDismiss = { adding = false }) { p ->
             adding = false
-            val account = CloudAccount(provider = p)
-            CloudStore.save(account)
-            nav.push("settings_cloud_account:${account.id}") { n -> CloudAccountPage(n, account.id) }
+            addCloudAccount(nav, p)
         }
     }
 }
@@ -209,9 +207,16 @@ fun CloudPage(nav: NavController) {
 private fun ContextSwitch(icon: ImageVector, key: String, pref: BoolPref) =
     SettingSwitchRow(icon, tr("cloud_ctx_$key"), pref.value, { pref.set(it) }, subtitle = tr("cloud_ctx_${key}_sub"))
 
+/** A new account of [p], opened so that its key can be typed. */
+internal fun addCloudAccount(nav: NavController, p: CloudProvider) {
+    val account = CloudAccount(provider = p)
+    CloudStore.save(account)
+    nav.push("settings_cloud_account:${account.id}") { n -> CloudAccountPage(n, account.id) }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun ProviderSheet(onDismiss: () -> Unit, onPick: (CloudProvider) -> Unit) {
+internal fun ProviderSheet(onDismiss: () -> Unit, onPick: (CloudProvider) -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
