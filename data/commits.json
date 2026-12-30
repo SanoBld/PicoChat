@@ -1,6 +1,15 @@
 {
-  "updated": "2026-12-30T19:43:32Z",
+  "updated": "2026-12-30T19:59:15Z",
   "commits": [
+    {
+      "sha": "f901276693814e5763ea4f5151ab2e94d4bf9f03",
+      "message": "test: the refused web search test no longer waits for ever (#56)\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQ2KxbWqyfhtbVrTVk",
+      "date": "2026-12-30T19:58:56Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/f901276693814e5763ea4f5151ab2e94d4bf9f03",
+      "tags": []
+    },
     {
       "sha": "dacb5ca480743961b17723c97133f21c2570c68b",
       "message": "feat: better answers, native features, Android voice mode, keyboard fix and LastStats' latest style (#55)\n\nReplaces #50, #51, #52, #53 and #54.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQ2KxbWqyfhtbVrTVk",
