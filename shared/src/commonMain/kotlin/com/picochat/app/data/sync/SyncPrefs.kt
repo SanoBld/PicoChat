@@ -81,6 +81,7 @@ object SyncPrefs {
         "pc_stream" to "streamResponses",
         "pc_auto_title" to "autoTitle",
         "pc_auto_cmd" to "autoCommands",
+        "pc_say_actions" to "sayActions",
         "pc_search_engine" to "searchEngine",
         "pc_reasoning" to "reasoningMode",
         "pc_show_steps" to "showSteps",

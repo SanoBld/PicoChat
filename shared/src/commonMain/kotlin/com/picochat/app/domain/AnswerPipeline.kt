@@ -63,6 +63,8 @@ internal class AnswerRequest(
     val web: Boolean = false,
     /** Setting changed by the app because the message asked for it. */
     val command: String? = null,
+    /** What the app answered or did about its own settings. */
+    val settings: SettingsCommands.Result? = null,
     /** Memory changes made by the app for this message. */
     val memories: List<String> = emptyList(),
     /** Web pages of the answer being written again: their text is still with the question. */
@@ -111,6 +113,8 @@ internal class AnswerPipeline(
 ) {
     private val cloud = (model as? AnswerModel.Cloud)?.model
     private val painter = cloud?.let(CloudStore::painterFor)
+    /** Every message: one answered by a card alone has no text, and still says what was done. */
+    private val done = history
     private var history = history.map(::withCard).filterNot { it.role == ChatRole.SYSTEM || it.failed || (it.text.isBlank() && it.images.isEmpty()) }
     private val userMessage = history.last { it.role == ChatRole.USER }
     private val question = userMessage.text
@@ -337,15 +341,25 @@ internal class AnswerPipeline(
             step("step_write")
             return stream(scope, webUsed = true).also { finish() }
         }
+        request.settings?.let { done ->
+            edit { it.copy(cards = it.cards + done.cards) }
+            // Nothing else is asked: the app answers alone, at once, without loading the model.
+            if (!done.rest) return edit { it.copy(text = done.text, memories = request.memories) }
+        }
         step("step_analyze", if (question.length > 120) question.take(120) + "…" else question)
-        request.command?.let {
+        listOfNotNull(request.command, request.settings?.changes?.ifEmpty { null }).joinToString(" · ").ifEmpty { null }?.let {
             step("step_command", it)
             note(
                 "App action",
                 "The app just did this because the user asked: $it. " +
-                    "Confirm it in one short sentence, then answer the rest of the request if there is one.",
+                    if (Prefs.sayActions.value) {
+                        "Confirm it in one short sentence, then answer the rest of the request if there is one."
+                    } else {
+                        "Do not mention it, only answer the rest of the request."
+                    },
             )
         }
+        addActions()
         addFiles()
         if (addCard() && !request.spoken) return // a single calculation is answered by the calculator only
         addDeviceData()
@@ -377,6 +391,16 @@ internal class AnswerPipeline(
     }
 
     // ---- What the model gets
+
+    private fun addActions() {
+        if (request.query.isEmpty() || !ActionLog.isAsked(question)) return
+        val log = ActionLog.of(done.takeWhile { it.id != userMessage.id })
+        note(
+            "What the app did earlier in this chat",
+            log.ifEmpty { "Nothing besides writing answers: no search, no setting changed." } +
+                "\nAnswer from this list only, and give the request as the reason.",
+        )
+    }
 
     private fun addFiles() {
         if (request.files.isEmpty()) return

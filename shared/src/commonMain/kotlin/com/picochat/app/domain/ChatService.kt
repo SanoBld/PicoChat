@@ -117,6 +117,7 @@ object ChatService {
             files = files,
             web = web ?: wantsWeb(clean, conv.messages, with),
             command = AutoCommands.apply(clean),
+            settings = if (files.isEmpty()) SettingsCommands.run(clean, conv.messages) else null,
             memories = if (Prefs.memoryEnabled.value) memoryCommands(clean, with) else emptyList(),
             spoken = spoken,
         )
@@ -155,6 +156,7 @@ object ChatService {
                 query = user.text,
                 files = attachmentsOf(user),
                 web = web ?: wantsWeb(user.text, messages.take(at), with),
+                settings = if (user.files.isEmpty()) SettingsCommands.run(user.text, messages.take(at), old) else null,
                 versions = AnswerVersions.before(old),
             )
         } else {

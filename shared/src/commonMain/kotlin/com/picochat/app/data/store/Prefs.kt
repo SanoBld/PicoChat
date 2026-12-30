@@ -231,6 +231,8 @@ object Prefs {
     /** Web pages read for one answer (0 = no limit). */
     val webMaxSources = auto(IntPref("webMaxSources", 8))
     val autoCommands = reg(BoolPref("autoCommands", true))
+    /** The chat says what the app changed for a message. The person can always ask. */
+    val sayActions = reg(BoolPref("sayActions", true))
     val locationEnabled = reg(BoolPref("locationEnabled", false))
     val cityManual = reg(StringPref("cityManual", ""))
     val contextTime = reg(BoolPref("contextTime", true))
@@ -362,7 +364,7 @@ object Prefs {
         resetAdvanced()
         listOf(
             streamResponses, followUps, autoCommands, reasoningMode, unlimited, showSteps, stepsOpen, autoSpeak,
-            webSearch, webAuto, webAsk, webMaxSources, searchEngine, autoTitle, sendOnEnter, devMode, assistModel,
+            webSearch, webAuto, webAsk, webMaxSources, sayActions, searchEngine, autoTitle, sendOnEnter, devMode, assistModel,
         ).forEach { it.resetToDefault() }
     }
 

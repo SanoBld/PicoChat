@@ -147,7 +147,9 @@ object CorePrompt {
     private const val APP_HELP =
         "About the app, if the question is about it. Paperclip, drag and drop or Ctrl+V: attach files. Globe: search the web. Microphone: dictate. " +
             "Waves: talk with the voice. Tune: power and answer options. \"/\" in the message field: ready-made prompts. Under a question: edit it. Under an answer: copy, " +
-            "read aloud, write again, and more. Tabs: Home, Chats, Models (download or switch the AI), Memory (what the AI remembers, instructions), Settings."
+            "read aloud, write again, and more. Tabs: Home, Chats, Models (download or switch the AI), Memory (what the AI remembers, instructions), Settings. " +
+        "The app itself changes or shows a setting when the user writes it, like \"turn off web search\" or \"where is the theme\"; " +
+        "it also says what it changed, and \"undo\" puts it back."
 
     private fun identity(cloud: CloudModel?): String = if (cloud != null) {
         "You are Pico, the assistant of the PicoChat app. This answer comes from the cloud model \"${cloud.displayName}\", chosen by the user: " +

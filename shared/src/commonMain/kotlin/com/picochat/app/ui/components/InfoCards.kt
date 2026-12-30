@@ -123,7 +123,7 @@ fun InfoCard(
     onRoute: suspend (points: List<Pair<Double, Double>>, mode: String) -> JsonObject? = ::routeThrough,
 ) {
     val type = data.text("type")
-    if (type !in setOf("weather", "score", "calc", "map", "genimg")) return
+    if (type !in setOf("weather", "score", "calc", "map", "genimg", "setting")) return
     FadeSlideIn(modifier.padding(bottom = 10.dp)) {
         when (type) {
             "weather" -> WeatherCard(data)
@@ -131,6 +131,7 @@ fun InfoCard(
             "calc" -> CalcCard(data)
             "map" -> MapCard(data, onChange, onRoute)
             "genimg" -> GeneratedImageCard(data) { onRetryImage(data) }
+            "setting" -> SettingCard(data.text("id"))
         }
     }
 }
