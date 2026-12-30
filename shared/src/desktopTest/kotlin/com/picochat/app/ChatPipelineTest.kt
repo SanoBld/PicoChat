@@ -174,6 +174,25 @@ class ChatPipelineTest {
     }
 
     @Test
+    fun theModelCannotClaimAChangeThatWasNotMade() = runBlocking {
+        reply = { listOf("Thème noir OLED ", "activé.") }
+        val a = say("active le noir OLED de mon téléviseur")
+        assertFalse(Prefs.pureBlack.value)
+        assertTrue("activé" !in a.text, a.text)
+        assertEquals("setting", a.cards.single().cardType)
+    }
+
+    @Test
+    fun theBlackThemeShowsAndCanBeUndone() = runBlocking {
+        Prefs.themeMode.set("light")
+        say("Active le thème noir OLED")
+        assertEquals(true to "dark", Prefs.pureBlack.value to Prefs.themeMode.value)
+        say("annule")
+        assertEquals(false to "light", Prefs.pureBlack.value to Prefs.themeMode.value)
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
     fun theAppStaysQuietWhenToldSo() = runBlocking {
         Prefs.sayActions.set(false)
         val a = say("active le noir pur")

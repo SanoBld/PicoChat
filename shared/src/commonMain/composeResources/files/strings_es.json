@@ -1182,5 +1182,7 @@
  "proj_tpl_work": "Trabajo",
  "proj_tpl_work_inst": "Responde de forma breve y profesional. Apóyate en los documentos del proyecto y di cuando algo no aparezca.",
  "proj_tpl_travel": "Viaje",
- "proj_tpl_travel_inst": "Me ayudas a preparar este viaje: itinerario, presupuesto y reservas. Ten en cuenta los documentos y mis gustos."
+ "proj_tpl_travel_inst": "Me ayudas a preparar este viaje: itinerario, presupuesto y reservas. Ten en cuenta los documentos y mis gustos.",
+  "set_ai_not_done": "No he cambiado ningún ajuste. Este es «{name}»: puedes cambiarlo tú.",
+  "set_ai_dark_too": "También he puesto el tema oscuro."
 }

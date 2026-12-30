@@ -1182,5 +1182,7 @@
  "proj_tpl_work": "Arbeit",
  "proj_tpl_work_inst": "Antworte kurz und professionell. Stütze dich auf die Projektdokumente und sage, wenn etwas nicht darin steht.",
  "proj_tpl_travel": "Reise",
- "proj_tpl_travel_inst": "Du hilfst mir, diese Reise zu planen: Route, Budget, Buchungen. Berücksichtige die Dokumente und meine Vorlieben."
+ "proj_tpl_travel_inst": "Du hilfst mir, diese Reise zu planen: Route, Budget, Buchungen. Berücksichtige die Dokumente und meine Vorlieben.",
+  "set_ai_not_done": "Ich habe keine Einstellung geändert. Hier ist „{name}“: Du kannst sie selbst ändern.",
+  "set_ai_dark_too": "Ich habe auch das dunkle Design eingeschaltet."
 }
