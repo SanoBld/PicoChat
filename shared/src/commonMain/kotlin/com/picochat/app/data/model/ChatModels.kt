@@ -67,4 +67,6 @@ data class Conversation(
     val instructions: String = "",
     /** Kept at the top of the list. */
     val pinned: Boolean = false,
+    /** The project the chat belongs to, "" = none (see ProjectStore). */
+    val projectId: String = "",
 )

@@ -81,6 +81,8 @@ import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.model.Conversation
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.store.ProjectStore
+import com.picochat.app.ui.screens.projects.openProject
 import com.picochat.app.domain.Attachment
 import com.picochat.app.domain.Attachments
 import com.picochat.app.domain.ChatService
@@ -111,7 +113,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** What a new chat starts with: text and files shared from another app, or the dictation. */
-class ChatStart(val draft: String = "", val dictate: Boolean = false, files: List<LocalFile> = emptyList()) {
+class ChatStart(val draft: String = "", val dictate: Boolean = false, files: List<LocalFile> = emptyList(), val projectId: String = "") {
     private var waiting = files
 
     /** The files, once: the screen can be drawn again with the same start. */
@@ -167,6 +169,10 @@ fun ChatScreen(
     }
     var files by remember(chatId) { mutableStateOf<List<Attachment>>(emptyList()) }
     val nav = currentNav()
+    val projects by ProjectStore.projects.collectFlowAsState()
+    // A chat of a project, started or about to be
+    val projectId = chat?.projectId ?: start?.projectId.orEmpty()
+    val project = projects.firstOrNull { it.id == projectId }
     /** Question being changed: its id, and what was in the field before. */
     var editing by remember(chatId) { mutableStateOf<Pair<String, String>?>(null) }
     var prompts by remember { mutableStateOf(false) }
@@ -186,7 +192,10 @@ fun ChatScreen(
     // Back and Escape leave the change of a question first, then the chat.
     PlatformBackHandler(editing != null) { cancelEdit() }
 
-    fun target(): String = chat?.id ?: ChatStore.create().id.also(onChatCreated)
+    fun target(): String = chat?.id ?: ChatStore.create().id.also { id ->
+        if (projectId.isNotEmpty()) ChatStore.update(id) { it.copy(projectId = projectId) }
+        onChatCreated(id)
+    }
 
     fun send(text: String = input.text) {
         val t = text.trim()
@@ -227,9 +236,10 @@ fun ChatScreen(
         val width = contentWidth(maxWidth)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             ChatBar(chat, onBack, onMenu, onNew, onOpenModels, onInstructions = { instructions = true })
+            if (project != null) ProjectLine("${project.icon} ${project.name}") { nav.openProject(project.id) }
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (chat == null || chat.messages.isEmpty()) {
-                    EmptyChat(canChat, onSuggest = { send(it) }, onOpenModels = onOpenModels)
+                    EmptyChat(canChat, onSuggest = { send(it) }, onOpenModels = onOpenModels, project = project)
                 } else {
                     MessageList(
                         chat, generating, busy, width,
@@ -320,6 +330,21 @@ private fun ChatBar(
         if (onNew != null) ToolButton(Icons.Rounded.EditNote, tr("new_chat"), onClick = onNew)
         if (started != null) ChatMenu(started, onInstructions)
     }
+}
+
+/** The project of the chat, under its bar: a press opens it. */
+@Composable
+private fun ProjectLine(label: String, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Text(
+        label,
+        Modifier.m3Clickable(onClick = onClick, shape = RoundedCornerShape(14.dp)).background(scheme.secondaryContainer, RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 4.dp).widthIn(max = 280.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = scheme.onSecondaryContainer,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /** What can be done with the whole chat. */

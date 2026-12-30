@@ -191,6 +191,22 @@ fun NavController.showChat(id: String) {
     }
 }
 
+/** A new chat as a page above the current one: back returns to the project it was started from. */
+internal fun NavController.newChatInPage(start: ChatStart) {
+    var created by mutableStateOf<String?>(null)
+    start.draft.takeIf { it.isNotEmpty() }?.let { ChatDrafts[null] = it }
+    push("chat:new:${start.projectId}") { nav ->
+        ChatScreen(
+            chatId = created,
+            onBack = { nav.pop() },
+            onOpenModels = { nav.selectTab(AppTab.Models) },
+            onChatCreated = { created = it },
+            onOpenChat = { nav.showChat(it) },
+            start = start,
+        )
+    }
+}
+
 /** Opens a chat as a page above the tabs. */
 private fun NavController.openChat(id: String) = push("chat:$id") { nav ->
     val chats by ChatStore.chats.collectAsState()

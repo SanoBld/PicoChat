@@ -5,6 +5,7 @@ import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.data.sync.SyncService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -31,6 +32,7 @@ object ResetManager {
         ModelManager.deleteAll()
         eraseChats()
         MemoryStore.clear()
+        ProjectStore.clear()
         CloudStore.clear()
         Prefs.resetAll()
         LocaleManager.apply("")

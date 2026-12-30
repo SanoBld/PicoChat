@@ -8,6 +8,7 @@ import com.picochat.app.data.model.Conversation
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.engine.GenerationOptions
 import com.picochat.app.engine.InferenceEngine
 import com.picochat.app.engine.createEngine
@@ -115,26 +116,30 @@ object ChatService {
         val request = AnswerRequest(
             query = clean,
             files = files,
-            web = web ?: wantsWeb(clean, conv.messages, with),
+            web = web ?: wantsWeb(clean, conv.messages, with, conv.projectId),
             command = AutoCommands.apply(clean),
             settings = if (files.isEmpty()) SettingsCommands.run(clean, conv.messages) else null,
-            memories = if (Prefs.memoryEnabled.value) memoryCommands(clean, with) else emptyList(),
+            memories = if (Prefs.memoryEnabled.value) memoryCommands(clean, with, conv.projectId) else emptyList(),
             spoken = spoken,
         )
         start(chatId, with, request, title = first && Prefs.autoTitle.value)
     }
 
-    private fun wantsWeb(text: String, previous: List<ChatMessage>, model: AnswerModel): Boolean {
+    private fun wantsWeb(text: String, previous: List<ChatMessage>, model: AnswerModel, projectId: String): Boolean {
+        // A project can keep the internet out, and its documents come before the web.
+        val project = ProjectStore.get(projectId)
+        if (project != null && (!project.web || ProjectKnowledge.answers(project, text))) return false
         val always = Prefs.webSearch.value
         return (always || Prefs.webAuto.value) && WebIntent.needsWeb(text, previous, small = model.isGuided, always = always, tiny = model.isSmall)
     }
 
     /** "Remember that..." and "forget that..." are done by the app: small models are unreliable. */
-    private fun memoryCommands(text: String, model: AnswerModel): List<String> = buildList {
+    private fun memoryCommands(text: String, model: AnswerModel, projectId: String): List<String> = buildList {
+        val inProject = ProjectStore.get(projectId) != null
         val asked = MemoryTags.rememberIntent(text)
         val facts = if (asked != null) listOf(asked) else if (model.isGuided) MemoryTags.personalFacts(text) else emptyList()
-        facts.forEach { if (MemoryStore.add(it)) add("+ $it") }
-        MemoryTags.forgetIntent(text)?.let { q -> MemoryStore.forget(q).forEach { add("− $it") } }
+        facts.forEach { if (if (inProject) ProjectStore.addFact(projectId, it) else MemoryStore.add(it)) add("+ $it") }
+        MemoryTags.forgetIntent(text)?.let { q -> (ProjectStore.forgetFacts(projectId, q) + MemoryStore.forget(q)).forEach { add("− $it") } }
     }
 
     /**
@@ -155,7 +160,7 @@ object ChatService {
             AnswerRequest(
                 query = user.text,
                 files = attachmentsOf(user),
-                web = web ?: wantsWeb(user.text, messages.take(at), with),
+                web = web ?: wantsWeb(user.text, messages.take(at), with, chat.projectId),
                 settings = if (user.files.isEmpty()) SettingsCommands.run(user.text, messages.take(at), old) else null,
                 versions = AnswerVersions.before(old),
             )
@@ -216,7 +221,7 @@ object ChatService {
         val at = from.messages.indexOfFirst { it.id == messageId }
         if (at < 0) return null
         val copy = Conversation(
-            title = from.title, autoTitle = false, modelId = from.modelId, instructions = from.instructions,
+            title = from.title, autoTitle = false, modelId = from.modelId, instructions = from.instructions, projectId = from.projectId,
             messages = from.messages.take(at + 1).map { it.copy(id = newId()) },
         )
         ChatStore.importChat(copy)

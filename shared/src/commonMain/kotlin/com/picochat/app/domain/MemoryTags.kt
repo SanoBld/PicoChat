@@ -43,7 +43,7 @@ object MemoryTags {
     }
 
     /** Runs the tags of an answer. Returns short lines for the chip: "+ fact", "− fact", "✎ old → new". */
-    fun harvest(answer: String, userText: String, hadFiles: Boolean): List<String> {
+    fun harvest(answer: String, userText: String, hadFiles: Boolean, save: (String) -> Boolean = MemoryStore::add): List<String> {
         val events = mutableListOf<String>()
         val found = old.findAll(answer).map { "memory" to it.groupValues[1] } +
             tag.findAll(answer).map { it.groupValues[1].lowercase() to it.groupValues[2] }
@@ -53,7 +53,7 @@ object MemoryTags {
             when (kind) {
                 "memory" -> {
                     val fromTask = hadFiles && fileLike.containsMatchIn(f)
-                    if (f.length <= 160 && !fromTask && !passing.containsMatchIn(f) && grounded(f, userText) && MemoryStore.add(f)) events += "+ $f"
+                    if (f.length <= 160 && !fromTask && !passing.containsMatchIn(f) && grounded(f, userText) && save(f)) events += "+ $f"
                 }
                 // Only when the person really asked to forget something.
                 "forget" -> if (askedToForget.containsMatchIn(userText)) MemoryStore.forget(f).forEach { events += "− $it" }

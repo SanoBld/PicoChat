@@ -6,6 +6,7 @@ import com.picochat.app.data.model.Conversation
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.data.store.updatedMillis
 import com.picochat.app.domain.BackgroundService
 import com.picochat.app.util.Disk
@@ -233,6 +234,8 @@ object SyncService {
         saveConfig()
         ChatStore.onLocal = ::onLocalChat
         ChatStore.onDeleted = ::onLocalDelete
+        ProjectStore.onLocal = ::onLocalProject
+        ProjectStore.onDeleted = ::onLocalDelete
         MemoryStore.onLocalChange = ::onLocalMemory
         Prefs.onChange = ::onLocalPref
         if (useful) scope.launch { start() }
@@ -792,6 +795,7 @@ object SyncService {
             "index" -> onIndex(p, m)
             "want" -> onWant(p, m)
             "chat" -> onChat(m)
+            "project" -> onProject(m)
             "live" -> onLive(m)
             "del" -> onDelete(m)
             "mem" -> if (wants(SyncCategory.MEMORY)) takeMemory(m, null)
@@ -818,6 +822,7 @@ object SyncService {
         if (gives(SyncCategory.CHATS)) {
             putJsonObject("chats") { ChatStore.chats.value.filter { it.messages.isNotEmpty() && recent(it.updatedMillis) }.forEach { put(it.id, it.updatedMillis) } }
             putJsonObject("tomb") { c.tombstones.forEach { (id, ts) -> put(id, ts) } }
+            putJsonObject("projects") { ProjectStore.projects.value.forEach { put(it.id, it.updatedMillis) } }
         }
         if (gives(SyncCategory.MEMORY)) put("mem", SyncData.memory())
         putJsonObject("prefs") {
@@ -843,6 +848,9 @@ object SyncService {
             val want = chats.filter { (id, e) ->
                 val ts = e.number()?.toLong() ?: 0L
                 recent(ts) && ts > (tombs[id] ?: 0L) && ts > (local[id] ?: 0L)
+            }.keys + m["projects"].obj().orEmpty().filter { (id, e) ->
+                val ts = e.number()?.toLong() ?: 0L
+                ts > (tombs[id] ?: 0L) && ts > (ProjectStore.get(id)?.updatedMillis ?: 0L)
             }.keys
             if (want.isNotEmpty()) {
                 send(p) {
@@ -860,6 +868,7 @@ object SyncService {
     private fun bury(id: String, ts: Long) {
         _config.update { c -> if (ts > (c.tombstones[id] ?: 0L)) c.copy(tombstones = c.tombstones + (id to ts)) else c }
         ChatStore.removeRemote(id, ts)
+        ProjectStore.removeRemote(id, ts)
     }
 
     private suspend fun takeMemory(memory: JsonObject, from: Peer?) {
@@ -900,6 +909,12 @@ object SyncService {
     private suspend fun onWant(p: Peer, m: JsonObject) {
         if (!gives(SyncCategory.CHATS)) return
         for (id in m["ids"].list().mapNotNull { it.text() }) {
+            ProjectStore.bundle(id)?.let { project ->
+                send(p) {
+                    put("t", "project")
+                    put("p", SyncData.encodeProject(project))
+                }
+            }
             val chat = ChatStore.get(id)?.takeIf { it.messages.isNotEmpty() } ?: continue
             send(p) {
                 put("t", "chat")
@@ -914,6 +929,28 @@ object SyncService {
         if (!wants(SyncCategory.CHATS)) return
         val chat = m["c"]?.let(SyncData::decodeChat) ?: return
         if ((_config.value.tombstones[chat.id] ?: 0L) < chat.updatedMillis) ChatStore.applyRemoteChat(chat)
+    }
+
+    private fun onProject(m: JsonObject) {
+        if (!wants(SyncCategory.CHATS)) return
+        val bundle = m["p"]?.let(SyncData::decodeProject) ?: return
+        if ((_config.value.tombstones[bundle.project.id] ?: 0L) < bundle.project.updatedMillis) ProjectStore.applyRemote(bundle)
+    }
+
+    private val projectJobs = mutableMapOf<String, Job>()
+
+    /** A project being written changes at each key: it is sent once it rests. */
+    private fun onLocalProject(id: String) {
+        if (!configured || !gives(SyncCategory.CHATS) || connectedCount == 0) return
+        projectJobs[id]?.cancel()
+        projectJobs[id] = scope.launch {
+            delay(1500.milliseconds)
+            val project = ProjectStore.bundle(id) ?: return@launch
+            broadcast {
+                put("t", "project")
+                put("p", SyncData.encodeProject(project))
+            }
+        }
     }
 
     private fun onLive(m: JsonObject) {
