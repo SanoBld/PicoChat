@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +36,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -248,7 +250,13 @@ fun M3SpinShape(
     }
 }
 
-/** A picture from a web address, in a Material You shape, with a loader and a small icon on failure. */
+/** First letters of the first two words of [name] ("Daft Punk" gives "DP"), empty when it has none. */
+fun initialsOf(name: String): String =
+    name.split(' ', '-', '_', '.', '/', '(', ')', '[', ']')
+        .mapNotNull { word -> word.firstOrNull { it.isLetterOrDigit() } }
+        .take(2).joinToString("").uppercase()
+
+/** A picture from a web address, in a Material You shape, with a loader and initials or a small icon on failure. */
 @Composable
 fun M3NetImage(
     url: String,
@@ -258,6 +266,8 @@ fun M3NetImage(
     fallback: (@Composable () -> Unit)? = null,
     /** A fixed shape instead of the one picked from [seed]. Never wrap this image in a second shape. */
     shapeIndex: Int? = null,
+    /** Name whose initials stand in for a missing picture. */
+    label: String? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val px = with(LocalDensity.current) { size.toPx() }.toInt().coerceAtLeast(64)
@@ -276,7 +286,11 @@ fun M3NetImage(
                     fallback()
                 } else {
                     Box(Modifier.size(size).background(scheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-                        Icon(
+                        val letters = initialsOf(label.orEmpty())
+                        if (letters.isNotEmpty()) {
+                            val fontSize = with(LocalDensity.current) { (size * 0.34f).toSp() }
+                            Text(letters, color = scheme.onSurfaceVariant, fontSize = fontSize, fontWeight = FontWeight.Black, maxLines = 1)
+                        } else Icon(
                             Icons.Rounded.Image,
                             contentDescription = null,
                             tint = scheme.onSurfaceVariant,

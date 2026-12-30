@@ -1,6 +1,7 @@
 package com.picochat.app.ui.screens.settings
 
 import androidx.compose.animation.animateColorAsState
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.ui.theme.m3Clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -166,7 +167,7 @@ fun AppearancePage(nav: NavController) {
                             val file = FilePick.open(listOf("ttf", "otf")).firstOrNull() ?: return@launch
                             val err = CustomFontStore.import(settings, file.bytes(), file.name)
                             if (err == null) settings.put(Prefs.appFont, CustomFontStore.FAMILY)
-                            else M3Overlay.toast(tx("font_bad"))
+                            else M3Overlay.toast(tx("font_bad"), M3Haptic.Error)
                         }
                     },
                 )

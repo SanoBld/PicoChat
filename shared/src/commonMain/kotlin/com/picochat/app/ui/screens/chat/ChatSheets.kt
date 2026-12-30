@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.data.model.formatBytes
 import com.picochat.app.domain.FileConvert
 import com.picochat.app.domain.FileOutput
@@ -182,7 +183,7 @@ private const val MAX_ROWS = 300
 private val GeneratedFile.type: String get() = name.substringAfterLast('.', "").lowercase()
 
 private suspend fun saveFile(f: GeneratedFile) {
-    if (FileOutput.save(f)) M3Overlay.toast(tr("file_saved"))
+    if (FileOutput.save(f)) M3Overlay.toast(tr("file_saved"), M3Haptic.Success)
 }
 
 /** A file of the answer: a press shows it, the button saves it. */

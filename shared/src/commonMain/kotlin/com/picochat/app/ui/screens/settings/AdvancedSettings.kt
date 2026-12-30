@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.dp
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.DeviceMemory
 import com.picochat.app.domain.ModelFit
@@ -147,7 +148,7 @@ internal fun AdvancedSettings(best: Tuned?) {
             row {
                 SettingActionRow(Icons.Rounded.RestartAlt, tr("adv_reset"), subtitle = tr("adv_reset_sub"), onClick = {
                     Prefs.resetAdvanced()
-                    M3Overlay.toast(tr("adv_reset_done"))
+                    M3Overlay.toast(tr("adv_reset_done"), M3Haptic.Success)
                 })
             }
         }

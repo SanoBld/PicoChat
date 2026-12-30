@@ -48,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.data.backup.BackupManager
 import com.picochat.app.data.store.DEFAULT_SYSTEM_PROMPT
 import com.picochat.app.data.store.MemoryStore
@@ -233,8 +234,8 @@ private fun InstructionsSheet(current: String, onDismiss: () -> Unit) {
 /** Reads a chat or a memory file and says how it went. Nothing is said when the person cancels. */
 private suspend fun importFile() {
     try {
-        if (BackupManager.importFile() != null) M3Overlay.toast(tr("imported"))
+        if (BackupManager.importFile() != null) M3Overlay.toast(tr("imported"), M3Haptic.Success)
     } catch (_: BackupManager.InvalidFile) {
-        M3Overlay.toast(tr("import_failed"))
+        M3Overlay.toast(tr("import_failed"), M3Haptic.Error)
     }
 }

@@ -15,11 +15,9 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
@@ -52,18 +50,17 @@ fun NetConsentHost() {
             }
         },
         confirmButton = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                M3DialogButtons(
-                    dismissLabel = tr("net_deny"),
-                    onDismiss = { NetGate.answer(false) },
-                    confirmLabel = tr("net_allow"),
-                    onConfirm = { NetGate.answer(true) },
-                )
-                TextButton(onClick = {
+            M3DialogButtons(
+                dismissLabel = tr("net_deny"),
+                onDismiss = { NetGate.answer(false) },
+                confirmLabel = tr("net_allow"),
+                onConfirm = { NetGate.answer(true) },
+                middleLabel = tr("net_always"),
+                onMiddle = {
                     Prefs.webAsk.set(false)
                     NetGate.answer(true)
-                }) { Text(tr("net_always")) }
-            }
+                },
+            )
         },
     )
 }

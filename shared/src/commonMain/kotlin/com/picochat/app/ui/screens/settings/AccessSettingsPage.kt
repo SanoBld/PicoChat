@@ -15,6 +15,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.core.AppVisibility
 import com.picochat.app.data.store.BoolPref
 import com.picochat.app.data.store.Prefs
@@ -55,7 +56,7 @@ private fun AccessSwitch(icon: ImageVector, key: String, pref: BoolPref, source:
             if (!v) pref.set(false) else scope.launch {
                 val granted = DeviceData.enable(source)
                 // Notifications are granted on a system screen: on until the person comes back and it is checked.
-                if (granted || source == PhoneSource.NOTIFICATIONS) pref.set(true) else M3Overlay.toast(tr("acc_denied"))
+                if (granted || source == PhoneSource.NOTIFICATIONS) pref.set(true) else M3Overlay.toast(tr("acc_denied"), M3Haptic.Error)
             }
         }),
     )
