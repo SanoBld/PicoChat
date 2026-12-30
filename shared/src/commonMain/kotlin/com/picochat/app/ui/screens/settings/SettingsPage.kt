@@ -101,6 +101,10 @@ val isMobileApp: Boolean get() = PlatformCaps.name == "android" || PlatformCaps.
 
 /** Opens one settings page above the tabs. */
 object SettingsPages {
+    /** The way to a page, in words: "Settings › Appearance › Interface". */
+    fun path(id: String, tab: String? = null): String =
+        listOfNotNull(tr("nav_settings"), buildCards().firstOrNull { it.id == id }?.title?.invoke(), tab?.let { tr("stab_$it") }).joinToString(" › ")
+
     /** [tab]: the sub-tab to show, for the pages of [SettingsTabs]. */
     fun open(nav: NavController, id: String, tab: String? = null) {
         // Kept with the page: coming back to it finds the same tab

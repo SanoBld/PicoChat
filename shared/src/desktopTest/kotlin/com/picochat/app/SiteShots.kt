@@ -229,6 +229,8 @@ class Stage(val width: Int, val height: Int, val density: Float, private val sta
 
     override fun close() {
         scene.close()
+        // What the app cancels only ends when its tasks run: it would still be listening in the next test.
+        while (true) (tasks.poll() ?: break).run()
     }
 
     companion object {

@@ -2,6 +2,7 @@ package com.picochat.app.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,7 +37,10 @@ internal fun SettingCard(id: String) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(Icons.Rounded.Settings, null, tint = s.primary)
-        Text(setting.title(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = s.onSurface)
+        Column(Modifier.weight(1f)) {
+            Text(setting.title(), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = s.onSurface)
+            Text(SettingsPages.path(setting.page, setting.tab), style = MaterialTheme.typography.bodySmall, color = s.onSurfaceVariant)
+        }
         TextButton(onClick = { SettingsPages.open(nav, setting.page, setting.tab) }) { Text(tr("set_ai_open")) }
         val get = setting.get
         val set = setting.set
