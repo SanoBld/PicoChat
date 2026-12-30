@@ -6,6 +6,7 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Campaign
@@ -115,6 +116,7 @@ fun ChatSettingsPage(nav: NavController, tab: MutableState<String> = remember { 
                 switchRow(Icons.Rounded.Stream, "cs_stream", Prefs.streamResponses)
                 switchRow(Icons.Rounded.Title, "cs_auto_title", Prefs.autoTitle)
                 switchRow(Icons.AutoMirrored.Rounded.KeyboardReturn, "cs_enter", Prefs.sendOnEnter)
+                row { SettingSwitchRow(Icons.AutoMirrored.Rounded.VolumeUp, tr("tools_auto_speak"), Prefs.autoSpeak.value, { Prefs.autoSpeak.set(it) }) }
             }
         }
         // settings-tab: advanced

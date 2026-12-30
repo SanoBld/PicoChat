@@ -37,7 +37,7 @@ internal fun SettingCard(id: String) {
     ) {
         Icon(Icons.Rounded.Settings, null, tint = s.primary)
         Text(setting.title(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold, color = s.onSurface)
-        TextButton(onClick = { SettingsPages.open(nav, setting.page) }) { Text(tr("set_ai_open")) }
+        TextButton(onClick = { SettingsPages.open(nav, setting.page, setting.tab) }) { Text(tr("set_ai_open")) }
         val get = setting.get
         val set = setting.set
         if (get != null && set != null) Switch(checked = get(), onCheckedChange = set)

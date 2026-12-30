@@ -174,6 +174,13 @@ class Stage(val width: Int, val height: Int, val density: Float, private val sta
         live(after)
     }
 
+    /** A sub-tab of a page: the same word can be a title of the page behind it. */
+    fun tapTab(text: String, after: Double = 1.0) {
+        val n = checkNotNull(nodes().lastOrNull { n -> n.boundsInWindow.width > 0 && n.words().any { it == text } }) { "\"$text\" is not on screen: ${texts()}" }
+        tapAt(n.boundsInWindow.center)
+        live(after)
+    }
+
     fun tapAt(at: Offset) {
         scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch)
         live(0.08)

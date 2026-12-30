@@ -3,8 +3,10 @@ package com.picochat.app
 import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.model.ChatRole
 import com.picochat.app.domain.ActionLog
+import com.picochat.app.domain.AppSettings
 import com.picochat.app.domain.SettingsCommands
 import com.picochat.app.domain.SettingsCommands.Action
+import com.picochat.app.ui.screens.settings.SettingsTabs
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -33,12 +35,20 @@ class SettingsCommandsTest {
             "où sont les clés API" to "${Action.SHOW} apikeys",
             "ne me dis plus ce que tu changes" to "${Action.OFF} sayActions",
             "dis-moi ce que tu fais" to "${Action.ON} sayActions",
+            "où est la liste des discussions" to "${Action.SHOW} panels",
+            "comment réduire la liste des discussions ?" to "${Action.SHOW} panels",
             "supprime toutes mes discussions" to "${Action.OFF} storage",
         )
         // Haptics only exist on phones.
         for ((text, expected) in cases.filterValues { "haptic" !in it }) {
             assertEquals(listOf(expected), read(text).takeLast(1), text)
         }
+    }
+
+    /** The Open button of the card must land where the setting is, not on the first sub-tab. */
+    @Test
+    fun everySettingNamesItsSubTab() {
+        for (s in AppSettings.all) assertTrue(SettingsTabs.pages[s.page]?.contains(s.tab) ?: (s.tab == null), "${s.id}: ${s.page} ${s.tab}")
     }
 
     @Test

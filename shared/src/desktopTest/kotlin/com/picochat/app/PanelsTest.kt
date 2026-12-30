@@ -67,12 +67,11 @@ class PanelsTest {
                 var down = 0
                 while (s.find("Apparence") == null && down++ < 6) s.swipe(-300f)
                 s.tap("Apparence", 2.0)
-                s.tap("Barre de navigation, disposition", 2.0)
+                s.tapTab("Interface", 2.0)
                 var tries = 0
                 while (s.find("Largeur de la liste") == null && tries++ < 6) s.swipe(-300f)
-                s.swipe(-250f)
-                assertNotNull(s.find("Largeur de la liste"))
                 shot("5-reglages")
+                assertNotNull(s.find("Largeur de la liste"))
             }
         } finally {
             chats.forEach(ChatStore::delete)
