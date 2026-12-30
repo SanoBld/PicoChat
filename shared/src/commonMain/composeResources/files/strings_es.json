@@ -681,6 +681,7 @@
  "cst_tab": "Nube",
  "cst_none": "Ninguna cuenta en la nube lista. Añade una clave API (Claude, Gemini, ChatGPT…) para ver todos sus modelos.",
  "cst_add_account": "Añadir cuenta",
+ "cst_remove": "Quitar",
  "cst_refresh": "Actualizar",
  "cst_use": "Usar",
  "cst_add": "Añadir",
