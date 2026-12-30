@@ -18,6 +18,8 @@ import androidx.compose.ui.window.rememberTrayState
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.AppServices
 import com.picochat.app.domain.BackgroundService
+import com.picochat.app.platform.LaunchAction
+import com.picochat.app.platform.LaunchActions
 import com.picochat.app.l10n.tr
 import com.picochat.app.platform.DesktopNotificationHost
 import com.picochat.app.platform.NotifChannel
@@ -25,6 +27,9 @@ import com.picochat.app.platform.NotifId
 import com.picochat.app.platform.NotificationSpec
 import com.picochat.app.platform.SystemNotifications
 import java.awt.Frame
+import java.awt.MenuItem
+import java.awt.PopupMenu
+import java.awt.Taskbar
 import java.awt.Window
 import javax.imageio.ImageIO
 import kotlinx.coroutines.coroutineScope
@@ -88,6 +93,9 @@ class WindowPresence(val state: WindowState, private val exit: () -> Unit) {
         }
     }
 
+    /** Started with the session: only the icon near the clock, or a minimised window where there is none. */
+    fun startHidden() = hide()
+
     fun open() {
         if (finishing) SystemNotifications.cancel(NotifId.FINISHING) // it says that PicoChat will close
         finishing = false
@@ -126,10 +134,34 @@ fun ApplicationScope.PicoTray(presence: WindowPresence) {
         onAction = presence::open,
         menu = {
             Item(tr("tray_open"), onClick = presence::open)
+            Item(tr("tray_new")) { ask(presence, LaunchAction.NewChat) }
+            Item(tr("tray_voice")) { ask(presence, LaunchAction.Voice) }
             Separator()
             Item(tr("tray_quit"), onClick = presence::quit)
         },
     )
+}
+
+private fun ask(presence: WindowPresence, action: LaunchAction) {
+    presence.open()
+    LaunchActions.post(action)
+}
+
+/** macOS: the same two actions in the menu of the Dock icon. Other systems have no such menu for Java. */
+@Composable
+fun DockMenu(presence: WindowPresence) {
+    if (!AppServices.ready) return
+    DisposableEffect(presence) {
+        val taskbar = if (Taskbar.isTaskbarSupported()) Taskbar.getTaskbar() else null
+        if (taskbar?.isSupported(Taskbar.Feature.MENU) == true) {
+            val menu = PopupMenu()
+            listOf("tray_new" to LaunchAction.NewChat, "tray_voice" to LaunchAction.Voice).forEach { (label, action) ->
+                menu.add(MenuItem(tr(label)).apply { addActionListener { ask(presence, action) } })
+            }
+            taskbar.menu = menu
+        }
+        onDispose {}
+    }
 }
 
 private fun icon(name: String): BitmapPainter {

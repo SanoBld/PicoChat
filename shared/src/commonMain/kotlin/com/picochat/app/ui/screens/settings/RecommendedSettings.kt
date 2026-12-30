@@ -16,6 +16,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.AppContainer
 import com.picochat.app.data.store.Pref
 import com.picochat.app.data.store.Prefs
@@ -72,7 +73,7 @@ internal fun RecommendedSection(best: Recommendation?) {
             row {
                 SettingActionRow(Icons.Rounded.RestartAlt, tr("rec_apply"), subtitle = tr("rec_apply_sub"), onClick = {
                     Prefs.resetTuning()
-                    M3Overlay.toast(tr("rec_applied"))
+                    M3Overlay.toast(tr("rec_applied"), M3Haptic.Success)
                 })
             }
         }

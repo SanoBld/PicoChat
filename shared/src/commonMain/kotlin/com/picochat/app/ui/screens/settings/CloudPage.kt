@@ -61,6 +61,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.data.cloud.CloudAccount
 import com.picochat.app.data.cloud.CloudApi
 import com.picochat.app.data.cloud.CloudModel
@@ -270,11 +271,11 @@ fun CloudAccountPage(nav: NavController, accountId: String) {
         scope.launch {
             try {
                 val list = CloudApi.listModels(a)
-                if (list.isEmpty()) M3Overlay.toast(tr("cloud_fetch_none")) else found = list
+                if (list.isEmpty()) M3Overlay.toast(tr("cloud_fetch_none"), M3Haptic.Error) else found = list
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                M3Overlay.toast(cloudErrorText(e))
+                M3Overlay.toast(cloudErrorText(e), M3Haptic.Error)
             } finally {
                 busy = false
             }
@@ -282,7 +283,7 @@ fun CloudAccountPage(nav: NavController, accountId: String) {
     }
 
     fun use(m: CloudModelInfo) {
-        if (m.imageOnly) return M3Overlay.toast(tr("cloud_image_only"))
+        if (m.imageOnly) return M3Overlay.toast(tr("cloud_image_only"), M3Haptic.Error)
         problem()?.let { return M3Overlay.toast(it) }
         CloudStore.select(CloudModel(a, m).id)
         M3Overlay.toast(tr("cloud_now_using", mapOf("name" to m.name)))
@@ -358,7 +359,7 @@ fun CloudAccountPage(nav: NavController, accountId: String) {
         ModelPickSheet(list, added = a.models.map { it.id }.toSet(), onDismiss = { found = null }) { picked ->
             found = null
             edit { it.copy(models = it.models + picked.filter { p -> it.models.none { m -> m.id == p.id } }) }
-            M3Overlay.toast(tr("cloud_added", mapOf("n" to "${picked.size}")))
+            M3Overlay.toast(tr("cloud_added", mapOf("n" to "${picked.size}")), M3Haptic.Success)
         }
     }
     if (removing) {

@@ -6,4 +6,6 @@
     <string name="sc_voice_long">Spracheingabe</string>
     <string name="sc_web">Websuche</string>
     <string name="sc_web_long">Websuche</string>
+    <string name="widget_ask">PicoChat fragen…</string>
+    <string name="widget_desc">Chat starten, diktieren oder im Web suchen</string>
 </resources>

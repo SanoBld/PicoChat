@@ -40,12 +40,14 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Gesture
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.RadioButtonChecked
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
@@ -88,6 +90,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import com.picochat.app.AppBootstrap
+import com.picochat.app.core.M3Haptic
+import com.picochat.app.core.rememberHaptics
 import com.picochat.app.data.cloud.CLOUD_PREFIX
 import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.model.ChatMessage
@@ -100,7 +104,9 @@ import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.DeviceData
 import com.picochat.app.domain.FileOutput
 import com.picochat.app.domain.ModelManager
+import com.picochat.app.domain.SherpaModels
 import com.picochat.app.domain.VoiceCommands
+import com.picochat.app.domain.VoiceDownloads
 import com.picochat.app.domain.VoiceInput
 import com.picochat.app.domain.VoiceService
 import com.picochat.app.domain.VoiceTalk
@@ -111,7 +117,9 @@ import com.picochat.app.ui.components.BrandIcon
 import com.picochat.app.ui.components.ErrorCard
 import com.picochat.app.ui.components.FadeSlideIn
 import com.picochat.app.ui.components.LensSelect
+import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3Corners
+import com.picochat.app.ui.components.M3LabelButton
 import com.picochat.app.ui.components.M3MorphSurface
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.MarkdownLite
@@ -147,6 +155,9 @@ import org.jetbrains.compose.resources.decodeToImageBitmap
 
 private enum class AssistPhase { Listening, Thinking, Answered }
 
+/** Text key of the notice that offers the download of the speech recognition. */
+private const val NO_RECOGNITION = "assist_no_stt"
+
 /** Longest side of the circled picture sent to the AI. */
 private const val MAX_CROP = 1280
 
@@ -177,6 +188,8 @@ private class AssistState(private val scope: CoroutineScope, private val onGoodb
     var typing by mutableStateOf(false) // the person writes: no automatic send
         private set
     var micFailed by mutableStateOf(false)
+        private set
+    var notice by mutableStateOf<String?>(null) // why the microphone closed, as a text key
         private set
     var field by mutableStateOf("")
     var question by mutableStateOf("") // what was asked: shown in the card, never left in the field
@@ -226,10 +239,17 @@ private class AssistState(private val scope: CoroutineScope, private val onGoodb
             phase = AssistPhase.Listening
             typing = false
             micFailed = false
+            notice = null
             when (val said = talk.listen(if (question.isEmpty()) FIRST_PATIENCE_MS else NEXT_PATIENCE_MS)) {
-                VoiceTalk.Heard.Unavailable -> micFailed = true
+                VoiceTalk.Heard.Unavailable -> {
+                    micFailed = true
+                    notice = if (SherpaModels.supported && !SherpaModels.hasAsr()) NO_RECOGNITION else "voice_unavailable"
+                }
                 // Nobody goes on: the last answer stays on screen, the microphone button starts again.
-                VoiceTalk.Heard.Silence -> if (question.isEmpty()) micFailed = true else phase = AssistPhase.Answered
+                VoiceTalk.Heard.Silence -> if (question.isEmpty()) {
+                    micFailed = true
+                    notice = "assist_nothing"
+                } else phase = AssistPhase.Answered
                 is VoiceTalk.Heard.Words -> {
                     if (VoiceCommands.isGoodbye(said.text)) return onGoodbye()
                     if (said.text.isEmpty() && cropPath.takeUnless { cropSent } == null) continue
@@ -242,11 +262,21 @@ private class AssistState(private val scope: CoroutineScope, private val onGoodb
         }
     }
 
+    /** Stops listening without closing the card. The microphone button opens it again. */
+    fun mute() {
+        voice?.cancel()
+        micFailed = true
+        notice = null
+        phase = if (question.isEmpty()) AssistPhase.Listening else AssistPhase.Answered
+        scope.launch { talk.close() }
+    }
+
     /** The person taps the field: stop the microphone, keep what was already heard. */
     fun startTyping() {
         if (typing || phase == AssistPhase.Thinking) return
         voice?.cancel()
         field = if (phase == AssistPhase.Answered) "" else field.ifBlank { VoiceInput.transcript.value }
+        notice = null
         typing = true
         phase = AssistPhase.Listening
         scope.launch { talk.close() }
@@ -315,6 +345,7 @@ private class AssistState(private val scope: CoroutineScope, private val onGoodb
     suspend fun stop() {
         voice?.cancel()
         talk.interrupt()
+        talk.close()
         VoiceInput.release()
         VoiceService.release()
     }
@@ -502,7 +533,7 @@ private fun AssistCard(state: AssistState, onOpen: () -> Unit, onClose: () -> Un
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            ModelChip(state.model, enabled = state.phase != AssistPhase.Thinking) { picking = true }
+            if (state.model.isNotEmpty()) ModelChip(state.model, enabled = state.phase != AssistPhase.Thinking) { picking = true }
             Spacer(Modifier.weight(1f))
             if (state.shot != null && !state.selecting && state.cropPath == null) {
                 SmallButton(Icons.Rounded.Gesture, tr("assist_retake"), state::retake)
@@ -521,9 +552,13 @@ private fun AssistCard(state: AssistState, onOpen: () -> Unit, onClose: () -> Un
             }
         }
         if (state.model.isEmpty()) {
-            Text(tr("no_installed"), style = MaterialTheme.typography.bodyLarge)
+            Text(tr("assist_no_model"), style = MaterialTheme.typography.bodyLarge)
+            M3LabelButton(tr("assist_open"), onOpen, Modifier.fillMaxWidth(), kind = M3ButtonKind.Filled)
         } else {
+            val haptics = rememberHaptics()
+            LaunchedEffect(state.micOn) { if (state.micOn) haptics(M3Haptic.Light) } // "speak now", without looking
             Body(state)
+            state.notice?.let { Notice(it, onReady = state::listen) }
             InputRow(state)
         }
     }
@@ -565,6 +600,31 @@ private fun SmallButton(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
+/** Why nothing is heard, with the way to fix it when there is one. */
+@Composable
+private fun Notice(key: String, onReady: () -> Unit) {
+    val s = MaterialTheme.colorScheme
+    val t = MaterialTheme.typography
+    val tasks by VoiceDownloads.tasks.collectAsState()
+    val progress by SherpaModels.progress.collectAsState()
+    val task = tasks[VoiceDownloads.ASR].takeIf { key == NO_RECOGNITION }
+    var asked by remember { mutableStateOf(false) }
+    LaunchedEffect(tasks) { if (asked && SherpaModels.hasAsr()) onReady() }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(tr(key), style = t.bodyLarge, color = s.onSurfaceVariant)
+        if (key != NO_RECOGNITION) return@Column
+        if (task == null || task.state == VoiceDownloads.State.FAILED) {
+            if (task != null) Text(tr("vm_dl_fail"), style = t.bodyMedium, color = s.error)
+            M3LabelButton(tr("assist_get_stt"), {
+                asked = true
+                VoiceDownloads.start(VoiceDownloads.ASR)
+            }, Modifier.fillMaxWidth(), kind = M3ButtonKind.Filled)
+        } else {
+            LinearProgressIndicator({ progress ?: 0f }, Modifier.fillMaxWidth())
+        }
+    }
+}
+
 /** Voice waves while listening, then the question with its answer. */
 @Composable
 private fun Body(state: AssistState) {
@@ -588,6 +648,8 @@ private fun Body(state: AssistState) {
             else -> Answer(if (writing == state.chatId) reply.text else FileOutput.hide(reply.text))
         }
         if (state.micOn) ListeningView()
+        val voice by state.voicePhase.collectAsState()
+        if (voice == VoiceTalk.Phase.Speaking) Text(tr("assist_speaking"), style = t.labelLarge, color = s.primary)
     }
 }
 
@@ -653,7 +715,10 @@ private fun InputRow(state: AssistState) {
         when {
             voice == VoiceTalk.Phase.Speaking -> RoundButton(Icons.Rounded.Stop, tr("voice_stop"), filled = true, onClick = state::interrupt)
             state.phase == AssistPhase.Thinking -> Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { ThinkingDots() }
-            state.micOn -> RoundButton(Icons.Rounded.ArrowUpward, tr("assist_send"), filled = true, pulse = true, onClick = state::send)
+            state.micOn -> {
+                RoundButton(Icons.Rounded.MicOff, tr("assist_mute"), onClick = state::mute)
+                RoundButton(Icons.Rounded.ArrowUpward, tr("assist_send"), filled = true, pulse = true, onClick = state::send)
+            }
             else -> {
                 RoundButton(Icons.Rounded.Mic, tr("vm_mic"), onClick = { state.listen() })
                 RoundButton(Icons.Rounded.ArrowUpward, tr("assist_send"), filled = true, onClick = state::send)

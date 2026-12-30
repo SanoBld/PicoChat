@@ -7,11 +7,13 @@ import com.picochat.app.domain.ChatTopic
 import com.picochat.app.domain.Continuation
 import com.picochat.app.domain.CorePrompt
 import com.picochat.app.domain.FileOutput
+import com.picochat.app.domain.MemoryTags
 import com.picochat.app.domain.MessageKind
 import com.picochat.app.domain.Repetition
 import com.picochat.app.domain.WeakAnswer
 import com.picochat.app.domain.WebIntent
 import com.picochat.app.domain.withoutThoughts
+import com.picochat.app.l10n.Strings
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -136,5 +138,45 @@ class ConversationTest {
         fun note(small: Boolean) = CorePrompt.turnNote("ecrit moi un poeme", small, wantsFile = false, hasResults = false, guided = true)
         assertTrue("write it now" in note(small = false))
         assertFalse("write it now" in note(small = true))
+    }
+
+    @Test
+    fun theWebIsNotUsedForTheChatItself() {
+        // Each of these started a web search, and the pages found replaced the answer.
+        val idle = listOf("donne moi 3 idees de repas pour ce soir", "je suis fatigué aujourd'hui", "ecris un message pour dire a mon prof que je serai absent demain", "I am tired today")
+        for (q in idle) assertFalse(WebIntent.needsWeb(q, small = true, tiny = true), q)
+        for (q in listOf("qui joue ce soir ?", "il pleut demain ?", "what is happening today?")) assertTrue(WebIntent.needsWeb(q), q)
+        val recipe = talk("une idée de repas", "Des pâtes au thon.")
+        assertFalse(WebIntent.needsWeb("combien de temps ca prend", recipe, small = true, tiny = true))
+        // Only the tiniest models need help to say what a thing is.
+        assertTrue(WebIntent.needsWeb("c'est quoi la photosynthese", small = true, tiny = true))
+        assertFalse(WebIntent.needsWeb("c'est quoi la photosynthese", small = true))
+    }
+
+    @Test
+    fun someMessagesDoNotNeedTheOthers() {
+        for (q in listOf("merci", "salut !", "traduis \"je t'attends devant la gare\" en anglais")) assertTrue(WebIntent.standsAlone(q), q)
+        for (q in listOf("oui", "et en plus simple", "traduis ta réponse en anglais", "merci mais explique la fin")) assertFalse(WebIntent.standsAlone(q), q)
+        assertTrue(WebIntent.isNewText("raconte moi une blague"))
+        assertFalse(WebIntent.isNewText("ecris un poeme sur ca"))
+    }
+
+    @Test
+    fun aPassingStateIsNotAMemory() {
+        for (f in listOf("fatigué aujourd'hui", "User is tired today")) assertTrue(MemoryTags.passing.containsMatchIn(f), f)
+        assertFalse(MemoryTags.passing.containsMatchIn("habite à Lyon"))
+    }
+
+    @Test
+    fun aTinyModelIsSpokenToInItsLanguage() {
+        val before = Strings.englishName()
+        try {
+            Strings.setLanguage("fr")
+            assertTrue(CorePrompt.build(small = true).startsWith("Tu es Pico"))
+            assertEquals("", CorePrompt.turnNote("je suis fatigué aujourd'hui", small = true, wantsFile = false, hasResults = false))
+            assertTrue("Answer in English" in CorePrompt.turnNote("what is the sun made of?", small = true, wantsFile = false, hasResults = false))
+        } finally {
+            Strings.setLanguage(when (before) { "French" -> "fr"; "Spanish" -> "es"; "German" -> "de"; else -> "en" })
+        }
     }
 }

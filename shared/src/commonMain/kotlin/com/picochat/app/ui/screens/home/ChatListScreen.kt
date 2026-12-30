@@ -316,8 +316,8 @@ private fun ChatRow(chat: Conversation, onOpen: () -> Unit, actions: ChatActions
 /** Reads a chat file and says how it went. Nothing is said when the person cancels. */
 private suspend fun importChat() {
     try {
-        if (BackupManager.importFile() != null) M3Overlay.toast(tr("imported"))
+        if (BackupManager.importFile() != null) M3Overlay.toast(tr("imported"), M3Haptic.Success)
     } catch (_: BackupManager.InvalidFile) {
-        M3Overlay.toast(tr("import_failed"))
+        M3Overlay.toast(tr("import_failed"), M3Haptic.Error)
     }
 }

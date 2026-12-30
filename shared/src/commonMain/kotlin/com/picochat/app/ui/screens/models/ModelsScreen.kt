@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.data.cloud.CloudModel
 import com.picochat.app.data.cloud.CloudStore
 import com.picochat.app.data.hf.HfException
@@ -143,16 +144,16 @@ private suspend fun importModel(onDone: () -> Unit) {
     try {
         when (ModelManager.importFile()) {
             ImportResult.DONE -> {
-                M3Overlay.toast(tr("import_ok"))
+                M3Overlay.toast(tr("import_ok"), M3Haptic.Success)
                 onDone()
             }
-            ImportResult.NOT_A_MODEL -> M3Overlay.toast(tr("import_bad"))
+            ImportResult.NOT_A_MODEL -> M3Overlay.toast(tr("import_bad"), M3Haptic.Error)
             ImportResult.CANCELLED -> Unit
         }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        M3Overlay.toast(errorText(e))
+        M3Overlay.toast(errorText(e), M3Haptic.Error)
     }
 }
 
@@ -234,7 +235,7 @@ private fun InstalledTab(onDiscover: () -> Unit) {
                     title = m.displayName,
                     details = listOf(m.subtitle, if (m.info.image) tr("cloud_imagegen") else ""),
                     // A model that only makes pictures cannot hold a chat: it is picked by itself when one is asked for.
-                    onClick = { if (m.info.imageOnly) M3Overlay.toast(tr("cloud_image_only")) else CloudStore.select(m.id) },
+                    onClick = { if (m.info.imageOnly) M3Overlay.toast(tr("cloud_image_only"), M3Haptic.Error) else CloudStore.select(m.id) },
                     logo = makerLogo(m.info.id) ?: m.provider.logo,
                     badge = { CloudProviderLogo(m.provider, color = it) },
                 ) {

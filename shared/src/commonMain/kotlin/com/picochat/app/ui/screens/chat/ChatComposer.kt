@@ -82,6 +82,7 @@ import androidx.compose.ui.input.key.isMetaPressed
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Constraints
@@ -106,6 +107,7 @@ import com.picochat.app.ui.components.M3Corners
 import com.picochat.app.ui.components.M3MorphSurface
 import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.theme.AppTooltip
+import com.picochat.app.ui.theme.leaveOnOutsideTouch
 import com.picochat.app.ui.theme.m3Clickable
 import com.picochat.app.util.LocalFile
 import com.picochat.app.util.clipboardFiles
@@ -145,6 +147,7 @@ internal fun ChatComposer(
     val dictating by VoiceInput.listening.collectFlowAsState()
     var mine by remember { mutableStateOf(false) } // the microphone was opened from here, not from the assistant
     var adding by remember { mutableStateOf(false) }
+    val focus = LocalFocusManager.current
     var tools by remember { mutableStateOf(false) }
     var tall by remember { mutableStateOf(false) }
     if (value.text.isEmpty()) tall = false
@@ -162,7 +165,7 @@ internal fun ChatComposer(
 
     Box(Modifier.navigationBarsPadding().imePadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 12.dp)) {
         Column(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(scheme.surfaceContainerHigh)
+            Modifier.fillMaxWidth().leaveOnOutsideTouch().clip(RoundedCornerShape(28.dp)).background(scheme.surfaceContainerHigh)
                 .animateContentSize().padding(6.dp),
         ) {
             if (dictating && mine) {
@@ -187,12 +190,18 @@ internal fun ChatComposer(
             AnimatedVisibility(Prefs.webSearch.value) { WebChip() }
             MessageRow(
                 tall = tall,
-                start = { ToolButton(Icons.Rounded.Add, tr("composer_more"), enabled = enabled) { adding = true } },
+                start = { ToolButton(Icons.Rounded.Add, tr("composer_more"), enabled = enabled) {
+                    focus.clearFocus()
+                    adding = true
+                } },
                 field = { MessageField(value, onValueChange, enabled, onPasteFiles, onSend, onWrap = { tall = true }) },
                 end = {
                     ToolButton(Icons.Rounded.MicNone, tr("voice_input"), enabled = enabled) { dictate() }
                     if (generating || value.text.isNotBlank()) SendButton(generating, canSend, onSend)
-                    else VoiceButton(enabled, onVoiceMode)
+                    else VoiceButton(enabled) {
+                        focus.clearFocus()
+                        onVoiceMode()
+                    }
                 },
             )
         }

@@ -133,6 +133,8 @@ class WebTest {
         val linked = Citations.link("330 m [1]. Yes[1, 2][7] `t[1]` [9]!", s)
         assertEquals("330 m ([a.org](https://a.org/x_%28y%29)). Yes ([a.org](https://a.org/x_%28y%29), [b.org](https://b.org/)) `t[1]`!", linked)
         assertEquals("330 m. Yes `t[1]`!", Citations.remove(linked))
+        val many = Citations.link("Le 19 novembre [1], [2], [3].", listOf("https://a.org" to "a.org", "https://b.org" to "b.org", "https://c.org" to "c.org"))
+        assertEquals("Le 19 novembre ([a.org](https://a.org), [b.org](https://b.org)).", many)
         assertEquals("[1] stays", Citations.link("[1] stays", emptyList()))
     }
 }

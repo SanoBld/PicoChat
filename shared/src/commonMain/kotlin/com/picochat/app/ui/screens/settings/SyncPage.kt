@@ -71,6 +71,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.data.sync.SyncCategory
 import com.picochat.app.data.sync.SyncConfig
 import com.picochat.app.data.sync.SyncDevice
@@ -191,7 +192,7 @@ fun SyncPage(nav: NavController) {
                 row {
                     SettingTextRow(
                         Icons.Rounded.Lan, tr("sync_ip"), tr("sync_ip_hint"), "",
-                        onChanged = { v -> scope.launch { if (!SyncService.connectTo(v)) M3Overlay.toast(tr("sync_ip_fail")) } },
+                        onChanged = { v -> scope.launch { if (!SyncService.connectTo(v)) M3Overlay.toast(tr("sync_ip_fail"), M3Haptic.Error) } },
                     )
                 }
             }

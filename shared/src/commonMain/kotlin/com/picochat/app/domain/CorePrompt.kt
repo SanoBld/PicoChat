@@ -32,14 +32,11 @@ object CorePrompt {
         canImage: Boolean = false,
         compact: Boolean = false,
         small: Boolean = false,
-        localRepo: String = "",
         hasResults: Boolean = false,
         chatInstructions: String = "",
         guided: Boolean = small,
         /** How many memories are given, 0 = all. */
         memories: Int = 30,
-        /** The model may think at length before it answers. */
-        thinking: Boolean = false,
     ): String = buildString {
         if (small) appendSmallRules(cloud, hasResults) else if (guided) appendGuidedRules(cloud, canSearch, hasResults) else if (compact) appendCompactRules(cloud, canSearch, canImage) else appendRules(cloud, canSearch, canImage, hasResults)
         lengthRule()?.let(::appendLine)
@@ -48,8 +45,6 @@ object CorePrompt {
         val own = Prefs.systemPrompt.value.trim().takeIf { it != DEFAULT_SYSTEM_PROMPT }.orEmpty()
         val asked = listOf(own, chatInstructions.trim()).filter { it.isNotEmpty() }
         if (asked.isNotEmpty()) appendLine("The user's own instructions, to follow in every answer:\n${asked.joinToString("\n")}")
-        val repo = localRepo.lowercase()
-        if (cloud == null && "qwen3" in repo && "2507" !in repo && !thinking) appendLine("/no_think")
     }.trim()
 
     /** Reminders for this message only, written just before the question. "" when there is nothing to say. */
@@ -65,7 +60,7 @@ object CorePrompt {
             wantsFile -> add("The user wants a file: write its file block now.")
         }
         if (help.containsMatchIn(question)) add(APP_HELP)
-        kindNote(kind, hasResults)?.let(::add)
+        (if (small && kind == MessageKind.UNCLEAR) own().unclear else kindNote(kind, hasResults))?.let(::add)
         if (subject.isNotEmpty() && (kind == MessageKind.CHECK || kind == MessageKind.CORRECTION)) add("The subject is: $subject.")
         // Not for the tiny ones: they answer the note ("Je vous écris un poème.") instead of the question.
         if (guided && !small && !hasResults && kind == MessageKind.OTHER && WeakAnswer.canChoose(question)) add("The user wants you to write it now. Choose yourself what they did not say, and do not ask a question.")
@@ -84,7 +79,9 @@ object CorePrompt {
             if (translating) add("Write only the translation${target(question)?.let { ", in $it" }.orEmpty()}.")
             if (!hasResults && !wantsFile && numbers.findAll(question).count() > 1) add("Calculate step by step before giving the result.")
         }
-        if (guided && !translation.containsMatchIn(question)) add("Answer in ${TextLanguage.of(question) ?: Strings.englishName()}.")
+        // The rules of the tiny ones already say it, in that language.
+        val language = TextLanguage.of(question) ?: Strings.englishName()
+        if (guided && !translating && !(small && language == Strings.englishName())) add("Answer in $language.")
     }.joinToString("\n")
 
     private fun kindNote(kind: MessageKind, hasResults: Boolean): String? = when (kind) {
@@ -116,13 +113,14 @@ object CorePrompt {
 
     private val numbers = Regex("\\d+(?:[.,]\\d+)?")
     private val clock = Regex(
-        "\\b(?:heures?|time|hour|hora|uhr|sp[äa]t|maintenant|now|ahora|jetzt|ce soir|tonight|esta noche|heute abend|ce matin|this morning|minutes?|minuten|minutos|" +
-            "bient[ôo]t|soon)\\b",
+        "\\b(?:quelle heure|l'heure|dans combien de temps|il est tard|what time|the time|how long until|how late|qu[ée] hora|la hora|cu[áa]nto falta|" +
+            "wie sp[äa]t|wie viel uhr|uhrzeit|wie lange noch)\\b",
         RegexOption.IGNORE_CASE,
     )
+    /** Asks for the date, or to count from it. "I am tired today" does not: a tiny model would talk about the date. */
     private val date = Regex(
-        "\\b(?:date|jours?|day|today|tomorrow|yesterday|aujourd'hui|demain|hier|d[íi]a|fecha|hoy|ma[ñn]ana|ayer|tag|datum|heute|morgen|gestern|" +
-            "ann[ée]e|year|a[ñn]o|jahr|mois|month|mes|monat|semaine|week|semana|woche)\\b",
+        "\\b(?:date|datum|fecha)\\b|\\b(?:quel(?:le)?|what|which|welche[rs]?|qu[ée]|combien de|how many|wie viele|cu[áa]nt[oa]s)\\b.{0,12}\\b(?:jours?|days?|d[íi]as?|tage?|" +
+            "ann[ée]es?|years?|a[ñn]os?|jahre?|mois|months?|mes(?:es)?|monate?|semaines?|weeks?|semanas?|wochen?)\\b",
         RegexOption.IGNORE_CASE,
     )
     private val recent = Regex(
@@ -163,8 +161,7 @@ object CorePrompt {
 
     /** Written right after the web results, near the question: a small model forgets what it read far above. */
     fun webRules(small: Boolean): String = if (small) {
-        "Answer the question below with the web results above. Copy numbers, dates and names exactly. " +
-            "If the answer is not in the results, say you did not find it."
+        own().results
     } else {
         "How to use these results: answer the question directly, from them. Put the number of the source right after each fact, like [1] or " +
             "[2][3]; under a table, put them once after the last row. The app shows the addresses, so leave them out. Copy numbers, dates, names and quotes exactly. " +
@@ -281,15 +278,45 @@ object CorePrompt {
     }
 
     private fun StringBuilder.appendSmallRules(cloud: CloudModel?, hasResults: Boolean) {
-        appendLine(shortIdentity(cloud))
-        appendLine(
-            if (hasResults) {
-                "The app searched the internet for the user. Answer the question in one or two clear sentences, only with facts from the web results."
-            } else {
-                "Do what the user asks in the last message and write the complete result, in clear and correct sentences."
-            },
-        )
+        val texts = own()
+        if (cloud != null) appendLine(identity(cloud))
+        appendLine(if (hasResults) texts.web else texts.chat)
     }
+
+    /**
+     * What the tiniest models read, in the language of the app. Told in English to speak French, they repeat the question
+     * or mix both languages. Measured with ten models: see ConversationTest.
+     */
+    private class Own(val chat: String, val web: String, val results: String, val unclear: String)
+
+    private val ownTexts = mapOf(
+        "French" to Own(
+            "Tu es Pico, un assistant sympathique et utile. Tu discutes avec l'utilisateur et tu réponds à son dernier message, en français, avec des phrases simples et correctes.",
+            "Tu es Pico, un assistant sympathique et utile. Tu réponds en français, en une à trois phrases claires, avec les informations trouvées sur internet.",
+            "Réponds seulement à la question ci-dessous, avec les textes ci-dessus. Recopie exactement les nombres, les dates et les noms. Si la réponse n'y est pas, dis que tu ne l'as pas trouvée.",
+            "Ce message n'est pas clair. Demande à l'utilisateur, en une phrase courte, ce qu'il veut dire.",
+        ),
+        "Spanish" to Own(
+            "Eres Pico, un asistente simpático y útil. Hablas con el usuario y respondes a su último mensaje, en español, con frases sencillas y correctas.",
+            "Eres Pico, un asistente simpático y útil. Respondes en español, en una a tres frases claras, con la información encontrada en internet.",
+            "Responde solo a la pregunta de abajo, con los textos de arriba. Copia exactamente los números, las fechas y los nombres. Si la respuesta no está, di que no la has encontrado.",
+            "Este mensaje no está claro. Pregunta al usuario, en una frase corta, qué quiere decir.",
+        ),
+        "German" to Own(
+            "Du bist Pico, ein freundlicher und hilfreicher Assistent. Du sprichst mit dem Nutzer und antwortest auf seine letzte Nachricht, auf Deutsch, in einfachen und richtigen Sätzen.",
+            "Du bist Pico, ein freundlicher und hilfreicher Assistent. Du antwortest auf Deutsch, in ein bis drei klaren Sätzen, mit den Informationen aus dem Internet.",
+            "Beantworte nur die Frage unten, mit den Texten oben. Übernimm Zahlen, Daten und Namen genau. Wenn die Antwort nicht darin steht, sag, dass du sie nicht gefunden hast.",
+            "Diese Nachricht ist unklar. Frag den Nutzer in einem kurzen Satz, was er meint.",
+        ),
+    )
+    private val english = Own(
+        "You are Pico, a friendly and helpful assistant. You talk with the user and answer their last message, in simple and correct sentences.",
+        "You are Pico, a friendly and helpful assistant. You answer in one to three clear sentences, with the information found on the internet.",
+        "Answer only the question below, with the texts above. Copy numbers, dates and names exactly. If the answer is not there, say you did not find it.",
+        "This message is not clear. Ask the user in one short sentence what they mean.",
+    )
+
+    private fun own(): Own = ownTexts[Strings.englishName()] ?: english
 
     private fun StringBuilder.appendMemory(cloud: CloudModel?, compact: Boolean, memories: Int, mayWrite: Boolean) {
         if (!Prefs.memoryEnabled.value || (cloud != null && !Prefs.cloudCtxMemory.value)) return

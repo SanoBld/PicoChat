@@ -110,8 +110,13 @@ import io.github.vinceglb.filekit.name
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-/** What a new chat starts with: text shared from another app, or the dictation. */
-class ChatStart(val draft: String = "", val dictate: Boolean = false)
+/** What a new chat starts with: text and files shared from another app, or the dictation. */
+class ChatStart(val draft: String = "", val dictate: Boolean = false, files: List<LocalFile> = emptyList()) {
+    private var waiting = files
+
+    /** The files, once: the screen can be drawn again with the same start. */
+    fun takeFiles(): List<LocalFile> = waiting.also { waiting = emptyList() }
+}
 
 /** Text typed and not sent yet, by chat: leaving a chat never loses it. Kept until the app closes. */
 internal object ChatDrafts {
@@ -203,6 +208,8 @@ fun ChatScreen(
         files = files + read
         if (read.size < list.size) M3Overlay.toast(tr("file_unsupported"))
     }
+
+    LaunchedEffect(start) { start?.takeFiles()?.takeIf { it.isNotEmpty() }?.let(::addFiles) }
 
     val drop = remember {
         object : DragAndDropTarget {

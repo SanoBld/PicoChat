@@ -120,7 +120,13 @@ compose.desktop {
                 minimumSystemVersion = "12.0"
                 // macOS closes an app that opens the microphone without saying why
                 infoPlist {
-                    extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>Voice input for your messages.</string>"
+                    // "Open with > PicoChat" (never the default app) and picochat:// links
+                    extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>Voice input for your messages.</string>" +
+                        "<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Document</string>" +
+                        "<key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string>" +
+                        "<key>CFBundleTypeExtensions</key><array><string>pdf</string><string>docx</string><string>xlsx</string><string>pptx</string><string>odt</string><string>ods</string><string>odp</string><string>txt</string><string>md</string><string>csv</string><string>json</string><string>png</string><string>jpg</string><string>jpeg</string><string>webp</string><string>gif</string></array></dict></array>" +
+                        "<key>CFBundleURLTypes</key><array><dict><key>CFBundleURLName</key><string>com.picochat.app</string>" +
+                        "<key>CFBundleURLSchemes</key><array><string>picochat</string></array></dict></array>"
                 }
             }
             linux {

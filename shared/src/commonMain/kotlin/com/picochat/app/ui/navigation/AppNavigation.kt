@@ -79,7 +79,7 @@ private fun MainHost() {
                 Prefs.webSearch.set(true)
                 nav.newChat()
             }
-            is LaunchAction.Draft -> nav.newChat(ChatStart(draft = action.text))
+            is LaunchAction.Draft -> nav.newChat(ChatStart(draft = action.text, files = action.files))
             is LaunchAction.OpenChat -> nav.showChat(action.chatId)
         }
         LaunchActions.consume()
@@ -128,6 +128,9 @@ private fun PageStack(nav: NavController) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val cover = nav.coverIndex
     val stack = nav.stack
+    // A page that opens or closes leaves the field below: its keyboard must not come back with it
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(nav.stack.count { !it.closing }) { focus.clearFocus() }
     for ((index, entry) in stack.withIndex()) {
         key(entry.id) {
             val hidden = index < cover
@@ -163,7 +166,10 @@ private fun PageStack(nav: NavController) {
                     .drawWithContent { if (!hidden) drawContent() },
             ) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-                    CompositionLocalProvider(LocalPageActive provides (!hidden && !entry.closing)) {
+                    CompositionLocalProvider(
+                        LocalPageActive provides (!hidden && !entry.closing),
+                        com.picochat.app.ui.theme.LocalPageSettled provides entry.settled,
+                    ) {
                         entry.route.content(nav)
                     }
                 }
@@ -231,7 +237,8 @@ private fun Modifier.pageMotion(
                 clip = true
             }
         }
-        if (blurOn) softBlur((if (entry.rise) 8f else 6f) * density * (1f - t))
+        // No blur on the rise: a full screen blur that changes at each frame made detail pages stutter
+        if (blurOn && !entry.rise) softBlur(6f * density * (1f - t))
     }
     .drawWithContent {
         drawContent()

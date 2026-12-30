@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import coil3.compose.SubcomposeAsyncImage
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.theme.AppTooltip
 import com.picochat.app.ui.theme.M3Motion
@@ -119,16 +120,16 @@ object ImageTools {
     suspend fun copy(url: String) {
         val b = bytes(url)
         when {
-            b != null && copyImageToClipboard(b) -> M3Overlay.toast(tr("img_copied"))
+            b != null && copyImageToClipboard(b) -> M3Overlay.toast(tr("img_copied"), M3Haptic.Success)
             isWeb(url) -> M3Overlay.copy(url, tr("img_copied_link"))
-            else -> M3Overlay.toast(tr("img_failed"))
+            else -> M3Overlay.toast(tr("img_failed"), M3Haptic.Error)
         }
     }
 
     suspend fun save(url: String) {
         val b = bytes(url)
-        if (b == null) M3Overlay.toast(tr("img_failed"))
-        else if (FilePick.save("pico-image.${extension(b)}", b)) M3Overlay.toast(tr("img_saved"))
+        if (b == null) M3Overlay.toast(tr("img_failed"), M3Haptic.Error)
+        else if (FilePick.save("pico-image.${extension(b)}", b)) M3Overlay.toast(tr("img_saved"), M3Haptic.Success)
     }
 }
 

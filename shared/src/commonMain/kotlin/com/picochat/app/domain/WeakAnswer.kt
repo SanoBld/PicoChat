@@ -15,8 +15,8 @@ internal object WeakAnswer {
         "^(?:(?:salut|bonjour|hello|hi|ok|stp|please|et|maintenant|now)[\\s,!]+)*(?:(?:tu )?(?:peux|pourrais)[ -]?(?:tu )?|can you |could you |puedes |kannst du )?(?:me |m')?" +
             "(?:re)?(?:ecri[stvre]*|redige[rz]?|compose[rz]?|invente[rz]?|raconte[rz]?|fai[st]|faire|donne[rz]?|cree[rz]?|genere[rz]?|write|make|tell|create|give|" +
             "escribe|haz|cuenta|crea|schreib|mach|erzahl|erstell)\\w*(?:[ -](?:moi|me|mir))?\\s.{0,40}" +
-            "\\b(?:poe?me|histoire|conte|chanson|recette|mail|email|lettre|texte|article|discours|tableau|liste|plan|programme|resume|dialogue|" +
-            "poem|story|song|recipe|letter|text|speech|table|list|summary|poema|historia|cuento|cancion|receta|carta|tabla|gedicht|geschichte|lied|rezept|brief|tabelle)s?\\b",
+            "\\b(?:poe?me|blague|devinette|message|sms|histoire|conte|chanson|recette|mail|email|lettre|texte|article|discours|tableau|liste|plan|programme|resume|dialogue|" +
+            "poem|joke|riddle|story|song|recipe|letter|text|speech|table|list|summary|poema|historia|cuento|cancion|receta|carta|tabla|gedicht|geschichte|lied|rezept|brief|tabelle)s?\\b",
     )
 
     private fun plain(s: String) = WebWords.fold(s).filter { it.isLetterOrDigit() }
@@ -37,7 +37,7 @@ internal object WeakAnswer {
     /** The message asks for something to write: a poem, a recipe, a table. */
     fun asksText(question: String): Boolean = text.containsMatchIn(WebWords.fold(question).trim())
 
-    private val details = Regex("\\b(?:mails?|emails?|lettres?|letter|carta|brief|resume[rz]?|summary|resumen|textes?|text|texto|discours|speech|plan|plans)\\b")
+    private val details = Regex("\\b(?:messages?|sms|mails?|emails?|lettres?|letter|carta|brief|resume[rz]?|summary|resumen|textes?|text|texto|discours|speech|plan|plans)\\b")
 
     /** A poem or a recipe can be about anything. A letter or a summary cannot: asking what it is about is a good answer. */
     fun canChoose(question: String): Boolean = asksText(question) && !details.containsMatchIn(WebWords.fold(question))

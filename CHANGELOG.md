@@ -12,6 +12,8 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 - Better instructions for the AI, tuned with real small models: it answers in your language, refuses less, knows the day, translates to the right language and writes real files. An answer that repeats itself is stopped.
 - The AI follows the conversation: "check", "no, for Fortnite" or "shorter" are about what was said before, for the answer and for the web search. An answer that only announces a text or copies the last one is written again by itself.
 - Tools start by themselves with local AIs: web search for facts, lists and tables of real things, photos when you ask to see something. A table stays in the chat unless you ask for a file.
+- Small AIs answer much better: they get short instructions in your language, no web search for what needs none ("I am tired today", "three dinner ideas"), and one for the facts they get wrong. A calculation no longer disturbs the next question.
+- Better small models are suggested: Luth LFM2 700M (made for French) instead of Qwen3 0.6B, LFM2.5 1.2B, and Qwen3.5 2B instead of Qwen3 1.7B.
 - Answers show nested lists, task lists and simple formulas.
 - An Updates page, like LastStats: the new version and what it brings, installed from the app (Android, Windows, macOS, Linux packages), automatic check, beta versions, version history.
 - Sync between your devices on the local network, encrypted, without a server. It also works with the Flutter version.
@@ -23,10 +25,14 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 - Voice: answers read aloud by natural offline voices (Piper) or the system voice, dictation with offline Whisper or the recognizer of the phone.
 - iPhone: the local AI engine (llama.cpp) now runs on the device, with images. iOS 16.4 or later.
 - Android assistant: opens over any app and on the lock screen, can look at the screen. Launcher shortcuts, "Share" and text selection menus.
+- Send photos and documents to PicoChat from other apps ("Share", "Open with"), on phones and computers. picochat:// links (new chat, dictation, web search, a question to check and send).
+- Android: quick settings tiles and a home screen widget. iPhone: quick actions on the icon, Siri and the Shortcuts app.
+- Computers: open with the session (out of sight), new chat and dictation in the menu near the clock and in the Dock, Ctrl+Alt+Space from any program on Windows.
 - Optional access to contacts, messages, calendar and notifications (Android), position, downloads and answers that go on in the background, icon near the clock on computers.
 - Backup and restore by category, import of a .gguf file from the device, vision projector download, paused downloads kept after a restart.
 - Full Material 3 Expressive / Material You redesign: `MaterialExpressiveTheme` with expressive motion, wallpaper colours on Android 12+, MaterialKolor palettes elsewhere (7 colour styles), pure black option, 5 fonts (Google Sans Flex by default), navigation bar / rail / list + detail layout, Reply-style chat list.
 - The whole look of LastStats: its themes, colour styles, fonts, shapes, text size, navigation bars, page transitions, press and morph effects, vibrations, battery saver, and every setting that goes with them.
+- Vibrations say what happened, like LastStats: switched on, switched off, done, failed. The buttons of a dialog are joined in one group, and pages open more smoothly.
 - Model store with LastStats' carousels: featured, trending, models that see pictures and models for coding. Downloads and waits show its wavy progress.
 - The app opens on a new chat. The bar at the bottom has two more tabs, Home and Memory; on wide windows the chats are listed in a panel of their own, apart from the open chat.
 - Back works the same everywhere: the button or gesture on Android, a swipe from the edge on iPhone, Escape, Alt+Left or the side button of the mouse on computers. It closes the page, then the open chat, then returns to the main page. A message not sent yet is kept when you leave its chat.

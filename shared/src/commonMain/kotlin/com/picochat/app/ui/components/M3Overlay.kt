@@ -1,5 +1,6 @@
 package com.picochat.app.ui.components
 
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -19,6 +20,9 @@ import com.picochat.app.AppContainer
 import com.picochat.app.ui.theme.AppSnackbarHost
 import com.picochat.app.ui.theme.showApp
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import com.picochat.app.core.M3Haptic
+import com.picochat.app.core.rememberHaptics
 
 /**
  * Things that float over the whole app and can be started from anywhere without a context:
@@ -27,11 +31,21 @@ import kotlinx.coroutines.launch
 object M3Overlay {
     val snackbar = SnackbarHostState()
 
+    /**
+     * A full-screen layer drawn above every page (profile menu). A Popup stops at the system bars on a phone:
+     * this is part of the app window, so its dimmed background covers the whole screen.
+     */
+    var layer by androidx.compose.runtime.mutableStateOf<(@Composable () -> Unit)?>(null)
+        internal set
+
     internal var uriHandler: UriHandler? = null
     internal var clipboard: ClipboardManager? = null
 
-    /** Shows [message] in the shared snackbar. */
-    fun toast(message: String) {
+    internal var vibrate: ((M3Haptic) -> Unit)? = null
+
+    /** Shows [message] in the shared snackbar. [haptic] says how something ended (success or error). */
+    fun toast(message: String, haptic: M3Haptic? = null) {
+        if (haptic != null) vibrate?.invoke(haptic)
         val scope = AppContainer.instanceOrNull?.appScope ?: return
         scope.launch { snackbar.showApp(message) }
     }
@@ -57,7 +71,11 @@ object M3Overlay {
 fun M3OverlayHost() {
     val uri = LocalUriHandler.current
     val clip = LocalClipboardManager.current
+    val haptics = rememberHaptics()
+    val uiScope = rememberCoroutineScope()
     SideEffect {
+        // Messages can come from background work: the vibration goes through the UI thread
+        M3Overlay.vibrate = { type -> uiScope.launch { haptics(type) } }
         M3Overlay.uriHandler = uri
         M3Overlay.clipboard = clip
     }
@@ -67,6 +85,7 @@ fun M3OverlayHost() {
             M3Overlay.snackbar,
             Modifier.align(Alignment.BottomCenter).navigationBarsPadding(),
         )
+        M3Overlay.layer?.invoke()
         M3MenuLayer()
     }
 }

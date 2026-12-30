@@ -87,7 +87,9 @@ object SherpaModels {
     private fun root() = Disk.dir("sherpa")
     private fun folder(name: String) = root() + "/" + name
     private fun vadPath() = root() + "/silero_vad.onnx"
-    private fun isReady(name: String) = Disk.exists(folder(name) + "/" + READY)
+    // An empty model file (cut by a crash of the phone) closes the whole app when it is loaded.
+    private fun isReady(name: String) = Disk.exists(folder(name) + "/" + READY) &&
+        Disk.listNames(folder(name)).filter { it.endsWith(".onnx") }.all { (Disk.fs.metadataOrNull((folder(name) + "/" + it).toPath())?.size ?: 0L) > 0 }
     private fun voiceName(lang: String) = voices[lang] ?: voices.getValue("en")
 
     fun hasAsr(): Boolean = supported && Disk.exists(vadPath()) && (isReady(ASR) || isReady(OLD_ASR))

@@ -16,6 +16,7 @@ import com.picochat.app.ui.components.M3OverlayHost
 import com.picochat.app.ui.components.NetConsentHost
 import com.picochat.app.ui.components.trackPicoPointer
 import com.picochat.app.ui.navigation.AppNavigation
+import com.picochat.app.ui.theme.LeaveFieldWithKeyboard
 import com.picochat.app.ui.theme.PicoChatTheme
 import com.picochat.app.ui.theme.dismissFocusOnOutsideTouch
 
@@ -36,6 +37,7 @@ fun App(frame: @Composable (content: @Composable () -> Unit) -> Unit = { it() })
             frame {
                 // A touch outside the field being typed in leaves it (the keyboard doesn't come back by itself)
                 Box(Modifier.fillMaxSize().dismissFocusOnOutsideTouch().trackPicoPointer()) {
+                    LeaveFieldWithKeyboard()
                     AppNavigation()
                     // Bubble menu, snackbar and dialogs float above every page
                     M3OverlayHost()

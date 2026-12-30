@@ -1,6 +1,7 @@
 name: iosApp
 options:
   bundleIdPrefix: com.picochat
+  developmentLanguage: en
   deploymentTarget:
     iOS: "16.4" # lowest version of the llama.cpp release
   preGenCommand: ../native/ios/fetch-frameworks.sh

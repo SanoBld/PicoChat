@@ -1067,5 +1067,22 @@
  "composer_more": "Add and options",
  "composer_web_sub": "Looks on the internet before answering",
  "composer_all": "All the settings",
- "web_off": "Turn web search off"
+ "web_off": "Turn web search off",
+ "file_too_big": "This file is too big (30 MB at most)",
+ "sys_title": "On this computer",
+ "sys_startup": "Open with the session",
+ "sys_startup_sub": "PicoChat starts out of sight and is ready at once",
+ "sys_hotkey": "Keyboard shortcut",
+ "sys_hotkey_sub": "Ctrl+Alt+Space opens PicoChat from any program",
+ "tray_new": "New chat",
+ "tray_voice": "Voice dictation",
+  "assist_nothing": "I heard nothing. Tap the mic to try again.",
+  "assist_mute": "Mute the mic",
+  "assist_speaking": "Answering. Tap ■ to stop me.",
+  "assist_no_stt": "I cannot hear you yet: speech recognition is missing.",
+  "assist_get_stt": "Download it (~155 MB)",
+  "assist_no_model": "I need an AI first. Pick one in PicoChat.",
+  "vm_mic_on": "Mic",
+  "vm_mic_off": "Mic off",
+  "vm_write": "Type"
 }

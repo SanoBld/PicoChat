@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.data.hf.HfService
 import com.picochat.app.data.model.HfFileInfo
 import com.picochat.app.data.model.InstalledModel
@@ -219,7 +220,7 @@ internal fun ModelFilesSheet(repo: String, onDismiss: () -> Unit) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                M3Overlay.toast(errorText(e))
+                M3Overlay.toast(errorText(e), M3Haptic.Error)
             }
         }
     }

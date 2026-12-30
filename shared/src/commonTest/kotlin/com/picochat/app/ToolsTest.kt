@@ -63,6 +63,8 @@ class ToolsTest {
     fun titles() {
         assertEquals("Paris trip", ChatService.cleanTitle("Title: \"Paris trip\".\nmore"))
         assertNull(ChatService.cleanTitle("<think>only thoughts"))
+        assertNull(ChatService.cleanTitle("Salut ! Oui, bien sûr, comment puis-je t'aider ?"))
+        assertEquals("Coupe du monde 2026", ChatService.cleanTitle("Coupe du monde 2026 ?"))
     }
 
     @Test

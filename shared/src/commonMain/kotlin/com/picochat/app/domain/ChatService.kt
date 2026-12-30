@@ -125,7 +125,7 @@ object ChatService {
 
     private fun wantsWeb(text: String, previous: List<ChatMessage>, model: AnswerModel): Boolean {
         val always = Prefs.webSearch.value
-        return (always || Prefs.webAuto.value) && WebIntent.needsWeb(text, previous, small = model.isGuided, always = always)
+        return (always || Prefs.webAuto.value) && WebIntent.needsWeb(text, previous, small = model.isGuided, always = always, tiny = model.isSmall)
     }
 
     /** "Remember that..." and "forget that..." are done by the app: small models are unreliable. */
@@ -385,5 +385,6 @@ object ChatService {
         ?.replace(titlePrefix, "")
         ?.filterNot { it in "\"“”«»*#`" }
         ?.trim { it.isWhitespace() || it in ".!?…:;," }
-        ?.takeIf { it.length in 3..60 }
+        // "Salut ! Oui, comment puis-je t'aider": a small model answered instead of giving a title.
+        ?.takeIf { it.length in 3..60 && it.none { c -> c in "!?" } && it.split(' ').size <= 8 }
 }

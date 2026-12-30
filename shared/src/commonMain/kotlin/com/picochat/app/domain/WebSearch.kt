@@ -180,16 +180,17 @@ object WebSearch {
 
     /**
      * Text for the AI, at most [maxChars]. The number of a source is its place in [list] + [first]: the AI writes it
-     * after a fact, and the app turns it into a link.
+     * after a fact, and the app turns it into a link. Not [numbered]: for a tiny model, which copies the numbers and the sites.
      */
-    fun format(list: List<WebResult>, maxChars: Int, first: Int = 1): String {
+    fun format(list: List<WebResult>, maxChars: Int, first: Int = 1, numbered: Boolean = true): String {
         val b = StringBuilder()
         for ((i, r) in list.withIndex()) {
             val about = listOf(r.domain, r.date).filter { it.isNotEmpty() }.joinToString(", ")
             // The extract chosen by the search engine is often the answer itself.
             val extract = r.snippet.take(240).takeIf { it.isNotEmpty() && it.take(40) !in r.passages }
             val text = listOfNotNull(extract, r.passages.ifEmpty { null }).joinToString("\n…\n")
-            val e = "[${first + i}] ${WebPages.safe(r.title)} ($about)\n${WebPages.safe(text)}".trim() + "\n\n"
+            val head = if (numbered) "[${first + i}] ${WebPages.safe(r.title)} ($about)" else "${WebPages.safe(r.title)}:"
+            val e = "$head\n${WebPages.safe(text)}".trim() + "\n\n"
             if (b.length + e.length > maxChars) {
                 // The first source is never lost, only cut.
                 if (b.isEmpty()) b.append(e.take(maxChars))

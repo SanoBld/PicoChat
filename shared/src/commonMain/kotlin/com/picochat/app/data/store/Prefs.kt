@@ -263,6 +263,8 @@ object Prefs {
     val bgAwake = reg(BoolPref("bgAwake", true))
     /** Desktop: the close button hides the window. */
     val bgClose = reg(BoolPref("bgClose", false))
+    /** Computers: Ctrl+Alt+Space brings PicoChat from any program. */
+    val globalHotKey = reg(BoolPref("globalHotKey", false))
 
     // Updates of the app
     /** Looks for a new version when the app starts, then once a day. */
