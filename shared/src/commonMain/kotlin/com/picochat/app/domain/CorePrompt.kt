@@ -119,17 +119,17 @@ object CorePrompt {
     )
     /** Asks for the date, or to count from it. "I am tired today" does not: a tiny model would talk about the date. */
     private val date = Regex(
-        "\\b(?:date|datum|fecha)\\b|\\b(?:quel(?:le)?|what|which|welche[rs]?|qu[ée]|combien de|how many|wie viele|cu[áa]nt[oa]s)\\b.{0,12}\\b(?:jours?|days?|d[íi]as?|tage?|" +
-            "ann[ée]es?|years?|a[ñn]os?|jahre?|mois|months?|mes(?:es)?|monate?|semaines?|weeks?|semanas?|wochen?)\\b",
+        "\\b(?:date|datum|fecha)\\b|\\b(?:qu[ée] (?:d[íi]a|a[ñn]o)|qué mes)\\b|\\b(?:quel(?:le)?|what|which|welche[rs]?|combien de|how many|wie viele|cu[áa]nt[oa]s)\\b.{0,12}\\b(?:jours?|days?|d[íi]as?|tage?|" +
+            "ann[ée]es?|years?|a[ñn]os?|jahre?|mois|months?|meses|monate?|semaines?|weeks?|semanas?|wochen?)\\b",
         RegexOption.IGNORE_CASE,
     )
     private val recent = Regex(
         "\\b(?:hier|yesterday|ayer|gestern|last (?:night|week)|semaine derni[èe]re|actualit[ée]s?|news|noticias|nachrichten|en ce moment|currently|latest|" +
-            "match|score|partido|spiel|m[ée]t[ée]o|weather|wetter)\\b",
+            "partido|m[ée]t[ée]o|weather|wetter)\\b",
         RegexOption.IGNORE_CASE,
     )
     private val privacy = Regex(
-        "confidenti|priva(?:cy|t|do|cidad)|datenschutz|(?:mes|my|mis|meine) (?:donn[ée]es|data|datos|daten)|\\bqui es[- ]tu|t'es qui|who are you|" +
+        "confidenti|priva(?:cy|t|do|cidad)|datenschutz|(?:o[ùu] vont|que (?:fais|fait)|garde|envoie|partage|vends|where|who|share|keep|send|sell|store|wo|d[óo]nde).{0,20}\\b(?:mes|my|mis|meine) (?:donn[ée]es|data|datos|daten)|\\bqui es[- ]tu|t'es qui|who are you|" +
             "qui[ée]n eres|wer bist du|hors[- ]ligne|offline|sin conexi[óo]n",
         RegexOption.IGNORE_CASE,
     )

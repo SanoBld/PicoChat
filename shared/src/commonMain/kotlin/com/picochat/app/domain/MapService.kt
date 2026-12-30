@@ -33,25 +33,15 @@ data class MapRoute(val points: List<GeoPoint>, val km: Double, val minutes: Int
 object MapService {
     private fun re(p: String) = Regex(p, RegexOption.IGNORE_CASE)
 
-    private val where = re(
-        "o[uù] (?:suis[- ]je|je suis|on est|me trouve)|ma position|where am i|my location|where are we|wo bin ich|d[oó]nde estoy",
-    )
-    private val route = re(
-        "itin[ée]raire|trajet|\\broute\\b|chemin pour|comment (?:aller|me rendre|se rendre|j'y vais)|" +
-            "how (?:do i|to|can i) (?:get|go|drive|walk)|directions?|navigate|wie komme ich|c[oó]mo llego",
-    )
-    private val map = re(
-        "\\bcarte\\b|\\bmaps?\\b|marqueur|marque[rz]? |place[rz]? un point|ajoute[rz]? un point|un point sur|trajet|itin[ée]raire|" +
-            "\\broute\\b|where am i|ma position|on the map|auf der karte|en el mapa",
-    )
     private const val END = "(?=\\s+(?:en|by|[àa] pied|[àa] v[ée]lo|on foot|zu fu[ßs]|mit|via)\\s|\\s+(?:[àa] pied|[àa] v[ée]lo|on foot|zu fu[ßs])|[?.!]|$)"
-    private val fromTo = re("(?:^|\\s)(?:de|depuis|from|von|desde)\\s+(.+?)\\s+(?:[àa]|vers|jusqu'[àa]u?|to|nach|hasta)\\s+(.+?)$END")
-    private val toOnly = re("(?:^|\\s)(?:[àa]|vers|jusqu'[àa]u?|chez|to|nach|hasta)\\s+(.+?)$END")
+    private val fromTo = re("(?:^|\\s)(?:de|depuis|from|von|desde)\\s+(.+?)\\s+(?:[àa]|aux?|vers|jusqu'[àa]u?|et|to|nach|hasta)\\s+(.+?)$END")
+    private val toOnly = re("(?:^|\\s)(?:[àa]|aux?|vers|jusqu'[àa]u?|chez|to|nach|hasta)\\s+(.+?)$END")
+    private val verb = re("^.*?\\bhow (?:do i|do you|to|can i|can we|do we) (?:get|go|drive|walk|travel|cycle)\\b")
     private val hereWords = re("^(?:chez moi|ici|ma position|here|my location|moi|me)$")
     private val tag = Regex("\\[\\[map-(point|route|clear)\\s*:?\\s*([^\\]]*)\\]\\]")
 
-    fun needsNetwork(q: String): Boolean = where.containsMatchIn(q) || route.containsMatchIn(q)
-    fun mapIntent(q: String): Boolean = map.containsMatchIn(q)
+    fun needsNetwork(q: String): Boolean = ToolIntent.where(q) || askedRoute(q) != null
+    fun mapIntent(q: String): Boolean = ToolIntent.map(q)
     fun hasTags(s: String): Boolean = tag.containsMatchIn(s)
 
     /** Given to the AI so it knows it can act on the map. */
@@ -62,9 +52,8 @@ object MapService {
 
     suspend fun build(q: String, client: HttpClient = Http.api): CardResult? = quiet {
         when {
-            where.containsMatchIn(q) -> here()
-            route.containsMatchIn(q) -> askedRoute(q)?.let { (from, to) -> routeBetween(from, to, modeOf(q), client) }
-            else -> null
+            ToolIntent.where(q) -> here()
+            else -> askedRoute(q)?.let { (from, to) -> routeBetween(from, to, modeOf(q), client) }
         }
     }
 
@@ -163,9 +152,14 @@ object MapService {
 
     /** (from or null, to) of a question, or null. */
     internal fun askedRoute(q: String): Pair<String?, String>? {
-        fromTo.find(q)?.let { return clean(it.groupValues[1]) to clean(it.groupValues[2]) }
-        val to = toOnly.find(q)?.let { clean(it.groupValues[1]) } ?: return null
-        return if (to.length < 2) null else null to to
+        if (!ToolIntent.travel(q)) return null
+        fromTo.find(q)?.let { m ->
+            val (from, to) = clean(m.groupValues[1]) to clean(m.groupValues[2])
+            return if (ToolIntent.isPlace(from) && ToolIntent.isPlace(to)) from to to else null
+        }
+        // "how to get to London": what follows the verb
+        val to = toOnly.find(q.replace(verb, ""))?.let { clean(it.groupValues[1]) } ?: return null
+        return if (!ToolIntent.isPlace(to)) null else null to to
     }
 
     /** A route card between two named places ([from] null = the person's position). */
