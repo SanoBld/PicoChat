@@ -385,5 +385,6 @@ object ChatService {
         ?.replace(titlePrefix, "")
         ?.filterNot { it in "\"“”«»*#`" }
         ?.trim { it.isWhitespace() || it in ".!?…:;," }
-        ?.takeIf { it.length in 3..60 }
+        // "Salut ! Oui, comment puis-je t'aider": a small model answered instead of giving a title.
+        ?.takeIf { it.length in 3..60 && it.none { c -> c in "!?" } && it.split(' ').size <= 8 }
 }
