@@ -42,10 +42,10 @@ object WebIntent {
             "au revoir|bye|bonne (?:nuit|journee|soiree)|good (?:morning|evening|night)|pico|a (?:toi|toi aussi)|(?:comment )?(?:ca va|vas[- ]tu)|how are you)[\\s,.!?]*)+$",
     )
 
-    /** "merci", "traduis « ... »": the messages before it say nothing about it, and a small model answers them again. */
+    /** "merci", "retiens que...", "traduis « ... »": the messages before it say nothing about it, and a small model answers them again. */
     internal fun standsAlone(text: String): Boolean {
         val t = WebWords.fold(text).trim()
-        return social.matches(t) || (ownText.containsMatchIn(t) && t.any { it in ":\"«“" })
+        return social.matches(t) || (MemoryTags.rememberIntent(text) != null && !isFollowUp(t)) || (ownText.containsMatchIn(t) && t.any { it in ":\"«“" })
     }
 
     /** (Folded) a text to translate or to correct. */

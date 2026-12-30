@@ -52,7 +52,7 @@ object CorePrompt {
         question: String, small: Boolean, wantsFile: Boolean, hasResults: Boolean, cloud: CloudModel? = null, spoken: Boolean = false,
         guided: Boolean = small, kind: MessageKind = MessageKind.OTHER, subject: String = "", photo: String = "",
     ): String = buildList {
-        val translating = translation.containsMatchIn(question)
+        val translating = isTranslation(question)
         when {
             wantsFile && guided -> add(
                 "Write the complete file in one block. Its first line is ```file:${FileOutput.suggestName(question)} and its last line is ```.",
@@ -77,7 +77,7 @@ object CorePrompt {
             if (!translating && Prefs.contextTime.value && (cloud == null || Prefs.cloudCtxTime.value) && date.containsMatchIn(question)) add("Today is ${dateIn(question)}.")
             if (!hasResults && !translating && recent.containsMatchIn(question)) add("If the answer is recent news, say that you cannot know it without a web search.")
             if (translating) add("Write only the translation${target(question)?.let { ", in $it" }.orEmpty()}.")
-            if (!hasResults && !wantsFile && numbers.findAll(question).count() > 1) add("Calculate step by step before giving the result.")
+            if (!hasResults && !wantsFile && numbers.findAll(question).count() > 1 && counting.containsMatchIn(question)) add("Calculate step by step before giving the result.")
         }
         // The rules of the tiny ones already say it, in that language.
         val language = TextLanguage.of(question) ?: Strings.englishName()
@@ -97,8 +97,19 @@ object CorePrompt {
     }
 
     private val table = Regex("\\b(?:tableau|table|tabla|tabelle)\\b", RegexOption.IGNORE_CASE)
-    private val translation = Regex("\\b(?:tradui|translat|traduc|traduz|[üu]bersetz)|\\b(?:en|in|into|to|auf|al) (?:anglais|fran[çc]ais|espagnol|allemand|italien|" +
+    private val translate = Regex("\\b(?:tradui|translat|traduc|traduz|[üu]bersetz)", RegexOption.IGNORE_CASE)
+    private val toLanguage = Regex("\\b(?:en|in|into|to|auf|al) (?:anglais|fran[çc]ais|espagnol|allemand|italien|" +
         "english|french|spanish|german|italian|ingl[ée]s|franc[ée]s|espa[ñn]ol|alem[áa]n|englisch|franz[öo]sisch|spanisch|deutsch)\\b", RegexOption.IGNORE_CASE)
+    /** "En anglais, j'ai eu combien ?": the subject at school, not the language to write in. */
+    private val studied = Regex(
+        "\\b(?:notes?|moyenne|cours|le[çc]ons?|profs?|contr[ôo]les?|examens?|bac|niveau|devoirs?|grades?|marks?|class(?:es)?|lessons?|teacher|exams?|level|nota|clases?|examen|note|unterricht|lehrer|pr[üu]fung)\\b|" +
+            "\\b(?:j'ai|j’ai|je suis|as-tu|i got|i have|i am|i'm|he sacado|tengo|soy|ich habe|ich bin)\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** True when the answer is a translation. */
+    internal fun isTranslation(question: String): Boolean =
+        translate.containsMatchIn(question) || (toLanguage.containsMatchIn(question) && !studied.containsMatchIn(question.substringBefore(':')))
     private val languages = listOf(
         "English" to "anglais|english|ingl[ée]s|englisch",
         "French" to "fran[çc]ais|french|franc[ée]s|franz[öo]sisch",
@@ -111,6 +122,11 @@ object CorePrompt {
     private fun target(question: String): String? =
         languages.mapNotNull { (name, said) -> said.find(question)?.let { it.range.first to name } }.minByOrNull { it.first }?.second
 
+    /** Two numbers are not a problem to solve: "14 en maths et 11 en anglais, c'est bien ?" */
+    private val counting = Regex(
+        "\\b(?:combien|total|somme|reste(?:nt|-t)?|chacune?|moyenne|calcul\\w*|en tout|how (?:much|many)|sum|left|each|average|cu[áa]nt[oa]s?|suma|queda[n]?|cada|media|wie ?viele?|summe|[üu]brig|jeder?|durchschnitt)\\b|%",
+        RegexOption.IGNORE_CASE,
+    )
     private val numbers = Regex("\\d+(?:[.,]\\d+)?")
     private val clock = Regex(
         "\\b(?:quelle heure|l'heure|dans combien de temps|il est tard|what time|the time|how long until|how late|qu[ée] hora|la hora|cu[áa]nto falta|" +

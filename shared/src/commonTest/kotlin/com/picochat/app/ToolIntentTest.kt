@@ -118,6 +118,20 @@ class ToolIntentTest {
     fun notesFollowTheQuestion() {
         fun note(q: String) = CorePrompt.turnNote(q, small = true, wantsFile = false, hasResults = false)
         check(false, "Est-ce que mes parents peuvent voir mes notes ?", "que faire un jour de pluie ?", "analyse mes données", "do these colours match?") { "Today is" in note(it) || "Facts about Pico" in note(it) || "recent news" in note(it) }
+        check(false, "J'ai eu 14 en maths et 11 en anglais, c'est bien ?") { "Calculate" in note(it) }
+        check(true, "J'ai 12 billes et j'en perds 5, combien il en reste ?") { "Calculate" in note(it) }
         check(true, "quel jour on est ?", "combien de jours avant Noël ?", "¿qué día es hoy?", "où vont mes données ?") { "Today is" in note(it) || "Facts about Pico" in note(it) }
+    }
+
+    @Test
+    fun aSchoolSubjectIsNotATranslation() {
+        check(false, "Et en anglais, j'ai eu combien ?", "ma moyenne en anglais", "je suis nul en allemand", "What grade did I get in French?") { CorePrompt.isTranslation(it) }
+        check(true, "traduis en anglais : j'ai faim", "comment dit-on chat en anglais ?", "bonjour en espagnol", "en anglais", "how do you say cat in French?", "traduis mes notes en anglais") { CorePrompt.isTranslation(it) }
+    }
+
+    @Test
+    fun somethingToRememberStandsAlone() {
+        check(true, "Retiens que je passe le bac en juin", "remember that I like tea") { WebIntent.standsAlone(it) }
+        check(false, "tu te souviens de mon bac ?", "retiens-le") { WebIntent.standsAlone(it) }
     }
 }
