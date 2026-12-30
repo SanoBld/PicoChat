@@ -1,6 +1,15 @@
 {
-  "updated": "2026-12-30T22:01:41Z",
+  "updated": "2026-12-30T22:02:16Z",
   "commits": [
+    {
+      "sha": "ad9fb3ef00815e7fd77fc71c72bff3cbfa84a39b",
+      "message": "fix: \"black OLED theme\" is understood, and the model cannot claim a change it did not make (#65)\n\n- more ways to ask for the pure black; turning it on also turns the dark theme on, and undo puts both back\n- when a switch request is not understood, a \"done\" written by the model is replaced by the truth and the setting's card\n\n\nClaude-Session: https://claude.ai/code/session_01X5ivpQ6CdSVJoYPzDSnC4g\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+      "date": "2026-12-30T22:01:47Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/ad9fb3ef00815e7fd77fc71c72bff3cbfa84a39b",
+      "tags": []
+    },
     {
       "sha": "7e36495265af37af3510a18cd4c0153c5bd58cca",
       "message": "Website: pictures, videos and texts for projects, settings by chat and the new model list (#64)\n\nClaude-Session: https://claude.ai/code/session_01X5ivpMt458amKxP2V3n8sA\n\nCo-authored-by: Claude <noreply@anthropic.com>",
