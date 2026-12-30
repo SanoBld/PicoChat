@@ -5,6 +5,7 @@ import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.Strings
 import com.picochat.app.l10n.tr
+import com.picochat.app.platform.VoiceFocus
 import com.picochat.app.util.nowMillis
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
@@ -52,6 +53,11 @@ class VoiceTalk(private val chatId: String, private val model: () -> String = { 
     private var sendNow = false
     private var micOpen = false // left open while the app was speaking
 
+    private fun move(to: Phase) {
+        _phase.value = to
+        if (to == Phase.Idle) VoiceFocus.drop() else VoiceFocus.take()
+    }
+
     /** Loads what the conversation needs while the person is still speaking. */
     suspend fun prepare() {
         ChatService.prepare(model())
@@ -61,7 +67,7 @@ class VoiceTalk(private val chatId: String, private val model: () -> String = { 
     /** Waits for the person to say something. Their turn ends after a silence that depends on what was said (see [TurnEnd]). */
     suspend fun listen(patienceMs: Long): Heard {
         sendNow = false
-        _phase.value = Phase.Listening
+        move(Phase.Listening)
         if (!micOpen && !VoiceInput.start()) return unavailable()
         micOpen = false
         val began = nowMillis()
@@ -74,18 +80,18 @@ class VoiceTalk(private val chatId: String, private val model: () -> String = { 
             if (!VoiceInput.listening.value) return unavailable() // the system gave up
             if (nowMillis() - began > patienceMs && VoiceInput.silenceMs() > 0) {
                 VoiceInput.cancel()
-                _phase.value = Phase.Idle
+                move(Phase.Idle)
                 return Heard.Silence
             }
         }
-        _phase.value = Phase.Thinking
+        move(Phase.Thinking)
         val text = VoiceInput.stop().trim() // the last words arrive while it closes
         if (text.isNotEmpty()) _heard.value = text
         return Heard.Words(text)
     }
 
     private fun unavailable(): Heard {
-        _phase.value = Phase.Idle
+        move(Phase.Idle)
         return Heard.Unavailable
     }
 
@@ -100,12 +106,12 @@ class VoiceTalk(private val chatId: String, private val model: () -> String = { 
         _heard.value = text
         _lines.value = emptyList()
         _line.value = -1
-        _phase.value = Phase.Thinking
+        move(Phase.Thinking)
         val before = ChatStore.get(chatId)?.messages?.size ?: 0
         ChatService.send(chatId, text, files, model(), spoken = true)
         fun messages() = ChatStore.get(chatId)?.messages.orEmpty().drop(before)
         if (messages().isEmpty()) {
-            _phase.value = Phase.Idle
+            move(Phase.Idle)
             return@coroutineScope false
         }
         fun writing() = ChatService.generatingChatId.value == chatId
@@ -113,7 +119,7 @@ class VoiceTalk(private val chatId: String, private val model: () -> String = { 
         val voice = launch {
             val spoke = VoiceService.speakParts(VOICE_ID, parts) {
                 _line.value = it
-                _phase.value = Phase.Speaking
+                move(Phase.Speaking)
             }
             if (!spoke) _hasVoice.value = false
         }
@@ -151,7 +157,7 @@ class VoiceTalk(private val chatId: String, private val model: () -> String = { 
         voice.cancel()
         _line.value = -1
         while (writing()) delay(POLL_MS) // stopped: the engine must be free before the next question
-        _phase.value = Phase.Idle
+        move(Phase.Idle)
         true
     }
 
@@ -166,7 +172,7 @@ class VoiceTalk(private val chatId: String, private val model: () -> String = { 
     suspend fun close() {
         micOpen = false
         VoiceInput.cancel()
-        _phase.value = Phase.Idle
+        move(Phase.Idle)
     }
 
     private companion object {

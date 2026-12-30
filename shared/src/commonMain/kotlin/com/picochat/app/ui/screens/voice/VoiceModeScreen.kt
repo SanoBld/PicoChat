@@ -26,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material3.Icon
@@ -233,10 +234,15 @@ fun VoiceModeScreen(chatId: String, onClose: () -> Unit, modifier: Modifier = Mo
             if (!hasVoice) Text(tr("vm_no_voice"), textAlign = TextAlign.Center, style = t.bodyMedium, color = s.error)
         }
         Spacer(Modifier.weight(1f))
-        Row(Modifier.padding(top = 8.dp, bottom = 24.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Row(Modifier.padding(top = 8.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             val paused = call.paused
-            CallButton(if (paused) Icons.Rounded.MicOff else Icons.Rounded.Mic, tr("vm_mic"), s.secondaryContainer, s.onSecondaryContainer, call::togglePause)
-            CallButton(Icons.Rounded.CallEnd, tr("vm_end"), s.error, s.onError, onClose)
+            CallButton(
+                if (paused) Icons.Rounded.MicOff else Icons.Rounded.Mic, tr("vm_mic"), tr(if (paused) "vm_mic_off" else "vm_mic_on"),
+                s.secondaryContainer, s.onSecondaryContainer, call::togglePause,
+            )
+            // Back to the chat, where the conversation goes on in writing.
+            CallButton(Icons.Rounded.Keyboard, tr("vm_write"), tr("vm_write"), s.secondaryContainer, s.onSecondaryContainer, onClose)
+            CallButton(Icons.Rounded.CallEnd, tr("vm_end"), tr("vm_end"), s.error, s.onError, onClose)
         }
     }
 }
@@ -267,12 +273,15 @@ private fun Captions(lines: List<String>, current: Int) {
 
 /** Round at rest, square while pressed, like every big button. */
 @Composable
-private fun CallButton(icon: ImageVector, label: String, color: Color, tint: Color, onClick: () -> Unit) {
-    AppTooltip(label) {
-        M3MorphSurface(
-            rest = M3Corners.all(32.dp), pressed = M3Corners.all(18.dp), color = color,
-            modifier = Modifier.size(64.dp), height = 64.dp, onClick = onClick,
-        ) { Icon(icon, label, Modifier.size(30.dp), tint = tint) }
+private fun CallButton(icon: ImageVector, label: String, caption: String, color: Color, tint: Color, onClick: () -> Unit) {
+    Column(Modifier.widthIn(min = 80.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        AppTooltip(label) {
+            M3MorphSurface(
+                rest = M3Corners.all(32.dp), pressed = M3Corners.all(18.dp), color = color,
+                modifier = Modifier.size(64.dp), height = 64.dp, onClick = onClick,
+            ) { Icon(icon, label, Modifier.size(30.dp), tint = tint) }
+        }
+        Text(caption, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

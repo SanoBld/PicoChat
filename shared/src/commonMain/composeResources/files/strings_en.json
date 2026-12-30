@@ -1075,5 +1075,14 @@
  "sys_hotkey": "Keyboard shortcut",
  "sys_hotkey_sub": "Ctrl+Alt+Space opens PicoChat from any program",
  "tray_new": "New chat",
- "tray_voice": "Voice dictation"
+ "tray_voice": "Voice dictation",
+  "assist_nothing": "I heard nothing. Tap the mic to try again.",
+  "assist_mute": "Mute the mic",
+  "assist_speaking": "Answering. Tap ■ to stop me.",
+  "assist_no_stt": "I cannot hear you yet: speech recognition is missing.",
+  "assist_get_stt": "Download it (~155 MB)",
+  "assist_no_model": "I need an AI first. Pick one in PicoChat.",
+  "vm_mic_on": "Mic",
+  "vm_mic_off": "Mic off",
+  "vm_write": "Type"
 }
