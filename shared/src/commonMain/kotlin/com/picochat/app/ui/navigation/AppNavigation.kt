@@ -128,6 +128,9 @@ private fun PageStack(nav: NavController) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val cover = nav.coverIndex
     val stack = nav.stack
+    // A page that opens or closes leaves the field below: its keyboard must not come back with it
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    LaunchedEffect(nav.stack.count { !it.closing }) { focus.clearFocus() }
     for ((index, entry) in stack.withIndex()) {
         key(entry.id) {
             val hidden = index < cover

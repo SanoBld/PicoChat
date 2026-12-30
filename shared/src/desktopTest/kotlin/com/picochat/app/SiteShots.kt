@@ -159,6 +159,8 @@ class Stage(val width: Int, val height: Int, val density: Float, private val sta
         config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
             config.getOrNull(SemanticsProperties.ContentDescription).orEmpty()
 
+    fun focusedFields() = nodes().count { it.config.getOrNull(SemanticsProperties.Focused) == true && it.config.contains(SemanticsActions.SetText) }
+
     fun texts(): List<String> = nodes().flatMap { it.words() }
 
     fun find(text: String, exact: Boolean = false): SemanticsNode? {
