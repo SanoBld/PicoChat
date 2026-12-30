@@ -49,8 +49,8 @@
   const RAM = [2, 3, 4, 6, 8, 12, 16, 24, 32, 64];
   // name, maker, size of the file in MB, reads images, part that stays on the disk in MB, mixture of experts
   const MODELS = [
-    ['Qwen3 0.6B', 'Alibaba', 400], ['Gemma 3 1B', 'Google', 810], ['Qwen3 1.7B', 'Alibaba', 1110],
-    ['SmolVLM2 2.2B', 'Hugging Face', 1800, 1], ['Llama 3.2 3B', 'Meta', 2020], ['Qwen3 4B 2507', 'Alibaba', 2500],
+    ['Luth LFM2 700M', 'Kurakura AI', 470], ['LFM2.5 1.2B', 'Liquid AI', 730], ['Gemma 3 1B', 'Google', 810],
+    ['SmolVLM2 2.2B', 'Hugging Face', 1800, 1], ['Qwen3.5 2B', 'Alibaba', 1280, 1], ['Llama 3.2 3B', 'Meta', 2020], ['Qwen3 4B 2507', 'Alibaba', 2500],
     ['Gemma 3 4B Vision', 'Google', 2500, 1], ['Gemma 4 E2B', 'Google', 3430], ['Gemma 4 E4B', 'Google', 4750, 1],
     ['Qwen3 8B', 'Alibaba', 5030], ['Qwen3.5 9B', 'Alibaba', 5420, 1], ['Gemma 4 12B', 'Google', 6790, 1],
     ['Ministral 3 14B', 'Mistral AI', 7860, 1], ['gpt-oss 20B', 'OpenAI', 11060, 0, 0, 1],
