@@ -20,5 +20,51 @@
     <key>NSCalendarsUsageDescription</key><string>Optional: lets the AI read your calendar.</string>
     <key>NSLocalNetworkUsageDescription</key><string>Optional: syncs with your other devices and reaches AI servers on your network.</string>
     <key>NSAppTransportSecurity</key><dict><key>NSAllowsLocalNetworking</key><true/></dict>
+    <!-- Press and hold the icon -->
+    <key>UIApplicationShortcutItems</key>
+    <array>
+        <dict>
+            <key>UIApplicationShortcutItemType</key><string>picochat://new</string>
+            <key>UIApplicationShortcutItemTitle</key><string>New chat</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key><string>square.and.pencil</string>
+        </dict>
+        <dict>
+            <key>UIApplicationShortcutItemType</key><string>picochat://voice</string>
+            <key>UIApplicationShortcutItemTitle</key><string>Voice dictation</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key><string>mic</string>
+        </dict>
+        <dict>
+            <key>UIApplicationShortcutItemType</key><string>picochat://web</string>
+            <key>UIApplicationShortcutItemTitle</key><string>Web search</string>
+            <key>UIApplicationShortcutItemIconSymbolName</key><string>globe</string>
+        </dict>
+    </array>
+    <!-- picochat:// links -->
+    <key>CFBundleURLTypes</key>
+    <array><dict>
+        <key>CFBundleURLName</key><string>com.picochat.app</string>
+        <key>CFBundleURLSchemes</key><array><string>picochat</string></array>
+    </dict></array>
+    <!-- "Open in PicoChat" on documents and photos. iOS hands over a copy. -->
+    <key>CFBundleDocumentTypes</key>
+    <array><dict>
+        <key>CFBundleTypeName</key><string>Document</string>
+        <key>CFBundleTypeRole</key><string>Viewer</string>
+        <key>LSHandlerRank</key><string>Alternate</string>
+        <key>LSItemContentTypes</key>
+        <array>
+            <string>com.adobe.pdf</string>
+            <string>public.plain-text</string>
+            <string>public.text</string>
+            <string>public.comma-separated-values-text</string>
+            <string>public.json</string>
+            <string>public.image</string>
+            <string>org.openxmlformats.wordprocessingml.document</string>
+            <string>org.openxmlformats.spreadsheetml.sheet</string>
+            <string>org.openxmlformats.presentationml.presentation</string>
+            <string>org.oasis-open.opendocument.text</string>
+        </array>
+    </dict></array>
+    <key>LSSupportsOpeningDocumentsInPlace</key><false/>
 </dict>
 </plist>

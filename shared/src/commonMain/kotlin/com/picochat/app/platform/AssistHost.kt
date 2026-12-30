@@ -1,5 +1,6 @@
 package com.picochat.app.platform
 
+import com.picochat.app.util.LocalFile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -25,8 +26,8 @@ sealed interface LaunchAction {
     data object Voice : LaunchAction
     /** New chat with the web search on. */
     data object Web : LaunchAction
-    /** New chat with [text] in the message field. */
-    data class Draft(val text: String) : LaunchAction
+    /** New chat with [text] in the message field and [files] attached. Nothing is sent: the person does it. */
+    data class Draft(val text: String, val files: List<LocalFile> = emptyList()) : LaunchAction
     data class OpenChat(val chatId: String) : LaunchAction
 }
 

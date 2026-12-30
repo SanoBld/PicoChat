@@ -10,6 +10,8 @@ import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.Downloading
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.LayersClear
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Sync
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -28,12 +30,16 @@ import com.picochat.app.domain.NotifService
 import com.picochat.app.l10n.tr
 import com.picochat.app.platform.KeepAwake
 import com.picochat.app.platform.SystemNotifications
+import com.picochat.app.platform.SystemStartup
 import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3LabelButton
 import com.picochat.app.ui.navigation.NavController
 import com.picochat.app.util.platformName
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Composable
 fun BackgroundPage(nav: NavController) {
@@ -56,8 +62,47 @@ fun BackgroundPage(nav: NavController) {
             if (KeepAwake.optional) row { BackgroundSwitch(Icons.Rounded.Bedtime, "awake", Prefs.bgAwake) }
             row { BackgroundSwitch(Icons.Rounded.CloseFullscreen, "close", Prefs.bgClose, if (desktop) null else "bg_desktop_only") }
         }
+        if (SystemStartup.supported || SystemStartup.hotKeySupported) {
+            SettingsSection(tr("sys_title")) {
+                if (SystemStartup.supported) row { StartWithSessionRow() }
+                if (SystemStartup.hotKeySupported) {
+                    row {
+                        SettingSwitchRow(
+                            icon = Icons.Rounded.Keyboard,
+                            title = tr("sys_hotkey"),
+                            subtitle = tr("sys_hotkey_sub"),
+                            value = Prefs.globalHotKey.value,
+                            onChanged = { Prefs.globalHotKey.set(it) },
+                        )
+                    }
+                }
+            }
+        }
         if (android) SettingsSection(tr("bg_battery_title")) { row { BatteryRow() } }
     }
+}
+
+/** The state is the system's, not a setting of PicoChat: the person can also change it there. */
+@Composable
+private fun StartWithSessionRow() {
+    val scope = rememberCoroutineScope()
+    var on by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { on = withContext(Dispatchers.IO) { SystemStartup.enabled() } }
+    SettingSwitchRow(
+        icon = Icons.Rounded.PowerSettingsNew,
+        title = tr("sys_startup"),
+        subtitle = tr("sys_startup_sub"),
+        value = on,
+        onChanged = { v ->
+            on = v
+            scope.launch {
+                on = withContext(Dispatchers.IO) {
+                    SystemStartup.set(v)
+                    SystemStartup.enabled()
+                }
+            }
+        },
+    )
 }
 
 /** What "in the background" means on this system. */
