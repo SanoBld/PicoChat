@@ -34,6 +34,7 @@ import io.ktor.server.response.respondText
 import io.ktor.server.response.respondTextWriter
 import io.ktor.server.routing.post
 import io.ktor.server.routing.routing
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -280,7 +281,8 @@ class ChatPipelineTest {
 
     @Test
     fun refusedSearchIsToldToTheModel() = runBlocking {
-        val person = launch {
+        // Listening before the question is sent: a question that nobody hears counts as a no, and this would wait for ever.
+        val person = launch(start = CoroutineStart.UNDISPATCHED) {
             NetGate.request.first { it != null }
             NetGate.answer(false)
         }
