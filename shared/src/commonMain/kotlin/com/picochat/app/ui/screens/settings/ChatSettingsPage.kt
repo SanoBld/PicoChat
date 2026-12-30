@@ -7,6 +7,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardReturn
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.FormatAlignLeft
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lightbulb
@@ -88,6 +89,7 @@ fun ChatSettingsPage(nav: NavController) {
             row { WebModeRow() }
             switchRow(Icons.Rounded.Shield, "cs_web_ask", Prefs.webAsk)
             switchRow(Icons.Rounded.Bolt, "ctx_auto_cmd", Prefs.autoCommands)
+            switchRow(Icons.Rounded.Campaign, "set_ai_say", Prefs.sayActions)
         }
         SettingsSection(tr("cs_personal")) {
             row {

@@ -138,6 +138,34 @@ class ChatPipelineTest {
     }
 
     @Test
+    fun settingsAreChangedByTheAppAndCanBeAskedAbout() = runBlocking {
+        Prefs.webAuto.set(true)
+        val a = say("active le truc pour enlever la recherche sur internet", web = null)
+        assertTrue(requests.isEmpty())
+        assertFalse(Prefs.webAuto.value || Prefs.webSearch.value)
+        assertEquals("setting", a.cards.single().cardType)
+        assertTrue(a.text.isNotEmpty() && !a.failed)
+        assertTrue("web" !in say("qu'est-ce que tu as changé ?").text.lowercase().substringBefore(':'))
+        assertTrue(requests.isEmpty())
+        say("turn on web search")
+        say("annule")
+        assertFalse(Prefs.webAuto.value || Prefs.webSearch.value)
+        // The model is told what was done, and why, when the person asks.
+        say("pourquoi as-tu fait ça ?")
+        assertTrue("turn on web search" in sent().last().second || sent().any { "turn on web search" in it.second })
+    }
+
+    @Test
+    fun theAppStaysQuietWhenToldSo() = runBlocking {
+        Prefs.sayActions.set(false)
+        val a = say("active le noir pur")
+        assertTrue(Prefs.pureBlack.value && a.text.isEmpty() && !a.failed)
+        say("annule")
+        assertFalse(Prefs.pureBlack.value)
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
     fun filesAreSentAndKeptWhenWrittenAgain() = runBlocking {
         say("Summarize", listOf(Attachment("notes.txt", "The code word is ORCHID")))
         assertTrue("ORCHID" in sent().last().second)
