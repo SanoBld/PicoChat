@@ -1,6 +1,15 @@
 {
-  "updated": "2026-12-30T21:32:27Z",
+  "updated": "2026-12-30T22:01:41Z",
   "commits": [
+    {
+      "sha": "7e36495265af37af3510a18cd4c0153c5bd58cca",
+      "message": "Website: pictures, videos and texts for projects, settings by chat and the new model list (#64)\n\nClaude-Session: https://claude.ai/code/session_01X5ivpMt458amKxP2V3n8sA\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+      "date": "2026-12-30T22:01:24Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/7e36495265af37af3510a18cd4c0153c5bd58cca",
+      "tags": []
+    },
     {
       "sha": "b9639584aa87eb773710b45a6058e433c709799a",
       "message": "feat: projects, settings from the chat, reducible panels and tidier settings (#63)\n\nSixth round. Replaces #57, #58, #59, #60, #61 and #62.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQ2KxbWqyfhtbVrTVk",
