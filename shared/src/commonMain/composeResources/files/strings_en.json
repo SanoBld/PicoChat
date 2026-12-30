@@ -1114,5 +1114,22 @@
  "set_ai_history": "Here is what I changed in this chat:",
  "set_ai_log": "“{name}”, because you wrote “{asked}”",
  "set_ai_say": "The AI says what it changed",
- "set_ai_say_sub": "When it changes a setting for you, it tells you. Off: only the switch is shown. You can always ask."
+ "set_ai_say_sub": "When it changes a setting for you, it tells you. Off: only the switch is shown. You can always ask.",
+ "stab_answers": "Answers",
+ "stab_talk": "Chat",
+ "stab_advanced": "Advanced",
+ "stab_colors": "Colours",
+ "stab_text": "Text",
+ "stab_interface": "Interface",
+ "stab_devices": "Devices",
+ "stab_content": "Content",
+ "stab_network": "Network",
+ "stab_accounts": "Accounts",
+ "stab_context": "Context",
+ "stab_triggers": "Activation",
+ "stab_display": "Display",
+ "stab_contents": "Used",
+ "stab_clean": "Clean up",
+ "stab_assistant": "Assistant",
+ "stab_voice": "Voice"
 }

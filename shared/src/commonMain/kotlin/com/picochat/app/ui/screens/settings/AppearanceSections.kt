@@ -1,3 +1,4 @@
+// settings-tab: interface
 package com.picochat.app.ui.screens.settings
 
 import androidx.compose.animation.AnimatedVisibility
@@ -124,6 +125,7 @@ internal fun AppearanceShapeSections() {
     }
 }
 
+// settings-tab: interface
 /** Navigation bar, layout on large screens, vibration and motion blur. */
 @Composable
 internal fun AppearanceInterfaceSections() {

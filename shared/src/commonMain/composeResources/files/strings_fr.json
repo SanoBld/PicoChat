@@ -1114,5 +1114,22 @@
  "set_ai_history": "Voici ce que j’ai changé dans cette discussion :",
  "set_ai_log": "« {name} », parce que vous avez écrit « {asked} »",
  "set_ai_say": "L’IA dit ce qu’elle a changé",
- "set_ai_say_sub": "Quand elle change un réglage pour vous, elle le dit. Désactivé : seul l’interrupteur s’affiche. Vous pouvez toujours demander."
+ "set_ai_say_sub": "Quand elle change un réglage pour vous, elle le dit. Désactivé : seul l’interrupteur s’affiche. Vous pouvez toujours demander.",
+ "stab_answers": "Réponses",
+ "stab_talk": "Discussion",
+ "stab_advanced": "Avancé",
+ "stab_colors": "Couleurs",
+ "stab_text": "Texte",
+ "stab_interface": "Interface",
+ "stab_devices": "Appareils",
+ "stab_content": "Contenu",
+ "stab_network": "Réseau",
+ "stab_accounts": "Comptes",
+ "stab_context": "Contexte",
+ "stab_triggers": "Activation",
+ "stab_display": "Affichage",
+ "stab_contents": "Occupé",
+ "stab_clean": "Nettoyage",
+ "stab_assistant": "Assistant",
+ "stab_voice": "Voix"
 }

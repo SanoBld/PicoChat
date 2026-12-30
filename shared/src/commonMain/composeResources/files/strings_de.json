@@ -1114,5 +1114,22 @@
  "set_ai_history": "Das habe ich in diesem Chat geändert:",
  "set_ai_log": "„{name}“, weil du „{asked}“ geschrieben hast",
  "set_ai_say": "Die KI sagt, was sie geändert hat",
- "set_ai_say_sub": "Wenn sie eine Einstellung für dich ändert, sagt sie es. Aus: Nur der Schalter erscheint. Du kannst immer fragen."
+ "set_ai_say_sub": "Wenn sie eine Einstellung für dich ändert, sagt sie es. Aus: Nur der Schalter erscheint. Du kannst immer fragen.",
+ "stab_answers": "Antworten",
+ "stab_talk": "Chat",
+ "stab_advanced": "Erweitert",
+ "stab_colors": "Farben",
+ "stab_text": "Text",
+ "stab_interface": "Oberfläche",
+ "stab_devices": "Geräte",
+ "stab_content": "Inhalt",
+ "stab_network": "Netzwerk",
+ "stab_accounts": "Konten",
+ "stab_context": "Kontext",
+ "stab_triggers": "Aktivieren",
+ "stab_display": "Anzeige",
+ "stab_contents": "Belegt",
+ "stab_clean": "Aufräumen",
+ "stab_assistant": "Assistent",
+ "stab_voice": "Stimme"
 }

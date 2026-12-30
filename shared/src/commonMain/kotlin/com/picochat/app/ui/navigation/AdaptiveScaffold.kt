@@ -118,6 +118,10 @@ fun AdaptiveScaffold(
     onSelect: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
     onTwoPane: (Boolean) -> Unit = {},
+    /** The width of the side rail, null with a bottom bar. */
+    onRail: (Dp?) -> Unit = {},
+    /** Applied to what a wide window shows beside the rail. */
+    contentModifier: Modifier = Modifier,
     pageContent: @Composable (AppTab) -> Unit,
 ) {
     val settings = AppContainer.instance.settings
@@ -147,7 +151,10 @@ fun AdaptiveScaffold(
         val twoPane = maxWidth - rail >= TWO_PANE_WIDTH
         val tabs = AppTab.shown(twoPane)
         val shown = if (selectedTab in tabs) selectedTab else AppTab.Home
-        androidx.compose.runtime.SideEffect { onTwoPane(twoPane) }
+        androidx.compose.runtime.SideEffect {
+            onTwoPane(twoPane)
+            if (!wide) onRail(null)
+        }
         androidx.compose.runtime.CompositionLocalProvider(LocalTwoPane provides twoPane, LocalChatMenu provides (!wide && !twoPane)) {
         if (wide) {
             WideLayout(
@@ -158,6 +165,8 @@ fun AdaptiveScaffold(
                 showLabels = showLabels,
                 onToggleCollapsed = { settings.put(Prefs.railCollapsed, !collapsed) },
                 onSelect = select,
+                onRail = onRail,
+                contentModifier = contentModifier,
                 pageContent = pageContent,
             )
         } else {
@@ -387,6 +396,8 @@ private fun WideLayout(
     showLabels: Boolean,
     onToggleCollapsed: () -> Unit,
     onSelect: (AppTab) -> Unit,
+    onRail: (Dp) -> Unit,
+    contentModifier: Modifier,
     pageContent: @Composable (AppTab) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
@@ -395,6 +406,7 @@ private fun WideLayout(
         animationSpec = tween(300, easing = M3Motion.Emphasized),
         label = "railWidth",
     )
+    androidx.compose.runtime.SideEffect { onRail(railWidth) }
     Box(
         Modifier
             .fillMaxSize()
@@ -444,7 +456,8 @@ private fun WideLayout(
                     .fillMaxHeight()
                     .padding(start = 0.dp, top = 8.dp, end = 8.dp, bottom = 8.dp)
                     .clip(RoundedCornerShape(28.dp))
-                    .background(scheme.surface),
+                    .background(scheme.surface)
+                    .then(contentModifier),
             ) {
                 TabsStatusBar(selectedTab.ordinal) {
                     M3FadeThroughStack(

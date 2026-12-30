@@ -1,5 +1,6 @@
 // Download rows of the offline speech recognition and of the natural voice.
 // Ported from Flutter: lib/screens/settings/voice_models_rows.dart
+// settings-tab: voice
 package com.picochat.app.ui.screens.settings
 
 import androidx.compose.foundation.layout.fillMaxWidth

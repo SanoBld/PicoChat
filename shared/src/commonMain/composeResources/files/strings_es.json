@@ -1114,5 +1114,22 @@
  "set_ai_history": "Esto es lo que he cambiado en esta conversación:",
  "set_ai_log": "«{name}», porque escribiste «{asked}»",
  "set_ai_say": "La IA dice lo que ha cambiado",
- "set_ai_say_sub": "Cuando cambia un ajuste por ti, lo dice. Desactivado: solo se muestra el interruptor. Siempre puedes preguntar."
+ "set_ai_say_sub": "Cuando cambia un ajuste por ti, lo dice. Desactivado: solo se muestra el interruptor. Siempre puedes preguntar.",
+ "stab_answers": "Respuestas",
+ "stab_talk": "Chat",
+ "stab_advanced": "Avanzado",
+ "stab_colors": "Colores",
+ "stab_text": "Texto",
+ "stab_interface": "Interfaz",
+ "stab_devices": "Equipos",
+ "stab_content": "Contenido",
+ "stab_network": "Red",
+ "stab_accounts": "Cuentas",
+ "stab_context": "Contexto",
+ "stab_triggers": "Activación",
+ "stab_display": "Pantalla",
+ "stab_contents": "Ocupado",
+ "stab_clean": "Limpieza",
+ "stab_assistant": "Asistente",
+ "stab_voice": "Voz"
 }

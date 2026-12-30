@@ -2,6 +2,7 @@
 // Ported from Flutter: lib/screens/settings/sync_page.dart, sync_widgets.dart
 package com.picochat.app.ui.screens.settings
 
+import androidx.compose.runtime.MutableState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -99,6 +100,7 @@ internal fun categoryOf(cat: String): Pair<ImageVector, String> = when (cat) {
     else -> Icons.Rounded.Tune to "cat_behavior"
 }
 
+// settings-tab: content
 /** One line per category of [cats] with a tick. [counts] shows how many items each one holds. */
 fun SettingsSectionScope.categoryRows(selected: Set<String>, cats: List<String> = SyncCategory.all, counts: Map<String, Int>? = null, onChanged: (Set<String>) -> Unit) {
     cats.forEach { c ->
@@ -140,8 +142,9 @@ private fun minutesLeft(until: Long): Int? {
     return ((until - now + 59_999) / 60_000).toInt().coerceAtLeast(1)
 }
 
+// settings-tab: -
 @Composable
-fun SyncPage(nav: NavController) {
+fun SyncPage(nav: NavController, tab: MutableState<String> = remember { SettingsTabs.start("sync") }) {
     val state by SyncService.config.collectAsState()
     if (state.secret.isEmpty()) return SettingsPageFrame(nav, tr("sync_title")) {
         SyncStatus(state, 0)
@@ -154,53 +157,62 @@ fun SyncPage(nav: NavController) {
     var removing by remember { mutableStateOf<String?>(null) }
     val left = minutesLeft(state.openUntil)
 
-    SettingsPageFrame(nav, tr("sync_title")) {
+    SettingsPageFrame(nav, tr("sync_title"), tabs = "sync", tab = tab) {
         SyncStatus(state, devices.count { it.connected })
-        SettingsSection("") {
-            row {
-                SettingSwitchRow(
-                    Icons.Rounded.Sync, tr("sync_enable"), state.enabled, { v -> scope.launch { SyncService.setEnabled(v) } },
-                    subtitle = tr("sync_enable_sub"),
-                )
-            }
-            if (!state.enabled) return@SettingsSection
-            row {
-                SettingSwitchRow(
-                    if (state.open) Icons.Rounded.LockOpen else Icons.Rounded.Lock, tr("sync_open"), state.open,
-                    { v -> scope.launch { SyncService.setOpen(v) } },
-                    subtitle = when {
-                        !state.open -> tr("sync_open_off")
-                        left != null -> tr("sync_open_left", mapOf("n" to "$left"))
-                        else -> tr("sync_open_on")
-                    },
-                )
-            }
-            if (state.open) row { SyncCodeCard(Modifier.padding(12.dp)) }
-        }
-        SyncDevicesSection(state, devices) { removing = it }
-        SettingsSection(tr("sync_what")) {
-            SyncCategory.all.forEach { c ->
+        // settings-tab: devices
+        if (tab.value == "devices") {
+            SettingsSection("") {
                 row {
-                    val (icon, key) = categoryOf(c)
-                    SettingSwitchRow(icon, tr(key), c in state.categories, { v -> SyncService.setCategory(c, v) }, subtitle = tr("${key}_sub"))
-                }
-            }
-        }
-        SyncCustomSection(state)
-        SettingsSection(tr("sync_group"), footer = tr("sync_note", mapOf("p" to "${port ?: SyncService.PORT}"))) {
-            if (state.enabled && state.open) {
-                row {
-                    SettingTextRow(
-                        Icons.Rounded.Lan, tr("sync_ip"), tr("sync_ip_hint"), "",
-                        onChanged = { v -> scope.launch { if (!SyncService.connectTo(v)) M3Overlay.toast(tr("sync_ip_fail"), M3Haptic.Error) } },
+                    SettingSwitchRow(
+                        Icons.Rounded.Sync, tr("sync_enable"), state.enabled, { v -> scope.launch { SyncService.setEnabled(v) } },
+                        subtitle = tr("sync_enable_sub"),
                     )
                 }
+                if (!state.enabled) return@SettingsSection
+                row {
+                    SettingSwitchRow(
+                        if (state.open) Icons.Rounded.LockOpen else Icons.Rounded.Lock, tr("sync_open"), state.open,
+                        { v -> scope.launch { SyncService.setOpen(v) } },
+                        subtitle = when {
+                            !state.open -> tr("sync_open_off")
+                            left != null -> tr("sync_open_left", mapOf("n" to "$left"))
+                            else -> tr("sync_open_on")
+                        },
+                    )
+                }
+                if (state.open) row { SyncCodeCard(Modifier.padding(12.dp)) }
             }
-            row {
-                SettingActionRow(
-                    Icons.AutoMirrored.Rounded.Logout, tr("sync_leave"),
-                    subtitle = tr("sync_leave_sub"), danger = true, onClick = { leaving = true },
-                )
+            SyncDevicesSection(state, devices) { removing = it }
+        }
+        // settings-tab: content
+        if (tab.value == "content") {
+            SettingsSection(tr("sync_what")) {
+                SyncCategory.all.forEach { c ->
+                    row {
+                        val (icon, key) = categoryOf(c)
+                        SettingSwitchRow(icon, tr(key), c in state.categories, { v -> SyncService.setCategory(c, v) }, subtitle = tr("${key}_sub"))
+                    }
+                }
+            }
+            SyncCustomSection(state)
+        }
+        // settings-tab: network
+        if (tab.value == "network") {
+            SettingsSection(tr("sync_group"), footer = tr("sync_note", mapOf("p" to "${port ?: SyncService.PORT}"))) {
+                if (state.enabled && state.open) {
+                    row {
+                        SettingTextRow(
+                            Icons.Rounded.Lan, tr("sync_ip"), tr("sync_ip_hint"), "",
+                            onChanged = { v -> scope.launch { if (!SyncService.connectTo(v)) M3Overlay.toast(tr("sync_ip_fail"), M3Haptic.Error) } },
+                        )
+                    }
+                }
+                row {
+                    SettingActionRow(
+                        Icons.AutoMirrored.Rounded.Logout, tr("sync_leave"),
+                        subtitle = tr("sync_leave_sub"), danger = true, onClick = { leaving = true },
+                    )
+                }
             }
         }
     }
@@ -213,6 +225,7 @@ fun SyncPage(nav: NavController) {
     }
 }
 
+// settings-tab: devices
 @Composable
 private fun SyncStatus(state: SyncConfig, connected: Int) {
     val configured = state.enabled && state.secret.isNotEmpty()
@@ -286,6 +299,7 @@ private fun SyncDevicesSection(state: SyncConfig, devices: List<SyncDevice>, onR
     }
 }
 
+// settings-tab: content
 @Composable
 private fun SyncCustomSection(state: SyncConfig) {
     val scope = rememberCoroutineScope()
@@ -322,6 +336,7 @@ private fun SyncCustomSection(state: SyncConfig) {
     }
 }
 
+// settings-tab: devices
 @Composable
 private fun SyncConfirm(title: String, text: String, action: String, onClose: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(

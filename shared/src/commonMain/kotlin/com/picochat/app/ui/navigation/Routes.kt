@@ -112,6 +112,12 @@ class NavController(
     /** The tab on screen. On wide windows the list of chats is part of the main page. */
     val selectedTab: AppTab get() = if (twoPane && chosenTab == AppTab.Chats) AppTab.Home else chosenTab
 
+    /** Width of the side rail of a wide window, null when there is none (phones). */
+    internal var railWidth by mutableStateOf<androidx.compose.ui.unit.Dp?>(null)
+
+    /** True for a page that opens beside the side rail instead of over the whole window: every page, where there is a rail. */
+    fun besideRail(entry: Entry?): Boolean = entry != null && railWidth != null
+
     /** The side menu of the chat on phones: the chats and the other tabs. */
     var menuOpen by mutableStateOf(false)
 
