@@ -36,7 +36,7 @@ class ModelFitTest {
 
     @Test
     fun theSuggestionSuitsTheDevice() {
-        assertEquals("Qwen3 1.7B", DeviceSpecs.bestFor(phone(4))?.title)
+        assertEquals("Qwen3.5 2B", DeviceSpecs.bestFor(phone(4))?.title)
         assertEquals("Gemma 4 E2B", DeviceSpecs.bestFor(phone(8))?.title)
         assertEquals("Qwen3.5 9B", DeviceSpecs.bestFor(computer(16))?.title) // a 14B would fit, but answers slowly without a graphics card
         assertEquals("gpt-oss 20B", DeviceSpecs.bestFor(computer(20))?.title)

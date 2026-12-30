@@ -78,6 +78,12 @@ internal class AnswerRequest(
     val spoken: Boolean = false,
 )
 
+/** A calculation answered by its card alone has no text: without the result, the model answers it again at the next message. */
+private fun withCard(m: ChatMessage): ChatMessage {
+    val card = m.cards.firstOrNull { it.cardType == "calc" }
+    return if (m.text.isNotBlank() || card == null) m else m.copy(text = "${card["expr"].text()} = ${card["result"].text()}")
+}
+
 private val thinkBlock = Regex("<think>.*?</think>|<\\|channel>.*?<channel\\|>", RegexOption.DOT_MATCHES_ALL)
 
 /** Thoughts whose first mark was not written: everything before the end mark. */
@@ -105,7 +111,7 @@ internal class AnswerPipeline(
 ) {
     private val cloud = (model as? AnswerModel.Cloud)?.model
     private val painter = cloud?.let(CloudStore::painterFor)
-    private var history = history.filterNot { it.role == ChatRole.SYSTEM || it.failed || (it.text.isBlank() && it.images.isEmpty()) }
+    private var history = history.map(::withCard).filterNot { it.role == ChatRole.SYSTEM || it.failed || (it.text.isBlank() && it.images.isEmpty()) }
     private val userMessage = history.last { it.role == ChatRole.USER }
     private val question = userMessage.text
 
@@ -194,9 +200,7 @@ internal class AnswerPipeline(
         small = model.isSmall,
         guided = model.isGuided,
         chatInstructions = ChatStore.get(chatId)?.instructions.orEmpty(),
-        localRepo = (model as? AnswerModel.Local)?.model?.repo.orEmpty(),
         memories = tuned.memories,
-        thinking = ultra,
     )
 
     private fun tokens(text: String) = text.length / 3 + 8
@@ -258,7 +262,14 @@ internal class AnswerPipeline(
     /** The conversation as the model reads it. To go on with an answer, the start of that answer and the request to continue. */
     private fun turns(): List<ChatMessage> {
         // A tiny model mixes up the subjects: to check an answer, it sees only that one.
-        val done = base ?: return if (model.isSmall && sources.isNotEmpty() && kind == MessageKind.CHECK) history.takeLast(3) else history
+        val done = base ?: return when {
+            model.isGuided && request.files.isEmpty() && WebIntent.standsAlone(question) -> history.takeLast(1)
+            model.isSmall && kind == MessageKind.UNCLEAR -> history.takeLast(1)
+            model.isSmall && sources.isNotEmpty() && kind == MessageKind.CHECK -> history.takeLast(3)
+            // "raconte une blague" after ten messages about plants: a tiny one makes it about plants.
+            model.isSmall && request.files.isEmpty() && kind == MessageKind.OTHER && WebIntent.isNewText(question) -> history.takeLast(1)
+            else -> history
+        }
         return history + ChatMessage(role = ChatRole.ASSISTANT, text = done) +
             ChatMessage(role = ChatRole.USER, text = Continuation.request(done), context = history.first { it.id == userMessage.id }.context)
     }
@@ -506,7 +517,7 @@ internal class AnswerPipeline(
         edit { it.copy(sources = shownSources) }
         // A small model is lost in ten sources: the first ones hold the answer.
         val given = if (model.isSmall) read.take(SMALL_SOURCES) else read
-        note("Web results for \"${queries.joinToString("\", \"")}\"", WebSearch.format(given, room, first) + "\n\n" + CorePrompt.webRules(model.isSmall))
+        note("Web results for \"${queries.joinToString("\", \"")}\"", WebSearch.format(given, room, first, numbered = !model.isSmall) + "\n\n" + CorePrompt.webRules(model.isSmall))
         return true
     }
 

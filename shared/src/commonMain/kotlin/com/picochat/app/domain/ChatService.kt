@@ -125,7 +125,7 @@ object ChatService {
 
     private fun wantsWeb(text: String, previous: List<ChatMessage>, model: AnswerModel): Boolean {
         val always = Prefs.webSearch.value
-        return (always || Prefs.webAuto.value) && WebIntent.needsWeb(text, previous, small = model.isGuided, always = always)
+        return (always || Prefs.webAuto.value) && WebIntent.needsWeb(text, previous, small = model.isGuided, always = always, tiny = model.isSmall)
     }
 
     /** "Remember that..." and "forget that..." are done by the app: small models are unreliable. */

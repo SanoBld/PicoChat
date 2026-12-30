@@ -39,7 +39,7 @@ class ModelsTest {
 
     @Test
     fun recommendedListIsComplete() {
-        assertEquals(18, recommendedModels.map { it.repo }.distinct().size)
+        assertEquals(19, recommendedModels.map { it.repo }.distinct().size)
         assertTrue(recommendedModels.all { it.repo.contains('/') && it.about.isNotEmpty() })
     }
 
