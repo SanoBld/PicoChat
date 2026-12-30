@@ -37,6 +37,20 @@ object WebIntent {
             "(?:tradui|translate|traduc|ubersetz|corrig|correct |reecri|reformul|rewrite|rephrase|paraphras|korrigier|proofread)",
     )
 
+    private val social = Regex(
+        "^(?:(?:bonjour|bonsoir|salut|coucou|hello|hi|hey|hola|hallo|merci(?: beaucoup| bien)?|thanks(?: a lot)?|thank you(?: very much)?|gracias|muchas gracias|danke(?: schon)?|" +
+            "au revoir|bye|bonne (?:nuit|journee|soiree)|good (?:morning|evening|night)|pico|a (?:toi|toi aussi)|(?:comment )?(?:ca va|vas[- ]tu)|how are you)[\\s,.!?]*)+$",
+    )
+
+    /** "merci", "traduis « ... »": the messages before it say nothing about it, and a small model answers them again. */
+    internal fun standsAlone(text: String): Boolean {
+        val t = WebWords.fold(text).trim()
+        return social.matches(t) || (ownText.containsMatchIn(t) && t.any { it in ":\"«“" })
+    }
+
+    /** A joke, a poem or a letter that does not talk about the messages before it. */
+    internal fun isNewText(text: String): Boolean = WeakAnswer.asksText(text) && !isFollowUp(WebWords.fold(text).trim())
+
     /** Something to invent or write: the web only helps when the subject is the news of the day. */
     private val creation = Regex(
         "^(?:peux[- ]tu |tu peux |please |can you |could you |puedes |kannst du )?(?:me |m')?" +
@@ -51,16 +65,32 @@ object WebIntent {
             "in der nahe|cerca de mi|\\bhoraires?\\b|\\bouverte?s?\\b|\\bopening hours\\b|\\boffnungszeiten\\b"
     private val local = Regex(LOCAL)
     private val needs = Regex(
-        "$LOCAL|$FRESH|\\btemperature|\\baujourd'hui\\b|\\bce soir\\b|\\bdemain\\b|\\bhier\\b|\\bmaintenant\\b|\\ben ce moment\\b|\\bcette (?:semaine|annee)\\b|" +
-            "\\bce (?:mois|week-end)\\b|\\bderni(?:er|ere)s? (?:version|modele|nouvelle|film|album|iphone|match|sortie|mise a jour|resultat)|" +
-            "\\bactuel(?:le)?s?\\b|\\bactuellement\\b|\\blatest\\b|\\bnewest\\b|\\bcurrent(?:ly)?\\b|\\btoday\\b|\\btonight\\b|\\btomorrow\\b|\\byesterday\\b|" +
-            "\\bright now\\b|\\bthis (?:week|month|year)\\b|\\bheute\\b|\\bmorgen\\b|\\bgestern\\b|\\bjetzt\\b|\\baktuell|\\bneueste|\\bhoy\\b|\\bmanana\\b|\\bayer\\b|" +
-            "\\bahora\\b|\\bultim[oa]s? (?:version|noticia|modelo)|\\bprix (?:de|du|d'|des|actuel)|\\bcombien coute|\\bcout(?:e|ent)[- ]|\\bcours (?:de|du) (?:l'|la )?" +
+        "$LOCAL|$FRESH|\\btemperature|" +
+            "\\bderni(?:er|ere)s? (?:version|modele|nouvelle|film|album|iphone|match|sortie|mise a jour|resultat)|" +
+            "\\bactuel(?:le)?s?\\b|\\bactuellement\\b|\\blatest\\b|\\bnewest\\b|\\bcurrent(?:ly)?\\b|" +
+            "\\baktuell|\\bneueste|" +
+            "\\bultim[oa]s? (?:version|noticia|modelo)|\\bprix (?:de|du|d'|des|actuel)|\\bcombien coute|\\bcout(?:e|ent)[- ]|\\bcours (?:de|du) (?:l'|la )?" +
             "(?:action|or|euro|dollar|bourse)|\\bprices?\\b|\\bhow much (?:is|does|are)\\b|\\bpreis\\b|\\bkostet\\b|\\bprecio\\b|\\bcuesta\\b|\\bscores?\\b|" +
             "\\bresultats? (?:du|de la|des|d')|\\bmatch\\b|\\bclassement\\b|\\belections?\\b|\\b20(?:2[5-9]|3[0-9])\\b|" +
             "\\bdate de sortie\\b|\\brelease date\\b|\\b(?:quand|when|cuando|wann)\\b.{0,30}\\b(?:sort|sortira|release|come out|sale|erscheint)\\b|" +
             "\\bsorti\\w*\\b.{0,30}\\bquand\\b|" +
             "\\b(?:president|premier ministre|prime minister|ceo|pdg|bundeskanzler)\\b.{0,30}\\?",
+    )
+
+    /** "Who plays tonight?" is news. "I am tired today" and "three ideas for tonight" are not. */
+    private val moments = Regex(
+        "\\b(?:aujourd'hui|ce soir|demain|hier|maintenant|en ce moment|cette (?:semaine|annee)|ce (?:mois|week-end)|today|tonight|tomorrow|yesterday|right now|" +
+            "this (?:week|month|year)|heute|morgen|gestern|jetzt|hoy|manana|ayer|ahora)\\b",
+    )
+    private val asking = Regex(
+        "\\?|^(?:et |and |y |und )?(?:qui|que|quoi|quel(?:le)?s?|qu'|est-ce|ou|quand|comment|combien|pourquoi|il|y a|c'est|what|who|when|where|which|how|why|is|are|will|does|did|" +
+            "was|wer|wann|wo|wie|welche[rs]?|gibt|quien|cuando|donde|cual|hay)\\b",
+    )
+
+    /** What a thing is, why it happens: the tiniest models get even this wrong. */
+    private val meaning = Regex(
+        "^(?:et |and |dis[- ]moi |explique[rz]?(?:[- ]moi)? |explain |tell me )?(?:c'est quoi|qu'est[- ]ce (?:que|qu')|pourquoi (?:le|la|les|l'|on|il)|comment (?:fonctionne|marche|se forme)|" +
+            "what (?:is|are) |why (?:is|are|do|does) |how (?:does|do) |que es |que son |por que |was ist |warum )",
     )
 
     /** Precise facts (who, when, where, how many): a small model invents them. */
@@ -97,10 +127,10 @@ object WebIntent {
     private val vague = setOf("", "recette", "recettes", "recipe", "receta", "rezept")
 
     /**
-     * True when [text] should be answered with the web. [previous]: messages before it. [small]: the model is tiny,
-     * so facts are looked up too. [always]: the web button is on, only messages with nothing to look up are left out.
+     * True when [text] should be answered with the web. [previous]: messages before it. [small]: a model that
+     * invents facts, so they are looked up too. [tiny]: it does not even know what things are. [always]: the web button is on, only messages with nothing to look up are left out.
      */
-    fun needsWeb(text: String, previous: List<ChatMessage> = emptyList(), small: Boolean = false, always: Boolean = false): Boolean {
+    fun needsWeb(text: String, previous: List<ChatMessage> = emptyList(), small: Boolean = false, always: Boolean = false, tiny: Boolean = false): Boolean {
         val t = core(text)
         val kind = ChatTopic.kind(text, previous)
         return when {
@@ -114,9 +144,12 @@ object WebIntent {
             always -> true
             listing.containsMatchIn(t) && !invented.containsMatchIn(t) && !personal.containsMatchIn(t.replace(forMe, " ")) && text.length < 160 && ':' !in text -> true
             creation.containsMatchIn(t) -> fresh.containsMatchIn(t)
-            needs.containsMatchIn(t) -> true
+            needs.containsMatchIn(t) && !invented.containsMatchIn(t) -> true
+            moments.containsMatchIn(t) && asking.containsMatchIn(t) && !invented.containsMatchIn(t) && !personal.containsMatchIn(t) -> true
             isFollowUp(t) && previous.lastOrNull { it.role == ChatRole.ASSISTANT }?.sources.orEmpty().isNotEmpty() -> true
-            else -> small && fact.containsMatchIn(t) && !personal.containsMatchIn(t) && Calculator.find(text) == null
+            // "combien de temps ca prend ?" after a recipe: the chat holds the answer.
+            isFollowUp(t) && previous.isNotEmpty() -> false
+            else -> ((small && fact.containsMatchIn(t)) || (tiny && meaning.containsMatchIn(t))) && !personal.containsMatchIn(t) && Calculator.find(text) == null
         }
     }
 

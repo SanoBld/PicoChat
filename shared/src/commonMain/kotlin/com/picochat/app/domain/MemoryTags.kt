@@ -53,7 +53,7 @@ object MemoryTags {
             when (kind) {
                 "memory" -> {
                     val fromTask = hadFiles && fileLike.containsMatchIn(f)
-                    if (f.length <= 160 && !fromTask && grounded(f, userText) && MemoryStore.add(f)) events += "+ $f"
+                    if (f.length <= 160 && !fromTask && !passing.containsMatchIn(f) && grounded(f, userText) && MemoryStore.add(f)) events += "+ $f"
                 }
                 // Only when the person really asked to forget something.
                 "forget" -> if (askedToForget.containsMatchIn(userText)) MemoryStore.forget(f).forEach { events += "− $it" }
@@ -78,6 +78,12 @@ object MemoryTags {
         if (words.isEmpty()) return u.contains(fact.lowercase())
         return words.count { it in u } >= (words.size + 1) / 2
     }
+
+    /** True only today: "tired today" kept as a memory comes back in every later chat. */
+    internal val passing = Regex(
+        "\\b(?:aujourd'hui|ce (?:soir|matin|midi)|cet apr[èe]s-midi|en ce moment|today|tonight|this (?:morning|afternoon|evening)|right now|hoy|esta (?:noche|ma[ñn]ana)|heute|gerade)\\b",
+        RegexOption.IGNORE_CASE,
+    )
 
     private val fileLike = Regex(
         "\\.(pdf|docx?|xlsx?|pptx?|txt|csv|png|jpe?g|zip)\\b|\\b(pdf|fichier|file|document)\\b",
