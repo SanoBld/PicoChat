@@ -3,6 +3,8 @@ package com.picochat.app.domain
 import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.model.ChatRole
 import com.picochat.app.data.store.BoolPref
+import com.picochat.app.data.store.Pref
+import com.picochat.app.data.store.StringPref
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.tr
 import com.picochat.app.util.text
@@ -105,6 +107,36 @@ internal object SettingsCommands {
     }
 
     /**
+     * The setting a message wants switched when [parse] did not understand it well enough to act: the model answers,
+     * and must not say the change was made (see [claimsChange]).
+     */
+    fun nearMiss(text: String): AppSetting? {
+        if (text.length > MAX_LENGTH || "```" in text) return null
+        for (part in WebWords.fold(text).replace('’', '\'').split(clauses)) {
+            val clause = part.trim()
+            if (where.containsMatchIn(clause) || !(off.containsMatchIn(clause) || on.containsMatchIn(clause)) || read(clause, null) != null) continue
+            AppSettings.all.firstOrNull { it.available() && it.words.containsMatchIn(clause) }?.let { return it }
+        }
+        return null
+    }
+
+    private val claim = Regex(
+        "\\bj'ai (?:bien |maintenant )?(?:active|desactive|change|modifie|regle|mis|coupe|enleve|allume|eteint)\\b|\\bc'est fait\\b|" +
+            "\\b(?:est|a ete) (?:desormais |maintenant |bien )?(?:activee?|desactivee?)\\b|" +
+            "\\bi(?:'ve| have)? (?:now )?(?:turned|switched|enabled|disabled|activated|deactivated|changed)\\b|" +
+            "\\b(?:is|has been) (?:now )?(?:enabled|disabled|activated|deactivated|turned o(?:n|ff))\\b|" +
+            "\\bhe (?:activado|desactivado|cambiado)\\b|\\bich habe\\b[^.!?]{0,60}\\b(?:aktiviert|deaktiviert|geandert)\\b|\\berledigt\\b|" +
+            // "Thème noir OLED activé.": a short first sentence that only announces it.
+            "^[^.!?\\n]{0,60}\\b(?:activee?|desactivee?|enabled|disabled|activated|activado|desactivado|aktiviert|deaktiviert)\\s*(?:[.!]|$)",
+    )
+
+    /** True when [answer] says something was switched or changed. */
+    fun claimsChange(answer: String): Boolean = claim.containsMatchIn(WebWords.fold(answer).replace('’', '\'').trim().trimStart('*', ' '))
+
+    /** Said instead of a false "done", with the card of the setting. */
+    fun notDone(setting: AppSetting): Pair<String, JsonObject> = tr("set_ai_not_done", mapOf("name" to setting.title())) to card(setting.id)
+
+    /**
      * Does what [text] asks about the settings, null when it asks nothing about them. A change is only made when the
      * person lets the chat make changes; otherwise the card shows the switch.
      */
@@ -126,11 +158,14 @@ internal object SettingsCommands {
                 r.action == Action.SHOW -> tr("set_ai_where", args)
                 set == null -> tr("set_ai_yourself", args)
                 !Prefs.autoCommands.value -> tr("set_ai_locked", args)
-                s.get?.invoke() == wanted -> tr(if (wanted) "set_ai_already_on" else "set_ai_already_off", args)
+                s.done(wanted) -> tr(if (wanted) "set_ai_already_on" else "set_ai_already_off", args)
                 else -> {
-                    was = JsonObject(s.prefs.associate { it.key to JsonPrimitive(it.value) })
+                    was = JsonObject(s.prefs.associate { it.key to saved(it) })
+                    val theme = Prefs.themeMode.value
                     set(wanted)
-                    tr(if (wanted) "set_ai_on" else "set_ai_off", args).also { changes += it }
+                    var said = tr(if (wanted) "set_ai_on" else "set_ai_off", args)
+                    if (theme != Prefs.themeMode.value) said += " " + tr("set_ai_dark_too")
+                    said.also { changes += it }
                 }
             }
             buildJsonObject {
@@ -159,6 +194,11 @@ internal object SettingsCommands {
             "que has (?:cambiado|tocado)|was hast du (?:geandert|verstellt))$END",
     )
 
+    private fun saved(pref: Pref<*>): JsonPrimitive = when (val v = pref.value) {
+        is Boolean -> JsonPrimitive(v)
+        else -> JsonPrimitive(v.toString())
+    }
+
     private fun changedCards(m: ChatMessage) = m.cards.filter { it.cardType == CARD && it["was"] is JsonObject }
 
     private fun card(id: String?) = buildJsonObject {
@@ -173,7 +213,12 @@ internal object SettingsCommands {
         if (!Prefs.autoCommands.value) return null
         for (c in changed) {
             (c["was"] as JsonObject).forEach { (key, v) ->
-                (Prefs.find(key) as? BoolPref)?.let { pref -> (v as? JsonPrimitive)?.booleanOrNull?.let(pref::set) }
+                val value = v as? JsonPrimitive ?: return@forEach
+                when (val pref = Prefs.find(key)) {
+                    is BoolPref -> value.booleanOrNull?.let(pref::set)
+                    is StringPref -> pref.set(value.content)
+                    else -> {}
+                }
             }
         }
         val names = changed.mapNotNull { AppSettings.find(it["id"].text().orEmpty())?.title?.invoke() }.joinToString(", ")

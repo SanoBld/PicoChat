@@ -89,4 +89,27 @@ class SettingsCommandsTest {
         for (t in listOf("qu'est-ce que tu as fait ?", "Pourquoi as-tu cherché ça ?", "what did you change?")) assertTrue(ActionLog.isAsked(t), t)
         for (t in listOf("qu'est-ce que tu penses de ça ?", "fais-le")) assertEquals(false, ActionLog.isAsked(t), t)
     }
+
+    @Test
+    fun blackThemeIsUnderstood() {
+        for (t in listOf(
+            "Active le thème noir OLED", "active le mode noir", "mets le thème OLED", "active le thème sombre OLED",
+            "turn on the OLED black theme", "enable the pure black mode", "activa el tema negro",
+        )) {
+            assertEquals(listOf("${Action.ON} oled"), read(t), t)
+        }
+    }
+
+    @Test
+    fun aFalseDoneIsCaught() {
+        assertEquals("oled", SettingsCommands.nearMiss("active le noir OLED de mon téléviseur")?.id)
+        assertEquals(null, SettingsCommands.nearMiss("Active le thème noir OLED"))
+        assertEquals(null, SettingsCommands.nearMiss("comment activer les notifications sur mon Samsung"))
+        for (a in listOf("Thème noir OLED activé.", "J'ai désactivé les notifications.", "C'est fait !", "Dark mode is now enabled.", "I've turned it off.")) {
+            assertTrue(SettingsCommands.claimsChange(a), a)
+        }
+        for (a in listOf("Pour l'activer, ouvrez les paramètres de votre téléviseur.", "Une fois le mode activé, l'écran consomme moins.", "You can enable it in the settings.")) {
+            assertEquals(false, SettingsCommands.claimsChange(a), a)
+        }
+    }
 }

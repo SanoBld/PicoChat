@@ -159,6 +159,13 @@ internal class AnswerPipeline(
     private val projectWhole = project != null && shareProjectFiles && !model.isGuided && ProjectKnowledge.size(project) in 1..projectRoom
     private val projectDocuments by lazy { if (projectWhole && project != null) ProjectKnowledge.whole(project) else "" }
 
+    /** A setting the message wants switched, that the app did not understand: nothing was changed. */
+    private val nearMiss = if (base != null || request.command != null || !request.settings?.changes.isNullOrEmpty()) {
+        null
+    } else {
+        SettingsCommands.nearMiss(question)
+    }
+
     private val context = StringBuilder()
     private val raw = StringBuilder()
     private val consents = mutableMapOf<String, Boolean>()
@@ -376,6 +383,10 @@ internal class AnswerPipeline(
             )
         }
         addActions()
+        // Not for the tiny ones, which answer the note instead of the question: their false "done" is replaced at the end.
+        if (nearMiss != null && !model.isSmall) {
+            note("Note", "No setting of this app was changed by this message. Never say that you changed, enabled or disabled one.")
+        }
         addFiles()
         addProject()
         if (addCard() && !request.spoken) return // a single calculation is answered by the calculator only
@@ -765,8 +776,13 @@ internal class AnswerPipeline(
 
     /** Final text and memories, also after a stop or an error. */
     private fun finish() {
-        val text = shown().let { if (wantsFile) FileOutput.adopt(it, question) else it }
+        var text = shown().let { if (wantsFile) FileOutput.adopt(it, question) else it }
             .let { if (photo.isEmpty() || it.isBlank() || "[[image:" in it) it else "$it\n\n[[image: $photo]]" }
+        nearMiss?.takeIf { SettingsCommands.claimsChange(text) }?.let {
+            val (honest, card) = SettingsCommands.notDone(it)
+            text = honest
+            edit { m -> m.copy(cards = m.cards + card) }
+        }
         val harvested = if (Prefs.memoryEnabled.value) {
             val answered = withoutThoughts(raw.toString())
             val id = project?.id

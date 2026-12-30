@@ -4,6 +4,7 @@ import com.picochat.app.core.L
 import com.picochat.app.core.PlatformCaps
 import com.picochat.app.core.tx
 import com.picochat.app.data.store.BoolPref
+import com.picochat.app.data.store.Pref
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.tr
 
@@ -22,10 +23,13 @@ internal class AppSetting(
     val get: (() -> Boolean)? = null,
     val set: ((Boolean) -> Unit)? = null,
     /** What [set] writes: their values are kept to undo a change. */
-    val prefs: List<BoolPref> = emptyList(),
+    val prefs: List<Pref<*>> = emptyList(),
+    /** True when nothing is left to do to have it on (or off). */
+    isDone: ((Boolean) -> Boolean)? = null,
     val available: () -> Boolean = { true },
 ) {
     val words = Regex("\\b(?:$words)\\b")
+    val done: (Boolean) -> Boolean = isDone ?: { wanted -> get?.invoke() == wanted }
 
     /** What SettingsPages.open takes. */
     val page = place.substringBefore('#')
@@ -37,7 +41,7 @@ internal object AppSettings {
 
     private fun switch(
         id: String, page: String, title: () -> String, words: String, pref: BoolPref, available: () -> Boolean = { true },
-    ) = AppSetting(id, page, title, words, { pref.value }, { pref.set(it) }, listOf(pref), available)
+    ) = AppSetting(id, page, title, words, { pref.value }, { pref.set(it) }, listOf(pref), available = available)
 
     private fun place(id: String, page: String, title: () -> String, words: String, available: () -> Boolean = { true }) =
         AppSetting(id, page, title, words, available = available)
@@ -86,9 +90,21 @@ internal object AppSettings {
             switch("autoSpeak", "chat#talk", { tr("tools_auto_speak") },
                 "(?:lecture (?:automatique|a voix haute)(?: des reponses)?|lire les reponses(?: a voix haute)?|read (?:answers )?aloud|auto[- ]?speak|leer (?:las )?respuestas|(?:antworten )?vorlesen)",
                 Prefs.autoSpeak),
-            switch("oled", "appearance#colors", { L.apOledTitle },
-                "(?:noir (?:pur|profond|absolu)|fond noir|oled|amoled|pure black|negro puro|reines schwarz)",
-                Prefs.pureBlack),
+            // Pure black only shows with the dark theme: asking for it turns that on too.
+            AppSetting(
+                "oled", "appearance#colors", { L.apOledTitle },
+                "(?:(?:(?:theme|mode|fond|ecran|affichage) )?(?:(?:noir|sombre) )?(?:(?:pur|profond|absolu) )?(?:oled|amoled)(?: (?:black|dark|noir))?(?: (?:theme|mode|background))?|" +
+                    "(?:theme|mode|fond|ecran|affichage) noir(?: (?:pur|profond|absolu))?|noir (?:pur|profond|absolu)|" +
+                    "(?:(?:pure|true|oled|amoled) )?black (?:(?:oled|amoled) )?(?:theme|mode|background)|pure black|" +
+                    "(?:tema |fondo )?negro (?:puro|oled)|tema negro|(?:reines )?schwarz(?:es)? (?:design|theme)|reines schwarz)",
+                { Prefs.pureBlack.value && Prefs.themeMode.value == "dark" },
+                { on ->
+                    Prefs.pureBlack.set(on)
+                    if (on) Prefs.themeMode.set("dark")
+                },
+                listOf(Prefs.pureBlack, Prefs.themeMode),
+                isDone = { on -> if (on) Prefs.pureBlack.value && Prefs.themeMode.value == "dark" else !Prefs.pureBlack.value },
+            ),
             switch("haptic", "appearance#interface", { L.onboardHapticTitle },
                 "(?:vibrations?|retour haptique|haptique|haptics?|haptic feedback|vibracion(?:es)?|haptik)",
                 Prefs.hapticFeedback, ::mobile),
