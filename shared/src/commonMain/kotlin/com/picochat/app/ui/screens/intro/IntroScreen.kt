@@ -361,7 +361,7 @@ private fun AccessStep() {
                     if (!on) pref.set(false) else scope.launch {
                         val granted = DeviceData.enable(source)
                         // Notifications are granted on a screen of Android, the answer comes later.
-                        if (granted || source == PhoneSource.NOTIFICATIONS) pref.set(true) else M3Overlay.toast(tr("acc_denied"))
+                        if (granted || source == PhoneSource.NOTIFICATIONS) pref.set(true) else M3Overlay.toast(tr("acc_denied"), M3Haptic.Error)
                     }
                 },
                 icon = icon, sub = tr("acc_${key}_sub"),

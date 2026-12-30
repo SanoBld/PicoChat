@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.data.model.AppJson
 import com.picochat.app.data.model.Conversation
 import com.picochat.app.data.model.formatBytes
@@ -135,7 +136,7 @@ fun StoragePage(nav: NavController) {
                     Icons.Rounded.CleaningServices, tr("st_clear_partials"), subtitle = tr("st_clear_partials_sub"),
                     onClick = {
                         ModelManager.clearPartials()
-                        M3Overlay.toast(tr("st_cleaned"))
+                        M3Overlay.toast(tr("st_cleaned"), M3Haptic.Success)
                     },
                 )
             }

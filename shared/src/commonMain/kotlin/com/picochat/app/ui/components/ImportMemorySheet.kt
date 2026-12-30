@@ -31,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.l10n.tr
 
@@ -88,7 +89,7 @@ fun ImportMemorySheet(onDismiss: () -> Unit) {
                 onConfirm = {
                     val added = factsOf(text).count { MemoryStore.add(it) }
                     onDismiss()
-                    M3Overlay.toast(tr("im_done", mapOf("n" to "$added")))
+                    M3Overlay.toast(tr("im_done", mapOf("n" to "$added")), M3Haptic.Success)
                 },
                 modifier = Modifier.padding(top = 12.dp),
                 confirmEnabled = text.isNotBlank(),

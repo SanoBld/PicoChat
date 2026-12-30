@@ -24,6 +24,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.picochat.app.core.M3Haptic
 import com.picochat.app.data.backup.BackupManager
 import com.picochat.app.data.sync.SyncCategory
 import com.picochat.app.data.sync.SyncData
@@ -64,7 +65,7 @@ fun BackupPage(nav: NavController) {
             row {
                 M3LabelButton(
                     tr("bk_make"),
-                    onClick = { run { if (BackupManager.exportSelected(selected)) M3Overlay.toast(tr("bk_done")) } },
+                    onClick = { run { if (BackupManager.exportSelected(selected)) M3Overlay.toast(tr("bk_done"), M3Haptic.Success) } },
                     modifier = Modifier.padding(16.dp),
                     icon = Icons.Rounded.FileDownload,
                     expand = true,
@@ -84,9 +85,9 @@ fun BackupPage(nav: NavController) {
                                 try {
                                     val data = BackupManager.pickBackup() ?: return@run // cancelled
                                     val counts = SyncData.peek(data)
-                                    if (counts.isEmpty()) M3Overlay.toast(tr("bk_invalid")) else picked = PickedBackup(data, counts)
+                                    if (counts.isEmpty()) M3Overlay.toast(tr("bk_invalid"), M3Haptic.Error) else picked = PickedBackup(data, counts)
                                 } catch (_: BackupManager.InvalidFile) {
-                                    M3Overlay.toast(tr("bk_invalid"))
+                                    M3Overlay.toast(tr("bk_invalid"), M3Haptic.Error)
                                 }
                             }
                         },
@@ -121,7 +122,7 @@ fun BackupPage(nav: NavController) {
                         picked = null
                         run {
                             BackupManager.restoreSelected(file.data, restore)
-                            M3Overlay.toast(tr("bk_restored"))
+                            M3Overlay.toast(tr("bk_restored"), M3Haptic.Success)
                         }
                     },
                     confirmEnabled = restore.isNotEmpty(),
