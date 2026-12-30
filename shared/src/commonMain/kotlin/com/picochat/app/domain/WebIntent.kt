@@ -42,11 +42,17 @@ object WebIntent {
             "au revoir|bye|bonne (?:nuit|journee|soiree)|good (?:morning|evening|night)|pico|a (?:toi|toi aussi)|(?:comment )?(?:ca va|vas[- ]tu)|how are you)[\\s,.!?]*)+$",
     )
 
-    /** "merci", "traduis « ... »": the messages before it say nothing about it, and a small model answers them again. */
+    /** "merci", "retiens que...", "traduis « ... »": the messages before it say nothing about it, and a small model answers them again. */
     internal fun standsAlone(text: String): Boolean {
         val t = WebWords.fold(text).trim()
-        return social.matches(t) || (ownText.containsMatchIn(t) && t.any { it in ":\"«“" })
+        return social.matches(t) || (MemoryTags.rememberIntent(text) != null && !isFollowUp(t)) || (ownText.containsMatchIn(t) && t.any { it in ":\"«“" })
     }
+
+    /** (Folded) a text to translate or to correct. */
+    internal fun isRewording(t: String): Boolean = ownText.containsMatchIn(t)
+
+    /** (Folded) a text to write, translate or correct: what it talks about is not a question. */
+    internal fun isTextWork(t: String): Boolean = ownText.containsMatchIn(t) || creation.containsMatchIn(t)
 
     /** A joke, a poem or a letter that does not talk about the messages before it. */
     internal fun isNewText(text: String): Boolean = WeakAnswer.asksText(text) && !isFollowUp(WebWords.fold(text).trim())
@@ -61,8 +67,8 @@ object WebIntent {
         "\\bactualites?\\b|\\bl'actu\\b|\\bnews\\b|\\bnoticias\\b|\\bnachrichten\\b|\\bmeteo\\b|\\bweather\\b|\\bwetter\\b|\\bbourse\\b|\\bstock price|\\bbitcoin\\b"
     private val fresh = Regex(FRESH)
     private const val LOCAL =
-        "\\bmeteo\\b|\\bweather\\b|\\bwetter\\b|\\bclima\\b|quel temps|temps qu'il|\\bnear me\\b|\\bnearby\\b|pres de (?:moi|chez)|autour de moi|" +
-            "in der nahe|cerca de mi|\\bhoraires?\\b|\\bouverte?s?\\b|\\bopening hours\\b|\\boffnungszeiten\\b"
+        "\\bmeteo\\b|\\bweather\\b|\\bwetter\\b|\\bclima\\b|${ToolIntent.SKY}|\\bnear me\\b|\\bnearby\\b|pres de (?:moi|chez)|autour de moi|" +
+            "in der nahe|cerca de mi|\\bhoraires? (?:de|du|des|d'|la|le)\\b|\\bouverte?s? (?:le|la|ce|cette|aujourd|demain|maintenant|a|jusqu|dimanche|lundi|quand)\\b|\\best[- ](?:il |elle |ce )?ouverte?\\b|\\bopening hours\\b|\\boffnungszeiten\\b"
     private val local = Regex(LOCAL)
     private val needs = Regex(
         "$LOCAL|$FRESH|\\btemperature|" +
@@ -144,7 +150,7 @@ object WebIntent {
             always -> true
             listing.containsMatchIn(t) && !invented.containsMatchIn(t) && !personal.containsMatchIn(t.replace(forMe, " ")) && text.length < 160 && ':' !in text -> true
             creation.containsMatchIn(t) -> fresh.containsMatchIn(t)
-            needs.containsMatchIn(t) && !invented.containsMatchIn(t) -> true
+            needs.containsMatchIn(t) && !invented.containsMatchIn(t) && !(mine.containsMatchIn(t) && !world.containsMatchIn(t)) -> true
             moments.containsMatchIn(t) && asking.containsMatchIn(t) && !invented.containsMatchIn(t) && !personal.containsMatchIn(t) -> true
             isFollowUp(t) && previous.lastOrNull { it.role == ChatRole.ASSISTANT }?.sources.orEmpty().isNotEmpty() -> true
             // "combien de temps ca prend ?" after a recipe: the chat holds the answer.
@@ -152,6 +158,10 @@ object WebIntent {
             else -> ((small && fact.containsMatchIn(t)) || (tiny && meaning.containsMatchIn(t))) && !personal.containsMatchIn(t) && Calculator.find(text) == null
         }
     }
+
+    /** "mon travail actuel", "les résultats de mon examen": the web knows nothing about them. */
+    private val mine = Regex("\\b(?:mon|ma|mes|my|mein|meine[rn]?|mi|mis)\\b")
+    private val world = Regex("$LOCAL|$FRESH|\\bprix\\b|\\bprices?\\b|\\bcombien coute|\\bhow much\\b|\\bpreis\\b|\\bkostet\\b|\\bprecio\\b|\\bcuesta\\b|\\bderni(?:er|ere)s? version|\\blatest\\b|\\bpresident\\b")
 
     private val forMe = Regex("[- ](?:moi|me|mir)\\b")
 

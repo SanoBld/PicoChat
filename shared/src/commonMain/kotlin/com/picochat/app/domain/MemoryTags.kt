@@ -114,9 +114,12 @@ object MemoryTags {
 
     private fun Regex.fact(text: String): String? = find(text.trim())?.groupValues?.get(1)?.trim()?.takeIf { it.length >= 3 }
 
+    /** "retiens-le": nothing that can be saved. */
+    private val onlyPronoun = Regex("^-?(?:le|la|les|[çc]a|cela|it|this|that|them|lo|es|das|bien)[\\s.!]*$", RegexOption.IGNORE_CASE)
+
     /** "remember that..." : the fact, or null. */
     fun rememberIntent(userText: String): String? =
-        if (userText.trimEnd().endsWith('?')) null else (rememberA.fact(userText) ?: rememberB.fact(userText))?.takeIf { it.length <= 300 }
+        if (userText.trimEnd().endsWith('?')) null else (rememberA.fact(userText) ?: rememberB.fact(userText))?.takeIf { it.length <= 300 && !onlyPronoun.matches(it) }
 
     /** "forget that..." / "delete ... from your memory" : what to forget, or null. */
     fun forgetIntent(userText: String): String? = forgetB.fact(userText) ?: forgetA.fact(userText)

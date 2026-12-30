@@ -82,7 +82,7 @@ object CorePrompt {
         question: String, small: Boolean, wantsFile: Boolean, hasResults: Boolean, cloud: CloudModel? = null, spoken: Boolean = false,
         guided: Boolean = small, kind: MessageKind = MessageKind.OTHER, subject: String = "", photo: String = "",
     ): String = buildList {
-        val translating = translation.containsMatchIn(question)
+        val translating = isTranslation(question)
         when {
             wantsFile && guided -> add(
                 "Write the complete file in one block. Its first line is ```file:${FileOutput.suggestName(question)} and its last line is ```.",
@@ -107,7 +107,7 @@ object CorePrompt {
             if (!translating && Prefs.contextTime.value && (cloud == null || Prefs.cloudCtxTime.value) && date.containsMatchIn(question)) add("Today is ${dateIn(question)}.")
             if (!hasResults && !translating && recent.containsMatchIn(question)) add("If the answer is recent news, say that you cannot know it without a web search.")
             if (translating) add("Write only the translation${target(question)?.let { ", in $it" }.orEmpty()}.")
-            if (!hasResults && !wantsFile && numbers.findAll(question).count() > 1) add("Calculate step by step before giving the result.")
+            if (!hasResults && !wantsFile && numbers.findAll(question).count() > 1 && counting.containsMatchIn(question)) add("Calculate step by step before giving the result.")
         }
         // The rules of the tiny ones already say it, in that language.
         val language = TextLanguage.of(question) ?: Strings.englishName()
@@ -127,8 +127,19 @@ object CorePrompt {
     }
 
     private val table = Regex("\\b(?:tableau|table|tabla|tabelle)\\b", RegexOption.IGNORE_CASE)
-    private val translation = Regex("\\b(?:tradui|translat|traduc|traduz|[üu]bersetz)|\\b(?:en|in|into|to|auf|al) (?:anglais|fran[çc]ais|espagnol|allemand|italien|" +
+    private val translate = Regex("\\b(?:tradui|translat|traduc|traduz|[üu]bersetz)", RegexOption.IGNORE_CASE)
+    private val toLanguage = Regex("\\b(?:en|in|into|to|auf|al) (?:anglais|fran[çc]ais|espagnol|allemand|italien|" +
         "english|french|spanish|german|italian|ingl[ée]s|franc[ée]s|espa[ñn]ol|alem[áa]n|englisch|franz[öo]sisch|spanisch|deutsch)\\b", RegexOption.IGNORE_CASE)
+    /** "En anglais, j'ai eu combien ?": the subject at school, not the language to write in. */
+    private val studied = Regex(
+        "\\b(?:notes?|moyenne|cours|le[çc]ons?|profs?|contr[ôo]les?|examens?|bac|niveau|devoirs?|grades?|marks?|class(?:es)?|lessons?|teacher|exams?|level|nota|clases?|examen|note|unterricht|lehrer|pr[üu]fung)\\b|" +
+            "\\b(?:j'ai|j’ai|je suis|as-tu|i got|i have|i am|i'm|he sacado|tengo|soy|ich habe|ich bin)\\b",
+        RegexOption.IGNORE_CASE,
+    )
+
+    /** True when the answer is a translation. */
+    internal fun isTranslation(question: String): Boolean =
+        translate.containsMatchIn(question) || (toLanguage.containsMatchIn(question) && !studied.containsMatchIn(question.substringBefore(':')))
     private val languages = listOf(
         "English" to "anglais|english|ingl[ée]s|englisch",
         "French" to "fran[çc]ais|french|franc[ée]s|franz[öo]sisch",
@@ -141,6 +152,11 @@ object CorePrompt {
     private fun target(question: String): String? =
         languages.mapNotNull { (name, said) -> said.find(question)?.let { it.range.first to name } }.minByOrNull { it.first }?.second
 
+    /** Two numbers are not a problem to solve: "14 en maths et 11 en anglais, c'est bien ?" */
+    private val counting = Regex(
+        "\\b(?:combien|total|somme|reste(?:nt|-t)?|chacune?|moyenne|calcul\\w*|en tout|how (?:much|many)|sum|left|each|average|cu[áa]nt[oa]s?|suma|queda[n]?|cada|media|wie ?viele?|summe|[üu]brig|jeder?|durchschnitt)\\b|%",
+        RegexOption.IGNORE_CASE,
+    )
     private val numbers = Regex("\\d+(?:[.,]\\d+)?")
     private val clock = Regex(
         "\\b(?:quelle heure|l'heure|dans combien de temps|il est tard|what time|the time|how long until|how late|qu[ée] hora|la hora|cu[áa]nto falta|" +
@@ -149,17 +165,17 @@ object CorePrompt {
     )
     /** Asks for the date, or to count from it. "I am tired today" does not: a tiny model would talk about the date. */
     private val date = Regex(
-        "\\b(?:date|datum|fecha)\\b|\\b(?:quel(?:le)?|what|which|welche[rs]?|qu[ée]|combien de|how many|wie viele|cu[áa]nt[oa]s)\\b.{0,12}\\b(?:jours?|days?|d[íi]as?|tage?|" +
-            "ann[ée]es?|years?|a[ñn]os?|jahre?|mois|months?|mes(?:es)?|monate?|semaines?|weeks?|semanas?|wochen?)\\b",
+        "\\b(?:date|datum|fecha)\\b|\\b(?:qu[ée] (?:d[íi]a|a[ñn]o)|qué mes)\\b|\\b(?:quel(?:le)?|what|which|welche[rs]?|combien de|how many|wie viele|cu[áa]nt[oa]s)\\b.{0,12}\\b(?:jours?|days?|d[íi]as?|tage?|" +
+            "ann[ée]es?|years?|a[ñn]os?|jahre?|mois|months?|meses|monate?|semaines?|weeks?|semanas?|wochen?)\\b",
         RegexOption.IGNORE_CASE,
     )
     private val recent = Regex(
         "\\b(?:hier|yesterday|ayer|gestern|last (?:night|week)|semaine derni[èe]re|actualit[ée]s?|news|noticias|nachrichten|en ce moment|currently|latest|" +
-            "match|score|partido|spiel|m[ée]t[ée]o|weather|wetter)\\b",
+            "partido|m[ée]t[ée]o|weather|wetter)\\b",
         RegexOption.IGNORE_CASE,
     )
     private val privacy = Regex(
-        "confidenti|priva(?:cy|t|do|cidad)|datenschutz|(?:mes|my|mis|meine) (?:donn[ée]es|data|datos|daten)|\\bqui es[- ]tu|t'es qui|who are you|" +
+        "confidenti|priva(?:cy|t|do|cidad)|datenschutz|(?:o[ùu] vont|que (?:fais|fait)|garde|envoie|partage|vends|where|who|share|keep|send|sell|store|wo|d[óo]nde).{0,20}\\b(?:mes|my|mis|meine) (?:donn[ée]es|data|datos|daten)|\\bqui es[- ]tu|t'es qui|who are you|" +
             "qui[ée]n eres|wer bist du|hors[- ]ligne|offline|sin conexi[óo]n",
         RegexOption.IGNORE_CASE,
     )
