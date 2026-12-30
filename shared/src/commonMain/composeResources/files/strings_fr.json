@@ -1084,5 +1084,19 @@
   "assist_no_model": "Il me faut d’abord une IA. Choisis-en une dans PicoChat.",
   "vm_mic_on": "Micro",
   "vm_mic_off": "Micro coupé",
-  "vm_write": "Écrire"
+  "vm_write": "Écrire",
+  "panel_list": "Liste des discussions",
+  "panel_menu": "Menu latéral",
+  "panel_list_reduce": "Réduire la liste",
+  "panel_list_show": "Agrandir la liste",
+  "panel_list_resize": "Glisser pour changer la largeur",
+  "panel_list_reduced": "Réduire la liste",
+  "panel_list_reduced_s": "Sur grand écran. Raccourci : Ctrl ou Cmd + B",
+  "panel_menu_reduced": "Réduire le menu",
+  "panel_menu_reduced_s": "Sur grand écran. Raccourci : Ctrl ou Cmd + Maj + B",
+  "panel_when_reduced": "Une fois réduit",
+  "panel_strip": "Fine colonne",
+  "panel_icons": "Icônes",
+  "panel_hidden": "Masqué",
+  "panel_width": "Largeur de la liste"
 }

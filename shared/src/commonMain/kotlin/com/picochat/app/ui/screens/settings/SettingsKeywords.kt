@@ -15,7 +15,7 @@ object SettingsKeywords {
     val backup = listOf("sauvegarde", "backup", "export", "import", "restaurer", "restore", "copia", "sicherung")
     val storage = listOf("stockage", "storage", "effacer", "clear", "réinitialiser", "reset", "speicher", "almacenamiento")
     val privacy = listOf("confidentialité", "privacy", "données", "data", "local", "datenschutz", "privacidad")
-    val appearance = listOf("vibration", "haptique", "haptic", "couleur", "accent", "color", "thème", "theme", "sombre", "dark", "clair", "light", "oled", "police", "font", "widget", "farbe", "colore", "cor", "цвет", "ウィジェット", "小组件", "لون")
+    val appearance = listOf("vibration", "haptique", "haptic", "couleur", "accent", "color", "thème", "theme", "sombre", "dark", "clair", "light", "oled", "police", "font", "widget", "panneau", "panel", "barre latérale", "sidebar", "réduire la liste", "farbe", "colore", "cor", "цвет", "ウィジェット", "小组件", "لون")
     val startup = listOf("écran", "screen", "accueil", "home", "ouverture", "launch", "pantalla", "bildschirm", "schermata", "tela", "экран", "画面", "屏幕", "شاشة")
     val battery = listOf("batterie", "battery", "éco", "eco", "allégé", "lite", "léger", "light mode", "performance", "fluide", "lent", "slow", "peu puissant", "low-end", "économie", "saver", "batería", "akku", "batteria", "bateria", "батарея", "バッテリー", "电池", "بطارية")
     val language = listOf("langue", "language", "français", "french", "english", "anglais", "idioma", "sprache", "lingua", "язык", "言語", "语言", "اللغة")

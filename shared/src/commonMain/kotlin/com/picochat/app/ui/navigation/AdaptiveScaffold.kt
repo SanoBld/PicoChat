@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -89,6 +90,8 @@ import com.picochat.app.ui.theme.m3Clickable
 private val WIDE_BREAKPOINT = 720.dp
 private val RAIL_COLLAPSED_WIDTH = 80.dp
 private val RAIL_EXPANDED_WIDTH = 240.dp
+/** What is left of a hidden menu: a thin edge with the button that brings it back. */
+private val RAIL_HIDDEN_WIDTH = 24.dp
 private val CONTENT_MAX_WIDTH = 1400.dp
 
 /** Width of the page from which the list of chats sits next to the open chat. */
@@ -123,6 +126,8 @@ fun AdaptiveScaffold(
     val savedStyle by settings.collectAsState(Prefs.navStyle)
     val barStyle = NavStyle.resolve(savedStyle)
     val collapsed by settings.collectAsState(Prefs.railCollapsed)
+    val reducedRail by settings.collectAsState(Prefs.railReduced)
+    val hideRail = collapsed && reducedRail == "hidden"
     val haptic = rememberHaptics()
     val focusManager = LocalFocusManager.current
 
@@ -138,7 +143,7 @@ fun AdaptiveScaffold(
             "off" -> false
             else -> maxWidth >= WIDE_BREAKPOINT
         }
-        val rail = if (!wide) 0.dp else if (collapsed) RAIL_COLLAPSED_WIDTH else RAIL_EXPANDED_WIDTH
+        val rail = if (!wide) 0.dp else if (hideRail) RAIL_HIDDEN_WIDTH else if (collapsed) RAIL_COLLAPSED_WIDTH else RAIL_EXPANDED_WIDTH
         val twoPane = maxWidth - rail >= TWO_PANE_WIDTH
         val tabs = AppTab.shown(twoPane)
         val shown = if (selectedTab in tabs) selectedTab else AppTab.Home
@@ -149,6 +154,7 @@ fun AdaptiveScaffold(
                 tabs = tabs,
                 selectedTab = shown,
                 collapsed = collapsed,
+                hidden = hideRail,
                 showLabels = showLabels,
                 onToggleCollapsed = { settings.put(Prefs.railCollapsed, !collapsed) },
                 onSelect = select,
@@ -377,6 +383,7 @@ private fun WideLayout(
     tabs: List<AppTab>,
     selectedTab: AppTab,
     collapsed: Boolean,
+    hidden: Boolean,
     showLabels: Boolean,
     onToggleCollapsed: () -> Unit,
     onSelect: (AppTab) -> Unit,
@@ -384,7 +391,7 @@ private fun WideLayout(
 ) {
     val scheme = MaterialTheme.colorScheme
     val railWidth by animateDpAsState(
-        targetValue = if (collapsed) RAIL_COLLAPSED_WIDTH else RAIL_EXPANDED_WIDTH,
+        targetValue = if (hidden) RAIL_HIDDEN_WIDTH else if (collapsed) RAIL_COLLAPSED_WIDTH else RAIL_EXPANDED_WIDTH,
         animationSpec = tween(300, easing = M3Motion.Emphasized),
         label = "railWidth",
     )
@@ -396,7 +403,8 @@ private fun WideLayout(
     ) {
         Row(Modifier.fillMaxSize()) {
             // Rail
-            Column(
+            if (hidden) HiddenRail(railWidth, onToggleCollapsed)
+            else Column(
                 Modifier
                     .width(railWidth)
                     .fillMaxHeight(),
@@ -454,6 +462,18 @@ private fun WideLayout(
                 }
             }
         }
+    }
+}
+
+/** A hidden menu: the whole edge brings it back. */
+@Composable
+private fun HiddenRail(width: Dp, onShow: () -> Unit) {
+    val tip = tx("rail_expand")
+    Box(
+        Modifier.width(width).fillMaxHeight().clickable(onClickLabel = tip, role = Role.Button, onClick = onShow),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(Icons.Rounded.ChevronRight, contentDescription = tip, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

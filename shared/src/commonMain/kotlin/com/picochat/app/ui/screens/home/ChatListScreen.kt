@@ -33,6 +33,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Edit
@@ -78,6 +79,7 @@ import com.picochat.app.ui.components.M3SegmentTile
 import com.picochat.app.ui.components.m3MenuAnchor
 import com.picochat.app.ui.components.showM3Menu
 import com.picochat.app.ui.navigation.LocalBottomBarSpace
+import com.picochat.app.ui.theme.AppTooltip
 import com.picochat.app.ui.theme.m3Clickable
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -146,12 +148,16 @@ internal fun chatSections(chats: List<Conversation>, today: LocalDate): List<Pai
 
 private val SECTIONS = listOf("chats_pinned", "chats_today", "chats_yesterday", "chats_week", "chats_older")
 
+/** The day it is here, to group the chats. */
+internal fun today(): LocalDate = localDate(nowMillis())
+
 private fun localDate(ms: Long): LocalDate = Instant.fromEpochMilliseconds(ms).toLocalDateTime(TimeZone.currentSystemDefault()).date
 
 /**
  * The chats: title and new chat, search, then the chats by day.
  *
  * [pane]: next to the open chat, or in the side menu of a phone. Only the titles then, without cards.
+ * [onCollapse] reduces the panel, where it can be.
  */
 @Composable
 fun ChatListScreen(
@@ -160,6 +166,7 @@ fun ChatListScreen(
     onNew: () -> Unit,
     modifier: Modifier = Modifier,
     pane: Boolean = false,
+    onCollapse: (() -> Unit)? = null,
 ) {
     val scheme = MaterialTheme.colorScheme
     val chats by ChatStore.chats.collectAsState()
@@ -180,6 +187,13 @@ fun ChatListScreen(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f).semantics { heading() },
             )
+            if (onCollapse != null) {
+                AppTooltip(tr("panel_list_reduce")) {
+                    IconButton(onClick = onCollapse) {
+                        Icon(Icons.Rounded.ChevronLeft, contentDescription = tr("panel_list_reduce"), tint = scheme.onSurfaceVariant)
+                    }
+                }
+            }
             NewChatButton(onNew)
         }
         M3SearchField(
@@ -243,7 +257,7 @@ private fun RenameDialog(chat: Conversation, onDismiss: () -> Unit) {
 
 /** Round button that squares off while it is pressed. */
 @Composable
-private fun NewChatButton(onClick: () -> Unit) {
+internal fun NewChatButton(onClick: () -> Unit) {
     val scheme = MaterialTheme.colorScheme
     M3MorphSurface(
         rest = M3Corners.all(22.dp),

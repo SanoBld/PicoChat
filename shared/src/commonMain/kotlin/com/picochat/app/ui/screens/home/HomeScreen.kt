@@ -1,7 +1,5 @@
 package com.picochat.app.ui.screens.home
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -23,9 +21,7 @@ import com.picochat.app.ui.components.M3MorphSurface
 import com.picochat.app.ui.components.M3PressRow
 import com.picochat.app.ui.navigation.LocalChatMenu
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -41,7 +37,6 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.domain.AppServices
@@ -53,12 +48,6 @@ import com.picochat.app.ui.navigation.currentNav
 import com.picochat.app.ui.screens.chat.ChatDrafts
 import com.picochat.app.ui.screens.chat.ChatScreen
 import com.picochat.app.ui.screens.chat.ChatStart
-
-private val LIST_WIDTH = 300.dp
-
-/** Space between the panel of the list and the panel of the chat, the same as around them. */
-private val PANE_GAP = 8.dp
-private val PANE_SHAPE = RoundedCornerShape(28.dp)
 
 /** What the main page shows: the chat [chatId], or a new one when it is null. */
 @Stable
@@ -96,13 +85,7 @@ fun HomeScreen() {
     }
 
     if (LocalTwoPane.current) {
-        val scheme = MaterialTheme.colorScheme
-        Row(Modifier.fillMaxSize().background(scheme.surfaceContainer), horizontalArrangement = Arrangement.spacedBy(PANE_GAP)) {
-            Box(Modifier.width(LIST_WIDTH).fillMaxHeight().clip(PANE_SHAPE).background(scheme.surface)) {
-                ChatListScreen(selectedId = home.chatId, onOpen = { home.open(it) }, onNew = { nav.newChat() }, pane = true)
-            }
-            Box(Modifier.weight(1f).fillMaxHeight().clip(PANE_SHAPE)) { HomeChat(nav, onBack = null) }
-        }
+        TwoPanes(nav)
     } else if (LocalChatMenu.current) {
         val menu = rememberDrawerState(DrawerValue.Closed)
         LaunchedEffect(nav.menuOpen) { if (nav.menuOpen) menu.open() else menu.close() }
@@ -173,7 +156,7 @@ private fun ChatMenuDrawer(nav: NavController, state: DrawerState) {
 }
 
 @Composable
-private fun HomeChat(nav: NavController, onBack: (() -> Unit)?, onMenu: (() -> Unit)? = null, onNew: (() -> Unit)? = null) {
+internal fun HomeChat(nav: NavController, onBack: (() -> Unit)?, onMenu: (() -> Unit)? = null, onNew: (() -> Unit)? = null) {
     val home = nav.home
     key(home.start) {
         ChatScreen(

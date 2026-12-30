@@ -1084,5 +1084,19 @@
   "assist_no_model": "Ich brauche zuerst eine KI. Wähle eine in PicoChat.",
   "vm_mic_on": "Mikrofon",
   "vm_mic_off": "Stumm",
-  "vm_write": "Schreiben"
+  "vm_write": "Schreiben",
+  "panel_list": "Chatliste",
+  "panel_menu": "Seitenmenü",
+  "panel_list_reduce": "Liste verkleinern",
+  "panel_list_show": "Liste vergrößern",
+  "panel_list_resize": "Ziehen, um die Breite zu ändern",
+  "panel_list_reduced": "Liste verkleinern",
+  "panel_list_reduced_s": "Auf breiten Bildschirmen. Tastenkürzel: Strg oder Cmd + B",
+  "panel_menu_reduced": "Menü verkleinern",
+  "panel_menu_reduced_s": "Auf breiten Bildschirmen. Tastenkürzel: Strg oder Cmd + Umschalt + B",
+  "panel_when_reduced": "Wenn verkleinert",
+  "panel_strip": "Schmale Spalte",
+  "panel_icons": "Symbole",
+  "panel_hidden": "Ausgeblendet",
+  "panel_width": "Breite der Liste"
 }

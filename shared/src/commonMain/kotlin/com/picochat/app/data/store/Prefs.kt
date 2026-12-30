@@ -186,6 +186,14 @@ object Prefs {
     /** "auto", "on" (side rail) or "off" (bottom bar). */
     val navLayout = reg(StringPref("navLayout", "auto"))
     val railCollapsed = reg(BoolPref("railCollapsed", true))
+    /** What the menu becomes once reduced: "icons" or "hidden". */
+    val railReduced = reg(StringPref("railReduced", "icons"))
+    /** The list of chats beside the open one (wide windows). */
+    val chatListCollapsed = reg(BoolPref("chatListCollapsed", false))
+    /** What the list becomes once reduced: "strip" or "hidden". */
+    val chatListReduced = reg(StringPref("chatListReduced", "strip"))
+    /** Width of the list when open, in dp. */
+    val chatListWidth = reg(IntPref("chatListWidth", 300))
     val motionBlur = reg(BoolPref("motionBlur", true))
     /** 0 full, 1 reduced, 2 none. */
     val animLevel = reg(IntPref("animLevel", 0))
@@ -340,7 +348,8 @@ object Prefs {
         val style = listOf<Pref<*>>(
             themeMode, accent, accentDark, useDayNightAccent, dayNightUseHours, dayStartHour, nightStartHour,
             dynamicColor, pureBlack, colorHarmony, appFont, textScale, imageShape, boxedAnswers,
-            navLabels, navStyle, navLayout, railCollapsed, hapticFeedback, motionBlur, animLevel, liteMode,
+            navLabels, navStyle, navLayout, railCollapsed, railReduced,
+            chatListCollapsed, chatListReduced, chatListWidth, hapticFeedback, motionBlur, animLevel, liteMode,
         )
         style.forEach { it.resetToDefault() }
     }

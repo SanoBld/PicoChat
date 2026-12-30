@@ -1084,5 +1084,19 @@
   "assist_no_model": "I need an AI first. Pick one in PicoChat.",
   "vm_mic_on": "Mic",
   "vm_mic_off": "Mic off",
-  "vm_write": "Type"
+  "vm_write": "Type",
+  "panel_list": "Chat list",
+  "panel_menu": "Side menu",
+  "panel_list_reduce": "Reduce the list",
+  "panel_list_show": "Expand the list",
+  "panel_list_resize": "Drag to change the width",
+  "panel_list_reduced": "Reduce the list",
+  "panel_list_reduced_s": "On wide screens. Shortcut: Ctrl or Cmd + B",
+  "panel_menu_reduced": "Reduce the menu",
+  "panel_menu_reduced_s": "On wide screens. Shortcut: Ctrl or Cmd + Shift + B",
+  "panel_when_reduced": "Once reduced",
+  "panel_strip": "Thin column",
+  "panel_icons": "Icons",
+  "panel_hidden": "Hidden",
+  "panel_width": "Width of the list"
 }
