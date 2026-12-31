@@ -164,7 +164,7 @@ private class CardData(
 /** Sections of the settings home, in order, as Metrolist's root groups. */
 private enum class SettingsGroup(val title: () -> String) {
     Assistant({ tr("set_my_ai") }),
-    Phone({ tr("set_phone") }),
+    Phone({ tr(if (isMobileApp) "set_phone" else "set_system") }),
     Interface({ tx("set_grp_interface") }),
     Data({ tx("set_grp_data") }),
     About({ tx("set_grp_about") }),
