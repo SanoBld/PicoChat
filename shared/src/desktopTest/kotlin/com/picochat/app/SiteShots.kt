@@ -38,6 +38,7 @@ import org.jetbrains.skia.ImageInfo
 import java.io.File
 import java.io.OutputStream
 import java.util.concurrent.ConcurrentLinkedQueue
+import javax.swing.SwingUtilities
 import kotlin.coroutines.CoroutineContext
 import kotlin.test.Test
 
@@ -87,6 +88,17 @@ class SiteShots {
     }
 }
 
+/**
+ * Compose tidies its list of node rectangles on the window thread (AWT) a moment after a change, as in the real app where
+ * everything happens there. A scene driven from the test thread is tidied while it draws: "LayoutNode not found in RectList".
+ */
+private fun <T> onUi(block: () -> T): T {
+    if (SwingUtilities.isEventDispatchThread()) return block()
+    var result: Result<T>? = null
+    SwingUtilities.invokeAndWait { result = runCatching(block) }
+    return checkNotNull(result).getOrThrow()
+}
+
 /** The app drawn off screen, at the size of a phone or a window, driven by the texts it shows. */
 class Stage(val width: Int, val height: Int, val density: Float, private val statusBar: Int = 0) : AutoCloseable {
     private val tasks = ConcurrentLinkedQueue<Runnable>()
@@ -94,13 +106,15 @@ class Stage(val width: Int, val height: Int, val density: Float, private val sta
         override fun dispatch(context: CoroutineContext, block: Runnable) { tasks += block }
     }
     private val px = IntSize((width * density).toInt(), (height * density).toInt())
-    private val scene = ImageComposeScene(px.width, px.height, Density(density), dispatcher) {
-        App(frame = { content ->
-            Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
-                if (statusBar > 0) Box(Modifier.fillMaxWidth().height(statusBar.dp))
-                Box(Modifier.weight(1f)) { content() }
-            }
-        })
+    private val scene = onUi {
+        ImageComposeScene(px.width, px.height, Density(density), dispatcher) {
+            App(frame = { content ->
+                Column(Modifier.background(MaterialTheme.colorScheme.surface)) {
+                    if (statusBar > 0) Box(Modifier.fillMaxWidth().height(statusBar.dp))
+                    Box(Modifier.weight(1f)) { content() }
+                }
+            })
+        }
     }
     private var shown: Image? = null
     private var pipe: OutputStream? = null
@@ -108,10 +122,14 @@ class Stage(val width: Int, val height: Int, val density: Float, private val sta
     private var recordStart = 0L
     private val frame = Bitmap().apply { allocPixels(ImageInfo(px.width, px.height, ColorType.RGBA_8888, ColorAlphaType.PREMUL)) }
 
-    private fun draw() {
+    private fun draw() = onUi {
         repeat(tasks.size) { tasks.poll()?.run() }
         shown?.close()
         shown = scene.render(System.nanoTime())
+    }
+
+    private fun touch(type: PointerEventType, at: Offset) {
+        onUi { scene.sendPointerEvent(type, at, type = PointerType.Touch) }
     }
 
     /** Lets the app live for [seconds], filming when a video is open. Stops early when [until] is true. */
@@ -154,7 +172,8 @@ class Stage(val width: Int, val height: Int, val density: Float, private val sta
         file.writeBytes(checkNotNull(checkNotNull(shown).encodeToData(EncodedImageFormat.PNG)).bytes)
     }
 
-    private fun nodes(): List<SemanticsNode> = scene.semanticsOwners.toList().asReversed().flatMap { it.getAllSemanticsNodes(mergingEnabled = true) }
+    private fun nodes(): List<SemanticsNode> =
+        onUi { scene.semanticsOwners.toList().asReversed().flatMap { it.getAllSemanticsNodes(mergingEnabled = true) } }
 
     private fun SemanticsNode.words(): List<String> =
         config.getOrNull(SemanticsProperties.Text).orEmpty().map { it.text } +
@@ -183,9 +202,9 @@ class Stage(val width: Int, val height: Int, val density: Float, private val sta
     }
 
     fun tapAt(at: Offset) {
-        scene.sendPointerEvent(PointerEventType.Press, at, type = PointerType.Touch)
+        touch(PointerEventType.Press, at)
         live(0.08)
-        scene.sendPointerEvent(PointerEventType.Release, at, type = PointerType.Touch)
+        touch(PointerEventType.Release, at)
     }
 
     /** The message box: the lowest field on screen (the closed side menu has its search field off screen). */
@@ -197,38 +216,43 @@ class Stage(val width: Int, val height: Int, val density: Float, private val sta
         tap(name, after)
     }
 
+    private fun write(text: String) {
+        val box = field()
+        onUi { box.config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text)) }
+    }
+
     /** Writes in the message box, letter by letter. */
     fun type(text: String, speed: Double = 0.045) {
         tapAt(field().boundsInWindow.center)
         live(0.4)
         for (i in 1..text.length) {
-            field().config[SemanticsActions.SetText].action?.invoke(AnnotatedString(text.take(i)))
+            write(text.take(i))
             live(speed)
         }
     }
 
     /** Empties the message box, which the app would keep as a draft. */
     fun clear() {
-        field().config[SemanticsActions.SetText].action?.invoke(AnnotatedString(""))
+        write("")
         live(1.0)
     }
 
     /** A finger that drags by [dy] dp (negative: the page goes down). */
     fun swipe(dy: Float, dx: Float = 0f, from: Offset = Offset(px.width * .5f, px.height * .6f), seconds: Double = 0.5) {
         val steps = (seconds * FPS).toInt().coerceAtLeast(4)
-        scene.sendPointerEvent(PointerEventType.Press, from, type = PointerType.Touch)
+        touch(PointerEventType.Press, from)
         for (i in 1..steps) {
             val k = i / steps.toFloat()
             val e = k * k * (3 - 2 * k)
-            scene.sendPointerEvent(PointerEventType.Move, from + Offset(dx, dy) * density * e, type = PointerType.Touch)
+            touch(PointerEventType.Move, from + Offset(dx, dy) * density * e)
             live(1.0 / FPS)
         }
         live(0.05)
-        scene.sendPointerEvent(PointerEventType.Release, from + Offset(dx, dy) * density, type = PointerType.Touch)
+        touch(PointerEventType.Release, from + Offset(dx, dy) * density)
         live(0.5)
     }
 
-    override fun close() {
+    override fun close() = onUi {
         scene.close()
         // What the app cancels only ends when its tasks run: it would still be listening in the next test.
         while (true) (tasks.poll() ?: break).run()
