@@ -1,6 +1,7 @@
 package com.picochat.app.data.cloud
 
 import com.picochat.app.data.model.AppJson
+import com.picochat.app.engine.TokenUsage
 import io.ktor.http.encodeURLParameter
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -199,6 +200,10 @@ fun buildChatRequest(
         else -> post("$base/chat/completions", provider, apiKey) {
             put("model", modelId)
             put("stream", true)
+            // The other services either send the counts by themselves, or may refuse an unknown field.
+            if (provider == CloudProvider.OPENAI || provider == CloudProvider.DEEPSEEK || provider == CloudProvider.GROQ) {
+                putJsonObject("stream_options") { put("include_usage", true) }
+            }
             // Official API: max_tokens is deprecated and refused by recent models. Other servers only know max_tokens.
             put(if (provider == CloudProvider.OPENAI) "max_completion_tokens" else "max_tokens", maxTokens)
             temperature?.let { put("temperature", it.coerceIn(0.0, 2.0)) }
@@ -315,6 +320,29 @@ fun parseStreamData(provider: CloudProvider, data: String): StreamPiece {
         CloudProvider.GEMINI -> parseGemini(j)
         else -> parseOpenAi(j)
     }
+}
+
+/**
+ * The token counts of one "data:" line, null when it has none. A service gives them in several lines, or again in each
+ * one: the largest value of each count is the right one.
+ */
+fun parseUsage(provider: CloudProvider, data: String): TokenUsage? {
+    if ("usage" !in data) return null
+    val j = runCatching { AppJson.parseToJsonElement(data.trim()) }.getOrNull().obj() ?: return null
+    val usage = when (provider) {
+        CloudProvider.ANTHROPIC -> (j["usage"].obj() ?: j["message"].obj()?.get("usage").obj())?.let { u ->
+            val input = u["input_tokens"].int() + u["cache_creation_input_tokens"].int() + u["cache_read_input_tokens"].int()
+            TokenUsage(input, u["output_tokens"].int())
+        }
+        CloudProvider.GEMINI -> j["usageMetadata"].obj()?.let { u ->
+            val thoughts = u["thoughtsTokenCount"].int()
+            TokenUsage(u["promptTokenCount"].int(), u["candidatesTokenCount"].int() + thoughts, thoughts)
+        }
+        else -> j["usage"].obj()?.let { u ->
+            TokenUsage(u["prompt_tokens"].int(), u["completion_tokens"].int(), u["completion_tokens_details"].obj()?.get("reasoning_tokens").int())
+        }
+    }
+    return usage?.takeIf { it.input > 0 || it.output > 0 }
 }
 
 private fun parseAnthropic(j: JsonObject): StreamPiece {

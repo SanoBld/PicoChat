@@ -12,11 +12,13 @@ import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.engine.GenerationOptions
+import com.picochat.app.engine.TokenUsage
 import com.picochat.app.engine.InferenceEngine
 import com.picochat.app.l10n.tr
 import com.picochat.app.util.localDateTimeString
 import com.picochat.app.util.nowMillis
 import com.picochat.app.util.text
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -618,7 +620,20 @@ internal class AnswerPipeline(
     private suspend fun collect(messages: List<ChatMessage>, options: GenerationOptions): String {
         val out = StringBuilder()
         engine.generate(messages, options).collect { out.append(it) }
+        count(engine.usage)
         return withoutThoughts(out.toString()).trim()
+    }
+
+    // ---- Tokens
+
+    /** Tokens counted by the service for every request made for this answer: the search words and the analysis too. */
+    private var spent = TokenUsage()
+    private var requests = 0
+
+    private fun count(usage: TokenUsage?) {
+        if (usage == null) return
+        requests++
+        spent = TokenUsage(spent.input + usage.input, spent.output + usage.output, spent.reasoning + usage.reasoning)
     }
 
     // ---- Reasoning
@@ -671,7 +686,9 @@ internal class AnswerPipeline(
         val started = nowMillis()
         var firstMs = -1L
         var pieces = 0
-        var sentText = ""
+        var sent = 0
+        var usage: TokenUsage? = null
+        var options = options()
         // The model may decide by itself to search the web ("[[search: ...]]"), once. After a first search only a model
         // big enough to judge the results may ask for another one.
         // A tiny one never knows the tag: the app decides for it, before.
@@ -680,12 +697,11 @@ internal class AnswerPipeline(
         var searched = false
         while (true) {
             val searchNow = !searched && !retrying && canSearch
-            val options = options()
+            options = options()
             val messages = prompt(systemPrompt(searchNow), if (retrying) again() else turns(), options.maxTokens, turnNote())
-            if (Prefs.devMode.value) {
-                sentText = dump(messages)
-                edit { it.copy(prompt = sentText) }
-            }
+            val dumped = dump(messages)
+            sent = dumped.length
+            if (Prefs.devMode.value) edit { it.copy(prompt = dumped) }
             var asked = false
             var looping = false
             var passPieces = 0
@@ -715,6 +731,9 @@ internal class AnswerPipeline(
                     pushCost = nowMillis() - now
                 }
             }
+            // A request stopped on purpose never reaches the line that counts its tokens.
+            usage = engine.usage
+            count(usage)
             if (!asked) {
                 if (isWeak()) {
                     retrying = true
@@ -741,7 +760,7 @@ internal class AnswerPipeline(
             publishContext()
             step("step_write")
         }
-        val stats = stats(pieces, firstMs, nowMillis() - started, sentText)
+        val stats = stats(pieces, firstMs, nowMillis() - started, sent, usage, options)
         edit { it.copy(stats = stats) }
         runTags(scope)
     }
@@ -796,19 +815,40 @@ internal class AnswerPipeline(
 
     // ---- Developer mode
 
-    private fun stats(pieces: Int, firstMs: Long, totalMs: Long, sent: String): JsonObject = buildJsonObject {
+    /** Shown by "advanced information". A count the service did not give is estimated, and marked as such. */
+    private fun stats(pieces: Int, firstMs: Long, totalMs: Long, sent: Int, usage: TokenUsage?, options: GenerationOptions): JsonObject = buildJsonObject {
         put("pieces", pieces)
         put("ms", totalMs)
-        if (!Prefs.devMode.value || pieces == 0) return@buildJsonObject
-        // One streamed piece is about one token.
+        if (pieces == 0) return@buildJsonObject
+        val exact = usage != null && usage.output > 0
+        // One streamed piece of the local engine is about one token. A cloud service sends several at once.
+        val tokens = if (exact) usage.output else if (cloud != null) (raw.length / 3.5).toInt() else pieces
+        val reasoning = usage?.reasoning ?: 0
+        // The hidden reasoning is mostly over before the first word: it does not count in the speed.
+        val written = (tokens - reasoning).coerceAtLeast(0)
         val writing = (totalMs - firstMs).coerceAtLeast(1)
-        put("tps", if (pieces > 1) (pieces - 1) * 1000.0 / writing else 0.0)
-        put("tokens", pieces)
+        put("tps", if (pieces > 1 && written > 1) (written - 1) * 1000.0 / writing else 0.0)
+        put("tokens", tokens)
+        put("exact", exact)
+        put("promptTok", if (usage != null && usage.input > 0) usage.input else (sent / 3.5).toInt())
+        put("promptExact", usage != null && usage.input > 0)
+        if (reasoning > 0) put("reasoningTok", reasoning)
+        if (requests > 1) {
+            put("requests", requests)
+            put("spentIn", spent.input)
+            put("spentOut", spent.output)
+        }
         put("firstMs", firstMs)
         put("totalMs", totalMs)
         put("model", if (cloud != null) "${cloud.provider.shortName}: ${cloud.info.id}" else (model as AnswerModel.Local).model.fileName)
+        put("cloud", cloud != null)
         put("ctx", contextTokens)
-        put("promptTok", (sent.length / 3.5).toInt())
+        put("maxTok", options.maxTokens)
+        put("temperature", (options.temperature * 100).roundToInt() / 100.0)
+        if (cloud == null) {
+            put("topP", (options.sampling.topP * 100).roundToInt() / 100.0)
+            put("topK", options.sampling.topK)
+        }
     }
 
     /** Everything sent to the model. */

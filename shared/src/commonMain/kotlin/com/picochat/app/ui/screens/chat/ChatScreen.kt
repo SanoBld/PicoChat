@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -356,6 +357,7 @@ private fun ChatMenu(chat: Conversation, onInstructions: () -> Unit) {
     fun open() = showM3Menu(
         listOf(
             actions.keep(chat) + M3MenuItem(tr("chat_instructions"), Icons.Rounded.Tune, onTap = onInstructions, selected = chat.instructions.isNotEmpty()),
+            listOf(M3MenuItem(tr("cs_dev"), Icons.Rounded.QueryStats, selected = Prefs.devMode.value, onTap = { Prefs.devMode.set(!Prefs.devMode.value) })),
             listOf(
                 M3MenuItem(
                     tr(if (AppShare.supported) "chat_share_text" else "chat_export_text"),
@@ -490,12 +492,13 @@ private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, 
         val end = nowMillis() + SETTLE_MS
         while (generating || nowMillis() < end) {
             withFrameNanos { }
-            if (follow && scroll.canScrollForward) scroll.scroll { scrollBy(1_000_000f) }
+            // A finger on the list has priority: asking to scroll then would end this loop for good
+            if (follow && !scroll.isScrollInProgress && scroll.canScrollForward) scroll.scroll { scrollBy(1_000_000f) }
         }
     }
     // The keyboard opens or closes
     val height by remember(scroll) { derivedStateOf { scroll.layoutInfo.viewportSize.height } }
-    LaunchedEffect(height) { if (follow && scroll.canScrollForward) scroll.scroll { scrollBy(1_000_000f) } }
+    LaunchedEffect(height) { if (follow && !scroll.isScrollInProgress && scroll.canScrollForward) scroll.scroll { scrollBy(1_000_000f) } }
 
     Box(Modifier.fillMaxSize().nestedScroll(watchUp), contentAlignment = Alignment.TopCenter) {
         SelectionContainer {

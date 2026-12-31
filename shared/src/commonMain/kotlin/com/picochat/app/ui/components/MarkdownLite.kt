@@ -23,6 +23,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -74,12 +76,21 @@ fun MarkdownLite(
     modifier: Modifier = Modifier,
     style: TextStyle = MaterialTheme.typography.bodyLarge,
     linkColor: Color = MaterialTheme.colorScheme.primary,
+    /** Fades the last characters of a text being written: 1 = fully, 0 = not at all. */
+    tailFade: Float = 0f,
 ) {
     val blocks = remember(text) { MarkdownParser.parse(MathText.simplify(text)) }
     val scheme = MaterialTheme.colorScheme
     val baseSize: TextUnit = if (style.fontSize.isSpecified) style.fontSize else 14.sp
     Column(modifier.fillMaxWidth()) {
-        for (block in blocks) {
+        val ink = style.color.takeOrElse { LocalContentColor.current }
+        val last = if (tailFade > 0f) blocks.indexOfLast { it !is MdBlock.Blank } else -1
+        blocks.forEachIndexed { index, block ->
+            @Composable
+            fun line(text: String): AnnotatedString {
+                val built = rememberInline(text, linkColor)
+                return if (index == last) built.fadeEnd(ink, tailFade) else built
+            }
             when (block) {
                 is MdBlock.Blank -> Spacer(Modifier.height(6.dp))
                 is MdBlock.Code -> CodeBlock(block)
@@ -87,7 +98,7 @@ fun MarkdownLite(
                 is MdBlock.Header -> {
                     val extra = when (block.level) { 1 -> 4; 2 -> 2; else -> 1 }
                     MdText(
-                        rememberInline(block.text, linkColor),
+                        line(block.text),
                         style.copy(fontWeight = FontWeight.ExtraBold, fontSize = (baseSize.value + extra).sp),
                         Modifier.padding(top = 6.dp, bottom = 2.dp),
                     )
@@ -99,29 +110,45 @@ fun MarkdownLite(
                 ) {
                     Row(Modifier.height(IntrinsicSize.Min)) {
                         Box(Modifier.width(3.dp).fillMaxSize().background(linkColor))
-                        MdText(rememberInline(block.text, linkColor), style, Modifier.padding(start = 10.dp))
+                        MdText(line(block.text), style, Modifier.padding(start = 10.dp))
                     }
                 }
                 is MdBlock.Rule -> HorizontalDivider(Modifier.padding(vertical = 10.dp), color = scheme.outlineVariant)
                 is MdBlock.Numbered -> Row(Modifier.padding(start = 4.dp + 18.dp * block.depth, bottom = 4.dp)) {
                     Text("${block.number}.  ", style = style)
-                    MdText(rememberInline(block.text, linkColor), style, Modifier.weight(1f))
+                    MdText(line(block.text), style, Modifier.weight(1f))
                 }
                 is MdBlock.Bullet -> Row(Modifier.padding(start = 4.dp + 18.dp * block.depth, bottom = 4.dp)) {
                     Text(
                         when (block.checked) { true -> "☑  "; false -> "☐  "; null -> if (block.depth % 2 == 0) "•  " else "◦  " },
                         style = style,
                     )
-                    MdText(rememberInline(block.text, linkColor), style, Modifier.weight(1f))
+                    MdText(line(block.text), style, Modifier.weight(1f))
                 }
                 is MdBlock.Paragraph -> MdText(
-                    rememberInline(block.text, linkColor), style, Modifier.padding(bottom = 2.dp),
+                    line(block.text), style, Modifier.padding(bottom = 2.dp),
                 )
                 is MdBlock.Table -> MarkdownTable(block, style, linkColor, baseSize, scheme.outlineVariant.copy(alpha = 0.5f), scheme.surfaceContainerHighest)
             }
         }
     }
 }
+
+/** The last characters, each a little lighter than the one before. */
+private fun AnnotatedString.fadeEnd(ink: Color, strength: Float): AnnotatedString {
+    val count = minOf(FADED, length)
+    if (count == 0) return this
+    return buildAnnotatedString {
+        append(this@fadeEnd)
+        for (i in 0 until count) {
+            val at = this@fadeEnd.length - count + i
+            val gone = (i + 1f) / (count + 1)
+            addStyle(SpanStyle(color = ink.copy(alpha = ink.alpha * (1 - strength * gone))), at, at + 1)
+        }
+    }
+}
+
+private const val FADED = 24
 
 /** Kept while its line does not change: while an answer is written, only its last line does. */
 @Composable
