@@ -57,6 +57,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import com.picochat.app.core.AppVisibility
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.SherpaModels
@@ -198,7 +199,12 @@ fun VoiceModeScreen(chatId: String, onClose: () -> Unit, modifier: Modifier = Mo
     LaunchedEffect(problem, download) {
         if (problem == VoiceProblem.Recognition && download == null && SherpaModels.hasAsr()) call.start()
     }
+    val downloading = problem == VoiceProblem.Recognition && download != null && download.state != VoiceDownloads.State.FAILED
+    // Back from the system page where the microphone was allowed.
+    val visible by AppVisibility.visible.collectAsState()
+    LaunchedEffect(visible) { if (visible && call.problem == VoiceProblem.Microphone && !MicAccess.denied()) call.start() }
     val state = when {
+        downloading -> VoiceState.Starting
         problem != null -> VoiceState.Problem
         call.paused -> VoiceState.Paused
         phase == VoiceTalk.Phase.Idle || (phase == VoiceTalk.Phase.Listening && !micOn) -> VoiceState.Starting
@@ -207,7 +213,7 @@ fun VoiceModeScreen(chatId: String, onClose: () -> Unit, modifier: Modifier = Mo
         else -> VoiceState.Speaking
     }
     val label = when (state) {
-        VoiceState.Starting -> tr("vm_starting")
+        VoiceState.Starting -> tr(if (downloading) "upd_loading" else "vm_starting")
         VoiceState.Listening -> tr("vm_listening")
         VoiceState.Thinking -> if (searching) tr("searching_web") else if (modelLoading) tr("step_load") else tr("vm_thinking")
         VoiceState.Speaking -> tr("vm_speaking")
@@ -245,11 +251,11 @@ fun VoiceModeScreen(chatId: String, onClose: () -> Unit, modifier: Modifier = Mo
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             if (problem != null) {
-                Text(problem.message, textAlign = TextAlign.Center, style = t.bodyLarge, color = s.onSurfaceVariant)
+                if (!downloading) Text(problem.message, textAlign = TextAlign.Center, style = t.bodyLarge, color = s.onSurfaceVariant)
                 when {
                     problem == VoiceProblem.Recognition && download?.state == VoiceDownloads.State.FAILED ->
                         Button({ VoiceDownloads.start(VoiceDownloads.ASR) }) { Text(tr("vm_dl_fail") + " · " + tr("vm_err_retry")) }
-                    problem == VoiceProblem.Recognition && download != null -> {
+                    downloading -> {
                         LinearProgressIndicator({ progress ?: 0f }, Modifier.fillMaxWidth())
                         Text("${((progress ?: 0f) * 100).toInt()} %", style = t.labelLarge)
                     }

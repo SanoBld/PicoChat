@@ -1333,7 +1333,7 @@
   "vm_err_title": "I can’t hear you",
   "vm_err_mic": "PicoChat is not allowed to use the microphone.",
   "vm_err_mic_btn": "Allow the microphone",
-  "vm_err_asr": "The speech recognition of the phone does not answer. PicoChat’s own works without internet (~155 MB).",
+  "vm_err_asr": "The speech recognition of this device does not answer. PicoChat’s own works without internet (~155 MB).",
   "vm_err_listen": "The microphone does not answer. Close the other apps that use it, then try again.",
   "vm_err_retry": "Try again"
 }
