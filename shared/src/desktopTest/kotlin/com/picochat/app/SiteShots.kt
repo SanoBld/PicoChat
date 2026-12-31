@@ -25,6 +25,7 @@ import com.picochat.app.data.model.InstalledModel
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.domain.ChatService
 import com.picochat.app.ui.App
 import kotlinx.coroutines.CoroutineDispatcher
@@ -314,7 +315,20 @@ object SiteScenes {
         "settings" to { dir -> Stage.phone().use { s -> s.live(3.0); s.tab("Paramètres", 2.5); s.photo(File(dir, "settings.png")) } },
         "look" to { dir -> Stage.phone().use { s -> s.setting("Apparence"); s.photo(File(dir, "look.png")) } },
         "models" to { dir ->
-            Stage.phone().use { s -> s.live(3.0); s.tab("Modèles", 5.0); s.photo(File(dir, "models.png")); s.tap("Gemma 3 1B", 2.5); s.photo(File(dir, "model.png")) }
+            Stage.phone().use { s -> s.live(3.0); s.tab("Modèles", 5.0); s.photo(File(dir, "models.png")); s.tap("LFM2.5 1.2B", 2.5); s.photo(File(dir, "model.png")) }
+        },
+        "projects" to { dir ->
+            val p = ProjectStore.create("Voyage à Lisbonne", "Préparer la semaine d'avril", "✈️")
+            ProjectStore.update(p.id) {
+                it.copy(instructions = "Réponds court, avec des listes. Budget : 600 € par personne.", prompts = listOf("Que voir le premier jour ?", "Fais la liste de la valise"))
+            }
+            ProjectStore.addText(p.id, "Billets d'avion", "Départ de Lyon le 12 avril à 9 h 40, retour le 19 avril.")
+            ProjectStore.addText(p.id, "Idées de visites", "Belém, l'Alfama, le tram 28, Sintra.")
+            Stage.phone().use { s -> s.live(3.0); s.tap("Ouvrir le menu", 2.0); s.tap("Projets", 2.0); s.tap("Voyage à Lisbonne", 2.5); s.photo(File(dir, "project.png")) }
+        },
+        "chatset" to { dir ->
+            Stage.phone().use { s -> s.live(3.0); s.ask("Active le noir pur"); s.photo(File(dir, "chatset.png")) }
+            Prefs.pureBlack.set(false)
         },
         "updates" to { dir -> Stage.phone().use { s -> s.setting("Mises à jour"); s.live(3.0); s.photo(File(dir, "updates.png")) } },
         // last: the home page then says that the sync waits for another device
