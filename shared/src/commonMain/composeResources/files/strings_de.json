@@ -1257,5 +1257,20 @@
  "proj_tpl_travel": "Reise",
  "proj_tpl_travel_inst": "Du hilfst mir, diese Reise zu planen: Route, Budget, Buchungen. Berücksichtige die Dokumente und meine Vorlieben.",
   "set_ai_not_done": "Ich habe keine Einstellung geändert. Hier ist „{name}“: Du kannst sie selbst ändern.",
-  "set_ai_dark_too": "Ich habe auch das dunkle Design eingeschaltet."
+  "set_ai_dark_too": "Ich habe auch das dunkle Design eingeschaltet.",
+  "pc_title": "Persönlicher Kontext",
+  "pc_sub": "Dein Vorname und wie die KI dir antworten soll",
+  "pc_how": "Wie sie antworten soll",
+  "pc_preview": "Anzeigen, was die KI erhält",
+  "pc_preview_none": "Noch nichts.",
+  "pc_preview_memories": "Gesendete Erinnerungen ({n}):",
+  "pc_preview_off": "Der Speicher ist aus: Vorname und Erinnerungen werden nicht gesendet.",
+  "mem_add_short": "Hinzufügen",
+  "mem_import_file": "Aus einer Datei",
+  "mem_search": "Erinnerung suchen",
+  "mem_none_found": "Keine passende Erinnerung.",
+  "mem_edit": "Erinnerung bearbeiten",
+  "mem_deleted": "Erinnerung gelöscht",
+  "undo": "Rückgängig",
+  "mem_import_ai": "Von einer anderen KI"
 }

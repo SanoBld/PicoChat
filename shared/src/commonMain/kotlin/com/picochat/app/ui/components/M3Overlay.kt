@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -48,6 +49,14 @@ object M3Overlay {
         if (haptic != null) vibrate?.invoke(haptic)
         val scope = AppContainer.instanceOrNull?.appScope ?: return
         scope.launch { snackbar.showApp(message) }
+    }
+
+    /** A message with one button, to take back what was just done. */
+    fun offerUndo(message: String, label: String, undo: () -> Unit) {
+        val scope = AppContainer.instanceOrNull?.appScope ?: return
+        scope.launch {
+            if (snackbar.showApp(message, label, withDismissAction = true) == SnackbarResult.ActionPerformed) undo()
+        }
     }
 
     /** Opens a web address in the browser. */

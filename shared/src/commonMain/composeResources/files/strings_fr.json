@@ -1257,5 +1257,20 @@
  "proj_tpl_travel": "Voyage",
  "proj_tpl_travel_inst": "Tu m'aides à préparer ce voyage : itinéraire, budget, choses à réserver. Tiens compte des documents et de ce que tu sais de mes goûts.",
   "set_ai_not_done": "Je n’ai changé aucun réglage. Voici « {name} » : vous pouvez le changer vous-même.",
-  "set_ai_dark_too": "J’ai aussi mis le thème sombre."
+  "set_ai_dark_too": "J’ai aussi mis le thème sombre.",
+  "pc_title": "Contexte personnel",
+  "pc_sub": "Ton prénom et comment l’IA doit te répondre",
+  "pc_how": "Comment répondre",
+  "pc_preview": "Voir ce que l’IA reçoit",
+  "pc_preview_none": "Rien pour l’instant.",
+  "pc_preview_memories": "Souvenirs envoyés ({n}) :",
+  "pc_preview_off": "La mémoire est désactivée : ton prénom et tes souvenirs ne sont pas envoyés.",
+  "mem_add_short": "Ajouter",
+  "mem_import_file": "Depuis un fichier",
+  "mem_search": "Chercher un souvenir",
+  "mem_none_found": "Aucun souvenir ne correspond.",
+  "mem_edit": "Modifier le souvenir",
+  "mem_deleted": "Souvenir supprimé",
+  "undo": "Annuler",
+  "mem_import_ai": "D’une autre IA"
 }
