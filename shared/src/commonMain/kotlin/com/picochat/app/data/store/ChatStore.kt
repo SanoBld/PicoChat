@@ -56,9 +56,9 @@ object ChatStore {
         _chats.value = list.map(::settle).newestFirst()
     }
 
-    /** A picture that was still being made when the app closed will never arrive. */
+    /** A picture or a sound that was still being made when the app closed will never arrive. */
     private fun settle(c: Conversation): Conversation {
-        fun lost(card: JsonObject) = (card["type"] as? JsonPrimitive)?.contentOrNull == "genimg" &&
+        fun lost(card: JsonObject) = (card["type"] as? JsonPrimitive)?.contentOrNull in setOf("genimg", "photo", "audio") &&
             (card["state"] as? JsonPrimitive)?.contentOrNull == "loading"
         if (c.messages.none { m -> m.cards.any(::lost) }) return c
         return c.copy(

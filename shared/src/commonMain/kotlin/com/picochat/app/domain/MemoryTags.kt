@@ -11,7 +11,7 @@ object MemoryTags {
     private val dotAll = setOf(RegexOption.DOT_MATCHES_ALL, RegexOption.IGNORE_CASE)
     private val old = Regex("<remember>(.*?)</remember>", dotAll)
     private val tag = Regex("\\[{1,2}(memory|forget|update):\\s*(.*?)\\]{1,2}", dotAll)
-    private val otherTags = Regex("\\[\\[(?:map-(?:point|route|clear)|search:|imagine:|calc:)[^\\]]*\\]\\]", RegexOption.IGNORE_CASE)
+    private val otherTags = Regex("\\[\\[(?:map-(?:point|route|clear)|search:|image:|imagine:|calc:)[^\\]]*\\]\\]", RegexOption.IGNORE_CASE)
     private val openings = listOf("[[memory:", "[[forget:", "[[update:", "[[map-", "[[image:", "[[search:", "[[imagine:", "[[calc:")
 
     /** Text without the tags, plus the facts found in them. */

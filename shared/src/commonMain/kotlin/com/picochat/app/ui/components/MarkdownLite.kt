@@ -288,7 +288,11 @@ private fun MarkdownImage(url: String) {
         NetImageState.Loading -> M3ImagePlaceholder(
             Modifier.padding(vertical = 6.dp).fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)),
         )
-        NetImageState.Failed -> Unit
+        // Said, not left empty: models sometimes invent the address of a picture.
+        NetImageState.Failed -> Text(
+            tr("md_image_failed"), Modifier.padding(vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

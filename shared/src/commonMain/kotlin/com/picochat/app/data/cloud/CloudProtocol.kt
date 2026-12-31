@@ -435,7 +435,7 @@ private val openAiNot = Regex(
 )
 private val openAiVision = Regex("^(gpt-4o|gpt-4\\.1|gpt-4\\.5|gpt-4-turbo|gpt-5|o3|o4|chatgpt-4o)")
 private val customVision = Regex("vision|-vl|vl-|llava|gpt-4o|gemma-3|pixtral|multimodal|minicpm-v")
-private val customImage = Regex("sd|flux|dall-e|imagen|image-gen")
+private val customImage = Regex("\\bsd|sdxl|stable-diffusion|flux|dall-e|imagen|image-gen|imagine-image|-2-image")
 private val groqNot = Regex("whisper|guard|tts|orpheus") // speech and moderation, not chats
 private val geminiNot = listOf("tts", "imagen", "veo", "live", "native-audio", "embedding", "aqa")
 
@@ -488,13 +488,19 @@ private fun compatibleModel(m: JsonObject): CloudModelInfo? {
     val id = m["id"].str() ?: return null
     val low = id.lowercase()
     val inputs = m["architecture"].obj()?.get("input_modalities").arr().orEmpty().mapNotNull { it.str() }
+    val outputs = m["architecture"].obj()?.get("output_modalities").arr().orEmpty().mapNotNull { it.str() }
     return CloudModelInfo(
         id = id,
         name = m["name"].str() ?: id,
         contextTokens = listOf("context_length", "max_context_length", "context_window", "max_model_len")
             .map { m[it].int() }.firstOrNull { it > 0 } ?: 32_000,
         vision = "image" in inputs || customVision.containsMatchIn(low),
-        imageKind = if ("image_output" in inputs || customImage.containsMatchIn(low)) 1 else 0,
+        imageKind = when {
+            "image" in outputs -> if ("text" in outputs) 1 else 2
+            "imagine-image" in low || "-2-image" in low -> 2
+            customImage.containsMatchIn(low) -> 1
+            else -> 0
+        },
     )
 }
 
@@ -542,7 +548,8 @@ fun buildImageRequest(provider: CloudProvider, baseUrl: String, apiKey: String, 
             put("model", modelId)
             put("prompt", prompt)
             put("n", 1)
-            put("size", "1024x1024")
+            // Grok refuses a size.
+            if (provider != CloudProvider.XAI) put("size", "1024x1024")
             if (modelId.startsWith("dall-e")) put("response_format", "b64_json")
         }
     }
@@ -561,6 +568,6 @@ fun parseImageResponse(provider: CloudProvider, json: JsonElement?): GeneratedPi
         return null
     }
     val d = o["data"].arr()?.firstOrNull().obj() ?: return null
-    d["b64_json"].str()?.let { return GeneratedPicture("image/png", base64 = it) }
-    return d["url"].str()?.let { GeneratedPicture("image/png", url = it) }
+    d["b64_json"].str()?.let { return GeneratedPicture(d["media_type"].str() ?: "image/png", base64 = it) }
+    return d["url"].str()?.let { GeneratedPicture(d["media_type"].str() ?: "image/png", url = it) }
 }

@@ -46,6 +46,7 @@ object AppShare {
         "obj" -> "model/obj"
         "png" -> "image/png"
         "jpg", "jpeg" -> "image/jpeg"
+        "wav" -> "audio/wav"
         else -> "application/octet-stream"
     }
 }

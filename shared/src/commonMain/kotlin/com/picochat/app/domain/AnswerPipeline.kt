@@ -150,9 +150,6 @@ internal class AnswerPipeline(
     /** What the message does in the conversation: a check of the last answer, a correction... */
     private val kind = ChatTopic.kind(question, before)
 
-    /** Photo that the app adds to the answer: a tool that these models forget. */
-    private val photo = if (model.isGuided && base == null && !request.spoken) AutoChoice.photo(question) else ""
-
     /** The last answer was no answer: it is written again, without the conversation that misled the model. */
     private var retrying = false
 
@@ -255,7 +252,7 @@ internal class AnswerPipeline(
         before.lastOrNull()?.takeIf { kind == MessageKind.REWORK && model.isGuided }?.let { "Your last answer:\n${Citations.remove(withoutThoughts(it.text)).take(dataBudget() / 2)}\n" }.orEmpty(),
         CorePrompt.turnNote(
             question, model.isSmall, wantsFile, sources.isNotEmpty(), cloud, request.spoken, model.isGuided, kind,
-            if (sources.isEmpty()) "" else ChatTopic.subject(before), photo, documents.firstOrNull().orEmpty(),
+            if (sources.isEmpty()) "" else ChatTopic.subject(before), documents.firstOrNull().orEmpty(),
         ),
         // A tiny model only needs the question alone (see [again]): more orders make it worse.
         if (retrying && !model.isSmall) "Write the complete result now, not only its announcement.${if (WeakAnswer.canChoose(question)) " Choose one yourself and ask no question." else ""}" else "",
@@ -362,7 +359,7 @@ internal class AnswerPipeline(
             edit { m ->
                 m.copy(
                     steps = m.steps.map { it.with("state", "done") },
-                    cards = m.cards.map { if (it.cardType == Pictures.TYPE && it["state"].text() == "loading") it.with("state", "error") else it },
+                    cards = m.cards.map { if (it.cardType in MEDIA && it["state"].text() == "loading") it.with("state", "error") else it },
                     versions = if (request.continued != null) m.versions else request.versions,
                     versionAt = if (request.continued != null) m.versionAt else request.versions.size,
                 )
@@ -382,6 +379,7 @@ internal class AnswerPipeline(
             // Nothing else is asked: the app answers alone, at once, without loading the model.
             if (!done.rest) return edit { it.copy(text = done.text, memories = request.memories) }
         }
+        if (mediaAlone(scope)) return
         step("step_analyze", if (question.length > 120) question.take(120) + "…" else question)
         listOfNotNull(request.command, request.settings?.changes?.ifEmpty { null }).joinToString(" · ").ifEmpty { null }?.let {
             step("step_command", it)
@@ -400,6 +398,7 @@ internal class AnswerPipeline(
         if (nearMiss != null && !model.isSmall) {
             note("Note", "No setting of this app was changed by this message. Never say that you changed, enabled or disabled one.")
         }
+        if (audioAsked) note("Note", "The app turns your answer into a sound file. Write only the words to be heard, with no introduction.")
         addFiles()
         addProject()
         if (addCard() && !request.spoken) return // a single calculation is answered by the calculator only
@@ -418,9 +417,10 @@ internal class AnswerPipeline(
         step("step_write")
         stream(scope, webUsed)
         finish()
+        mediaAfter()
         if (MapService.hasTags(raw.toString()) && allowed("maptags", tr("net_what_map"))) {
-            val cards = MapService.applyTags(answer()?.cards.orEmpty().filter { it.cardType != Pictures.TYPE }, raw.toString())
-            edit { m -> m.copy(cards = cards + m.cards.filter { it.cardType == Pictures.TYPE }) }
+            val cards = MapService.applyTags(answer()?.cards.orEmpty().filter { it.cardType !in MEDIA }, raw.toString())
+            edit { m -> m.copy(cards = cards + m.cards.filter { it.cardType in MEDIA }) }
         }
         answer()?.let { m ->
             if (m.text.isBlank() && m.cards.isEmpty() && m.memories.isEmpty()) {
@@ -428,6 +428,80 @@ internal class AnswerPipeline(
             } else if (Prefs.autoSpeak.value && !request.spoken && m.text.isNotBlank()) {
                 ChatHooks.speak(answerId, m.text)
             }
+        }
+    }
+
+    // ---- Pictures and sounds
+
+    /** Only a plain new message: not one with files, spoken, rewritten or continued. */
+    private val plain = base == null && !request.spoken && request.files.isEmpty() && userMessage.images.isEmpty() &&
+        request.command == null && request.settings == null && request.style.isEmpty()
+    private val audioAsked = plain && MediaRequests.audio(question)
+
+    private fun say(text: String) = edit { it.copy(text = text, memories = request.memories) }
+
+    /** The messages the app answers by itself, without the model. True when it did. */
+    private suspend fun mediaAlone(scope: CoroutineScope): Boolean {
+        if (!plain) return false
+        if (MediaRequests.music(question)) {
+            say(tr("sound_no_music"))
+            return true
+        }
+        val photo = MediaRequests.photo(question)
+        if (photo != null) {
+            // Nobody to name "him": the model asks who is meant.
+            val subject = photo.ifEmpty { MediaRequests.subjectOf(before) } ?: return false
+            showPhoto(subject)
+            return true
+        }
+        if (painter == null && MediaRequests.drawing(question)) {
+            drawWithAnother()
+            return true
+        }
+        if (MediaRequests.audioOfLast(question)) {
+            val last = before.lastOrNull { it.role == ChatRole.ASSISTANT }?.text?.takeIf { it.isNotBlank() } ?: return false
+            val id = AudioCards.add(chatId, answerId, Citations.remove(withoutThoughts(last)))
+            say(tr(if (AudioCards.fill(chatId, answerId, id)) "audio_here" else "audio_not_made"))
+            return true
+        }
+        return false
+    }
+
+    private suspend fun showPhoto(subject: String) {
+        if (!allowed("photo", tr("net_what_photo") + "\n• " + subject)) return say(tr("photo_refused"))
+        val id = PhotoCards.add(chatId, answerId, subject)
+        val title = searching { PhotoCards.fill(chatId, answerId, id, subject) }
+        say(if (title != null) tr("photo_here", mapOf("name" to title)) else tr("photo_none", mapOf("name" to subject)))
+    }
+
+    /** What to paint: the request, with the name of "him" or "it" when the conversation tells it. */
+    private fun paintingPrompt(): String {
+        val refers = Regex("\\b(?:lui|elle|eux|ca|cela|him|her|them|it)\\b").containsMatchIn(WebWords.fold(question))
+        val subject = if (refers) MediaRequests.subjectOf(before) else null
+        return if (subject == null) question else "$question ($subject)"
+    }
+
+    /** The model in use cannot paint. A connected service can, if the person agrees to send it the request. */
+    private suspend fun drawWithAnother() {
+        val other = CloudStore.imageModels().firstOrNull() ?: return say(tr("img_no_painter"))
+        if (!NetGate.ask(tr("img_send_cloud", mapOf("name" to other.provider.shortName)) + "\n• " + question)) return say(tr("img_refused"))
+        val prompt = paintingPrompt()
+        say(tr("img_here"))
+        edit { it.copy(cards = it.cards + Pictures.loadingCard(prompt)) }
+        Pictures.paint(chatId, answerId, prompt, other)
+    }
+
+    /** What was asked and the model did not do with its tags. */
+    private suspend fun mediaAfter() {
+        if (!plain) return
+        if (painter != null && MediaRequests.drawing(question) && answer()?.cards.orEmpty().none { it.cardType == Pictures.TYPE }) {
+            val prompt = paintingPrompt()
+            edit { it.copy(cards = it.cards + Pictures.loadingCard(prompt)) }
+            Pictures.paint(chatId, answerId, prompt, painter)
+        }
+        if (audioAsked) {
+            val text = answer()?.text.orEmpty().ifBlank { return }
+            AudioCards.fill(chatId, answerId, AudioCards.add(chatId, answerId, Citations.remove(text)))
         }
     }
 
@@ -795,6 +869,18 @@ internal class AnswerPipeline(
             val new = Calculator.tags(text).filter { it["expr"].text() !in known }.distinctBy { it["expr"].text() }
             if (new.isNotEmpty()) edit { it.copy(cards = it.cards + new) }
         }
+        if ("[[image:" in text) {
+            val known = answer()?.cards.orEmpty().filter { it.cardType == PhotoCards.TYPE }.map { it["query"].text() }
+            for (said in PhotoCards.queries(text)) {
+                val query = if (WebWords.fold(said) in POINTING) MediaRequests.subjectOf(before) ?: continue else said
+                if (query in known || known.size >= PhotoCards.MAX_PER_ANSWER) continue
+                val id = PhotoCards.add(chatId, answerId, query)
+                scope.launch {
+                    if (allowed("photo", tr("net_what_photo") + "\n• " + query)) PhotoCards.fill(chatId, answerId, id, query)
+                    else PhotoCards.fail(chatId, answerId, id)
+                }
+            }
+        }
         if (painter != null && "[[imagine" in text) {
             val known = answer()?.cards.orEmpty().filter { it.cardType == Pictures.TYPE }.map { it["prompt"].text() }
             for (p in Pictures.prompts(text).filter { it !in known }.take(Pictures.MAX_PER_ANSWER - known.size)) {
@@ -807,7 +893,6 @@ internal class AnswerPipeline(
     /** Final text and memories, also after a stop or an error. */
     private fun finish() {
         var text = changeFiles(shown().let { if (wantsFile) FileOutput.adopt(it, question) else it })
-            .let { if (photo.isEmpty() || it.isBlank() || "[[image:" in it) it else "$it\n\n[[image: $photo]]" }
         nearMiss?.takeIf { SettingsCommands.claimsChange(text) }?.let {
             val (honest, card) = SettingsCommands.notDone(it)
             text = honest
@@ -928,6 +1013,9 @@ internal class AnswerPipeline(
         const val SMALL_PROJECT = 2200
         const val GUIDED_PROJECT = 9000
         const val LOOP_CHECK = 16
+        val MEDIA = setOf(Pictures.TYPE, PhotoCards.TYPE, AudioCards.TYPE)
+        /** Words a model writes in a photo tag instead of the name. */
+        val POINTING = setOf("lui", "elle", "eux", "ca", "him", "her", "them", "it")
         val listMark = Regex("^[\\s\\-*\\d.)]+")
     }
 }
