@@ -114,7 +114,8 @@ private fun FileViewerPage(name: String, bytes: ByteArray, source: String?, onBa
         value = withContext(Dispatchers.Default) { Content(textOf(name, kind, bytes, source)) }
     }
     val text = content?.text
-    val hasSource = kind == FileKind.Document || kind == FileKind.Sheet || kind == FileKind.Slides
+    val is3d = remember(name) { name.substringAfterLast('.', "").lowercase() in Model3dTypes }
+    val hasSource = kind == FileKind.Document || kind == FileKind.Sheet || kind == FileKind.Slides || (is3d && text != null)
     val anchor = remember { M3MenuAnchor() }
     val menu = {
         val items = buildList {
@@ -140,6 +141,7 @@ private fun FileViewerPage(name: String, bytes: ByteArray, source: String?, onBa
         Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
             val read = content
             when {
+                is3d && !showSource -> Model3dViewer(name, bytes, Modifier.fillMaxSize())
                 kind == FileKind.Pdf -> PdfViewer(bytes)
                 kind == FileKind.Picture -> PictureViewer(bytes)
                 kind == FileKind.Archive -> ArchiveViewer(bytes)

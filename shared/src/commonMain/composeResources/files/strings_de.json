@@ -1303,5 +1303,14 @@
  "audio_play": "Abspielen",
  "audio_save": "Audio speichern",
  "audio_saved": "Audio gespeichert",
- "md_image_failed": "Bild nicht verfügbar"
+ "md_image_failed": "Bild nicht verfügbar",
+ "model3d_view": "In 3D ansehen",
+ "model3d_title": "3D-Objekt",
+ "model3d_failed": "Dieses 3D-Objekt kann nicht angezeigt werden.",
+ "model3d_triangles": "Dreiecke",
+ "model3d_ignored": "Ignoriert:",
+ "model3d_reset": "Zentrieren",
+ "model3d_wire": "Kanten",
+ "model3d_stl": "Als STL exportieren",
+ "model3d_saved": "STL-Datei gespeichert"
 }

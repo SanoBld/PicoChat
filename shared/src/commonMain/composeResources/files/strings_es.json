@@ -1303,5 +1303,14 @@
  "audio_play": "Escuchar",
  "audio_save": "Guardar el audio",
  "audio_saved": "Audio guardado",
- "md_image_failed": "Imagen no disponible"
+ "md_image_failed": "Imagen no disponible",
+ "model3d_view": "Ver en 3D",
+ "model3d_title": "Objeto 3D",
+ "model3d_failed": "No se puede mostrar este objeto 3D.",
+ "model3d_triangles": "triángulos",
+ "model3d_ignored": "Ignorado:",
+ "model3d_reset": "Recentrar",
+ "model3d_wire": "Aristas",
+ "model3d_stl": "Exportar en STL",
+ "model3d_saved": "Archivo STL guardado"
 }

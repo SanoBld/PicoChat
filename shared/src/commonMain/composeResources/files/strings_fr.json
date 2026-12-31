@@ -1303,5 +1303,14 @@
  "audio_play": "Écouter",
  "audio_save": "Enregistrer le son",
  "audio_saved": "Son enregistré",
- "md_image_failed": "Image introuvable"
+ "md_image_failed": "Image introuvable",
+ "model3d_view": "Voir en 3D",
+ "model3d_title": "Objet 3D",
+ "model3d_failed": "Impossible d’afficher cet objet 3D.",
+ "model3d_triangles": "triangles",
+ "model3d_ignored": "Ignoré :",
+ "model3d_reset": "Recentrer",
+ "model3d_wire": "Arêtes",
+ "model3d_stl": "Exporter en STL",
+ "model3d_saved": "Fichier STL enregistré"
 }
