@@ -267,7 +267,9 @@ internal class AnswerPipeline(
         val last = messages.last().let { m ->
             val space = (room - tokens(m.text)) * 3
             val data = if (m.context.length > space) m.context.take(space.coerceAtLeast(0)) else m.context
-            m.copy(context = listOf(data, note).filter { it.isNotEmpty() }.joinToString("\n\n"))
+            // "I cannot make Word files", says a tiny model: it writes the text, the app makes the file.
+            val said = if (model.isSmall && wantsFile && documents.isEmpty() && base == null) FileOutput.withoutFormat(m.text) else m.text
+            m.copy(text = said, context = listOf(data, note).filter { it.isNotEmpty() }.joinToString("\n\n"))
         }
         room -= tokens(last.text) + (last.context.length - note.length) / 3
         val files = earlier?.let { FileContext.write(FileContext.read(it.context), room / 2 * 3) }.orEmpty()
@@ -892,7 +894,7 @@ internal class AnswerPipeline(
 
     /** Final text and memories, also after a stop or an error. */
     private fun finish() {
-        var text = changeFiles(shown().let { if (wantsFile) FileOutput.adopt(it, question) else it })
+        var text = changeFiles(shown().let { if (wantsFile) FileOutput.adopt(it, question, whole = model.isSmall && answer()?.stopped != true) else if (CorePrompt.asksHighlight(question)) CorePrompt.highlighted(it) else it })
         nearMiss?.takeIf { SettingsCommands.claimsChange(text) }?.let {
             val (honest, card) = SettingsCommands.notDone(it)
             text = honest

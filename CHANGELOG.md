@@ -17,6 +17,7 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 - Small AIs answer much better: they get short instructions in your language, no web search for what needs none ("I am tired today", "three dinner ideas"), and one for the facts they get wrong. A calculation no longer disturbs the next question.
 - Tools no longer start for an ordinary sentence: "my school results" shows no hockey score, "how to feel better" no map, "24/7" no calculation. Scores, weather, routes, phone data, files and the web search start for a real request only. "And in English, what grade did I get?" is no longer taken for a translation.
 - The AI invents less: a name alone ("GTA 6 ?") is looked up on the web, "look on internet" is understood even mistyped, and "not at all" or "you are making it up" makes it check instead of inventing another answer. Without the web, it says that it is not sure.
+- The smallest AIs make Word, PDF and Excel files: they write the text, the app makes the file.
 - The AI can highlight the important words of an answer: ask "highlight the important words".
 - Better small models are suggested: Luth LFM2 700M (made for French) instead of Qwen3 0.6B, LFM2.5 1.2B, and Qwen3.5 2B instead of Qwen3 1.7B.
 - Answers show nested lists, task lists and simple formulas.

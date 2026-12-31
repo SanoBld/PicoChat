@@ -4,6 +4,7 @@ import com.picochat.app.data.model.ChatMessage
 import com.picochat.app.data.model.ChatRole
 import com.picochat.app.domain.ChatTopic
 import com.picochat.app.domain.CorePrompt
+import com.picochat.app.domain.FileOutput
 import com.picochat.app.domain.MessageKind
 import com.picochat.app.domain.SpokenText
 import com.picochat.app.domain.WebIntent
@@ -67,7 +68,25 @@ class HonestyTest {
         assertEquals(MdInlineType.Mark, bold.inside().single().type)
         assertEquals("Sortie le 19 novembre", MarkdownParser.plain("Sortie le ==**19 novembre**=="))
         assertEquals("Le 19 novembre.", SpokenText.clean("Le ==19 novembre==."))
+        assertEquals("Le ==19 novembre== à *midi*", CorePrompt.highlighted("Le **19 novembre** à *midi*"))
+        assertEquals("**a** ==b==", CorePrompt.highlighted("**a** ==b=="))
         assertEquals(MessageKind.REWORK, ChatTopic.kind("surligne les mots importants", gta))
         assertTrue("==like this==" in CorePrompt.turnNote("surligne les mots importants", small = true, wantsFile = false, hasResults = false))
+    }
+
+    @Test
+    fun theAnswerOfATinyModelBecomesTheFile() {
+        val letter = "Madame, Monsieur,\n\nJe vous écris pour vous signaler une fuite d'eau dans la cuisine de mon appartement.\n\nCordialement"
+        fun made(said: String, q: String) = FileOutput.extract(FileOutput.adopt(said, q, whole = true)).singleOrNull()
+        assertEquals("document.docx" to letter, made("Voici la lettre :\n\n$letter", "Cree un fichier Word avec une lettre pour mon proprietaire")?.let { it.name to it.content.trim() })
+        assertEquals("a,b\n1,2", made("| a | b |\n|---|---|\n| 1 | 2 |", "fais un fichier excel")?.content?.trim())
+        val asks = mapOf(
+            "Cree un fichier Word avec une lettre pour mon proprietaire" to "Cree une lettre pour mon proprietaire", "crée un document Word sur Rome" to "crée un document sur Rome",
+            "fais un rapport en pdf sur la pollution" to "fais un rapport sur la pollution", "Write me a letter as a PDF" to "Write me a letter", "fais un CV" to "fais un CV",
+        )
+        for ((q, plain) in asks) assertEquals(plain, FileOutput.withoutFormat(q))
+        assertEquals(null, made("Désolé, mais je ne peux pas créer directement de fichier Word. Cependant, je peux vous guider pour le faire vous-même.", "fais un fichier Word"))
+        assertEquals(null, made("Je ne peux pas.", "fais un fichier Word"))
+        assertEquals("x.docx", made("```file:x.docx\nBonjour\n```", "fais un fichier Word")?.name)
     }
 }

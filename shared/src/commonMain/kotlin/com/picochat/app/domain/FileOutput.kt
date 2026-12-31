@@ -49,7 +49,52 @@ object FileOutput {
      * Finished answer to a request for a file: a block left open is closed, and when the model wrote a plain code block
      * instead of a file, that block becomes the file.
      */
-    fun adopt(text: String, question: String): String {
+    fun adopt(text: String, question: String, whole: Boolean = false): String {
+        val done = adoptBlock(text, question)
+        return if (whole && blocks(done).isEmpty()) wrap(done, suggestName(question)) ?: done else done
+    }
+
+    private const val FORMAT = "(?:word|excel|pdf|docx?|xlsx?|csv|txt|odt|ods|rtf|epub|texte?)"
+    private val inFormat = Regex("\\s+(?:en|in|as|to|au format|als|im)(?: (?:a|an|un|ein))?(?: fichier| file| document)? $FORMAT(?![\\p{L}\\d])", RegexOption.IGNORE_CASE)
+    private val fileOf = Regex("(?<!\\p{L})(?:fichier|file|document|archivo|datei|dokument)(?: $FORMAT)?\\s+(?:avec|contenant|with|containing|con|mit)(?!\\p{L})\\s*", RegexOption.IGNORE_CASE)
+    private val formatName = Regex("(?<!\\p{L})(fichier|file|document|tableau|table|archivo|datei|dokument|tabelle|tabla) $FORMAT(?![\\p{L}\\d])|(?<!\\p{L})$FORMAT (document|file|table)(?!\\p{L})", RegexOption.IGNORE_CASE)
+    private val alone = Regex("(?<!\\p{L})(une?|an?|le|the|una?|eine?) (?:pdf|word|docx?|excel|csv|epub)(?= (?:sur|de|du|des|avec|pour|about|on|of|with|for|sobre|con|über|mit|für)(?!\\p{L}))", RegexOption.IGNORE_CASE)
+    private val twice = Regex("\\b(un|une|a|un|una|ein|eine) (une?|an?|una|eine?|des|the|la|le|les)\\b", RegexOption.IGNORE_CASE)
+
+    /** "crée un fichier Word avec une lettre" becomes "crée une lettre". */
+    fun withoutFormat(question: String): String {
+        val said = question.replace(inFormat, "").replace(alone) { it.groupValues[1] + " document" }.replace(fileOf, "").replace(formatName) { m ->
+            (m.groupValues[1] + m.groupValues[2]).let { if (it.lowercase() in setOf("fichier", "file")) "document" else it }
+        }.replace(twice) { it.groupValues[2] }.replace(Regex(" {2,}"), " ").trim()
+        return said.ifEmpty { question }
+    }
+
+    fun isSheet(name: String): Boolean = name.substringAfterLast('.').lowercase() in setOf("csv", "tsv", "xlsx", "ods")
+
+    private val announce = Regex("^(?:voici|voil[àa]|bien s[ûu]r|d'accord|here(?:'s| is)|sure|of course|aqu[íi] (?:tienes|est[áa])|claro|hier ist|nat[üu]rlich)\\b[^\\n]{0,200}\\s*\\n+(?:-{3,}\\s*\\n+)?", RegexOption.IGNORE_CASE)
+    private val refusal = Regex("^(?:je suis )?(?:d[ée]sol[ée]|sorry|i'm sorry|i cannot|i can't|je ne peux pas|lo siento|tut mir leid|es tut mir leid)", RegexOption.IGNORE_CASE)
+    private val dashes = Regex("^\\|?[\\s:|-]+\\|?$")
+
+    /** The whole answer of a tiny model as the file [name]. Null when it is not the text of a document (a short refusal, a code file). */
+    private fun wrap(text: String, name: String): String? {
+        val said = text.trim()
+        val body = said.replace(announce, "").trim().trim('`').trim()
+        if ("```" in body || refusal.containsMatchIn(said)) return null
+        val lines = body.lines().map { it.trim() }.filter { it.isNotEmpty() }
+        val content = when {
+            isSheet(name) -> {
+                val rows = lines.filter { it.count { c -> c == '|' } >= 2 }.ifEmpty { null }
+                    ?.filterNot(dashes::matches)?.map { row -> row.trim('|').split('|').joinToString(",") { cell -> cell.trim().replace("**", "").let { c -> if (',' in c) "\"$c\"" else c } } }
+                    ?: lines.filter { ',' in it || ';' in it || '\t' in it }
+                rows.takeIf { it.size >= 2 }?.joinToString("\n")
+            }
+            documents.containsMatchIn(name) || name.endsWith(".txt", true) -> body.takeIf { it.length >= 80 }
+            else -> null
+        } ?: return null
+        return "```file:$name\n$content\n```"
+    }
+
+    private fun adoptBlock(text: String, question: String): String {
         if (blocks(text).isNotEmpty()) return text
         if (opening.containsMatchIn(text)) return text.trimEnd().trimEnd('`').trimEnd() + "\n```"
         // "file:list.csv" without the backticks, the rest is the file.

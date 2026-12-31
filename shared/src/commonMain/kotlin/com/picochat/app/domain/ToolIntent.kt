@@ -228,7 +228,7 @@ internal object ToolIntent {
         "make|create|generate|write|draft|prepare|give|export|save|convert|want|need|put|turn|erstelle|schreibe?|mach|gib|speichere|exportiere|crea|genera|escribe|haz|dame|guarda|exporta|quiero"
     private val file = Regex(
         "\\b(?:$DO)\\b.{0,60}(?:\\bfichiers?\\b|\\bfiles?\\b|\\bdatei\\b|\\barchivo\\b|\\.(?:$EXT)\\b|\\b(?:pdf|csv|xlsx?|docx?|excel|tableur|spreadsheet)\\b|\\b(?:en|in|to|as|sous|document|fichier|file|format|auf) word\\b|\\bword (?:document|file|doc)\\b|\\bhoja de c|\\btelecharge(?:r|able)\\b|\\bdownload)|" +
-            "^(?:exporte|export|telecharge|download|exportiere|exporta|descarga)[rz]?\\b.{0,30}\\b(?:ca|cela|ce|cette|le|la|it|this|that|en|as|to|das|als|esto|como)\\b|^(?:un |le |a |the )?(?:fichier|file|tableur|spreadsheet)\\b.{0,60}$",
+            "^(?:exporte|export|telecharge|download|exportiere|exporta|descarga)[rz]?\\b.{0,30}\\b(?:ca|cela|ce|cette|le|la|it|this|that|en|as|to|das|als|esto|como)\\b|^(?:un |le |a |the )?(?:fichier|file|tableur|spreadsheet|(?:tableau|document) (?:excel|word|pdf|csv))\\b.{0,60}$",
     )
     private val document = Regex(
         "\\b(?:cree[rz]?|creer|fai[st]|faire|genere[rz]?|ecri[st]|ecrire|redige[rz]?|prepare[rz]?|make|create|generate|write|draft|prepare|erstelle|schreibe?|crea|genera|escribe)(?:[- ](?:moi|me|mir))?\\s+" +

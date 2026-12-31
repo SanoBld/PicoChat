@@ -100,6 +100,8 @@ object CorePrompt {
         val translating = isTranslation(question)
         when {
             !translating && asksModel3d(question) -> add(MODEL_3D)
+            // Told about the ``` lines, a tiny model copies them or explains how to open Word: the app makes the file of its answer.
+            wantsFile && small && document.isEmpty() -> add(own().file + if (FileOutput.isSheet(FileOutput.suggestName(question))) " " + own().sheet else "")
             wantsFile && guided -> add(
                 "Write the complete file in one block. Its first line is ```file:${document.ifEmpty { FileOutput.suggestName(question) }} and its last line is ```.",
             )
@@ -117,7 +119,7 @@ object CorePrompt {
         if (!reread && subject.isNotEmpty() && (kind == MessageKind.CHECK || kind == MessageKind.CORRECTION)) add("The subject is: $subject.")
         // Not for the tiny ones: they answer the note ("Je vous écris un poème.") instead of the question.
         if (guided && !small && !hasResults && kind == MessageKind.OTHER && WeakAnswer.canChoose(question)) add("The user wants you to write it now. Choose yourself what they did not say, and do not ask a question.")
-        if (highlight.containsMatchIn(WebWords.fold(question))) add(if (kind == MessageKind.REWORK) "Write your last answer again, the same words, with 3 to 6 important words or dates between two equal signs, ==like this==. Never a whole sentence." else "Highlight the most important words by writing them between two equal signs, ==like this==. Only a few words each time, never a whole sentence.")
+        if (asksHighlight(question)) add(if (kind == MessageKind.REWORK) "Write your last answer again, the same words, with 3 to 6 important words or dates between two equal signs, ==like this==. Never a whole sentence." else "Highlight the most important words by writing them between two equal signs, ==like this==. Only a few words each time, never a whole sentence.")
         if (guided && !wantsFile && table.containsMatchIn(question)) add("Write it as a markdown table, directly in the answer. Each row must be different.")
         if (spoken && !wantsFile) add(if (small) SHORT_SPOKEN else SPOKEN)
         if (Prefs.contextTime.value && (cloud == null || Prefs.cloudCtxTime.value) && clock.containsMatchIn(question)) {
@@ -141,7 +143,7 @@ object CorePrompt {
 
     private fun kindNote(kind: MessageKind, hasResults: Boolean): String? = when (kind) {
         MessageKind.CHECK -> if (hasResults) {
-            "The user asks you to check your last answer. Compare it with the web results above. If something was wrong, say what and give the corrected answer. If the results confirm it, say so politely, even when the user thinks otherwise."
+            "The user doubts your last answer. In two to four sentences, say what the web results above tell about its main facts. Correct only what your last answer really said wrong. If the results confirm it, say so politely, even when the user thinks otherwise."
         } else {
             "The user says that your last answer is wrong, and you have nothing to check it with. If you can work it out (calculation, logic, spelling), do it again and correct it. " +
                 "If it is a fact about the world, do not say that they are right and do not replace a date, a number or a name with another one: say in one or two sentences that you are not sure, and that a web search would tell."
@@ -185,6 +187,11 @@ object CorePrompt {
     )
     /** The app shows ==words== as if a highlighter had been used. */
     private const val MARK = "You can highlight the few words that matter most, such as the date asked for: ==like this==, twice at most in an answer."
+    internal fun asksHighlight(question: String): Boolean = highlight.containsMatchIn(WebWords.fold(question))
+    private val bold = Regex("\\*\\*(?=\\S)([^*\\n]{1,80}?)(?<=\\S)\\*\\*")
+
+    /** Asked to highlight, many models write in bold: the bold words are highlighted. */
+    internal fun highlighted(text: String): String = if ("==" in text || "```" in text) text else text.replace(bold) { "==${it.groupValues[1]}==" }
     private val highlight = Regex("\\bsurlign\\w*|\\bstabilo\\w*|\\b(?:mets?|mettre) en evidence\\b|\\bhighlight\\w*|\\bresalt\\w*|\\bsubray\\w*|\\bmarkier\\w*|\\bhervorheb\\w*|\\bhebe\\b.*\\bhervor\\b")
 
     private val numbers = Regex("\\d+(?:[.,]\\d+)?")
@@ -366,7 +373,7 @@ object CorePrompt {
      * What the tiniest models read, in the language of the app. Told in English to speak French, they repeat the question
      * or mix both languages. Measured with ten models: see ConversationTest.
      */
-    private class Own(val chat: String, val web: String, val results: String, val unclear: String, val recheck: String)
+    private class Own(val chat: String, val web: String, val results: String, val unclear: String, val recheck: String, val file: String, val sheet: String)
 
     private val ownTexts = mapOf(
         "French" to Own(
@@ -375,6 +382,8 @@ object CorePrompt {
             "Réponds seulement à la question ci-dessous, avec les textes ci-dessus. Recopie exactement les nombres, les dates et les noms. Si la réponse n'y est pas, dis que tu ne l'as pas trouvée.",
             "Ce message n'est pas clair. Demande à l'utilisateur, en une phrase courte, ce qu'il veut dire.",
             "L'utilisateur n'est pas d'accord avec ta réponse. Redis en une ou deux phrases ce que les textes ci-dessus disent de : %.",
+            "Écris directement le texte complet du document demandé, prêt à être utilisé, sans explication avant ni après.",
+            "Écris-le sous forme de tableau markdown : une ligne de titres, puis une ligne par élément.",
         ),
         "Spanish" to Own(
             "Eres Pico, un asistente simpático y útil. Hablas con el usuario y respondes a su último mensaje, en español, con frases sencillas y correctas.",
@@ -382,6 +391,8 @@ object CorePrompt {
             "Responde solo a la pregunta de abajo, con los textos de arriba. Copia exactamente los números, las fechas y los nombres. Si la respuesta no está, di que no la has encontrado.",
             "Este mensaje no está claro. Pregunta al usuario, en una frase corta, qué quiere decir.",
             "El usuario no está de acuerdo con tu respuesta. Repite en una o dos frases lo que dicen los textos de arriba sobre: %.",
+            "Escribe directamente el texto completo del documento pedido, listo para usar, sin explicaciones antes ni después.",
+            "Escríbelo como tabla markdown: una línea de títulos y luego una línea por elemento.",
         ),
         "German" to Own(
             "Du bist Pico, ein freundlicher und hilfreicher Assistent. Du sprichst mit dem Nutzer und antwortest auf seine letzte Nachricht, auf Deutsch, in einfachen und richtigen Sätzen.",
@@ -389,6 +400,8 @@ object CorePrompt {
             "Beantworte nur die Frage unten, mit den Texten oben. Übernimm Zahlen, Daten und Namen genau. Wenn die Antwort nicht darin steht, sag, dass du sie nicht gefunden hast.",
             "Diese Nachricht ist unklar. Frag den Nutzer in einem kurzen Satz, was er meint.",
             "Der Nutzer ist mit deiner Antwort nicht einverstanden. Sag in ein oder zwei Sätzen noch einmal, was die Texte oben sagen über: %.",
+            "Schreib direkt den vollständigen Text des gewünschten Dokuments, fertig zum Benutzen, ohne Erklärung davor oder danach.",
+            "Schreib es als Markdown-Tabelle: eine Zeile mit Titeln, dann eine Zeile pro Eintrag.",
         ),
     )
     private val english = Own(
@@ -397,6 +410,8 @@ object CorePrompt {
         "Answer only the question below, with the texts above. Copy numbers, dates and names exactly. If the answer is not there, say you did not find it.",
         "This message is not clear. Ask the user in one short sentence what they mean.",
         "The user does not agree with your answer. Say again in one or two sentences what the texts above say about: %.",
+        "Write directly the complete text of the requested document, ready to use, without any explanation before or after.",
+        "Write it as a markdown table: a line of titles, then one line for each item.",
     )
 
     private fun own(): Own = ownTexts[Strings.englishName()] ?: english
