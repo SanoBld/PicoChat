@@ -32,7 +32,7 @@ import kotlin.test.assertTrue
 
 /** Slow checks with real models and native libraries. Skipped unless the environment variables are set. */
 class RealModelsTest {
-    /** PICO_TEST_VOICE=1: downloads the voice models (about 200 MB), reads a sentence, then listens to it. */
+    /** PICO_TEST_VOICE=1: downloads the voice models (about 290 MB), reads a sentence, then listens to it. */
     @Test
     fun voiceIsUnderstood() = runBlocking {
         if (System.getenv("PICO_TEST_VOICE") == null) return@runBlocking
@@ -41,11 +41,12 @@ class RealModelsTest {
         for ((lang, sentence, word) in listOf(
             Triple("en", "Hello, the weather is beautiful today.", "weather"),
             Triple("fr", "Bonjour, il fait très beau aujourd'hui.", "beau"),
+            Triple("es", "Hola, la capital de Italia es Roma.", "Roma"),
+            Triple("de", "Die Hauptstadt von Italien ist Rom.", "Italien"),
         )) {
             SherpaModels.ensureVoice(lang)
-            val v = SherpaModels.voiceFiles(lang)
-            val synth = SherpaSynth(v.model, v.tokens, v.dataDir)
-            val audio = checkNotNull(synth.generate(sentence))
+            val synth = SherpaSynth(SherpaModels.voiceFiles(lang))
+            val audio = checkNotNull(synth.generate(sentence, lang = lang, voice = if (lang == "en" || lang == "es") 7 else 0))
             synth.close()
             val samples = Downsampler(audio.sampleRate.toDouble(), MIC_SAMPLE_RATE.toDouble()).process(audio.samples)
             val rec = SherpaRecognizer(SherpaModels.asrFiles(), lang)

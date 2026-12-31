@@ -4,7 +4,10 @@ package com.picochat.app.ui.components
 enum class MdInlineType { Plain, Url, Bold, Italic, Code, Underline, Strike, Mark }
 
 /** A piece of one line. [url] is set for links (it can differ from [text]). */
-data class MdInline(val type: MdInlineType, val text: String, val url: String? = null)
+data class MdInline(val type: MdInlineType, val text: String, val url: String? = null) {
+    /** What is inside: ==**bold and highlighted**==. Code and links are kept as they are. */
+    fun inside(): List<MdInline> = if (type == MdInlineType.Plain || type == MdInlineType.Url || type == MdInlineType.Code) emptyList() else MarkdownParser.inline(text)
+}
 
 /** Blocks of a small markdown text. */
 sealed interface MdBlock {
@@ -55,7 +58,7 @@ object MarkdownParser {
     private val codeRegex = Regex("`([^`]+)`")
     private val underRegex = Regex("(?<![A-Za-z0-9_])__(.+?)__(?![A-Za-z0-9_])")
     private val strikeRegex = Regex("~~(.+?)~~")
-    private val markRegex = Regex("==(.+?)==")
+    private val markRegex = Regex("(?<![=!<>])==(?![\\s=])([^\\n]*?[^\\s=])==(?!=)")
     private val linkRegex = Regex("\\[([^\\]]+)\\]\\((https?://[^)\\s]+)\\)")
     private val imageRegex = Regex("^!\\[[^\\]]*\\]\\((\\S+)\\)$")
     private val separatorRegex = Regex("^\\s*\\|?[\\s:\\-|]+\\|?\\s*$")

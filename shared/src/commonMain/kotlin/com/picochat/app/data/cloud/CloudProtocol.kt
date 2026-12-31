@@ -1,6 +1,7 @@
 package com.picochat.app.data.cloud
 
 import com.picochat.app.data.model.AppJson
+import com.picochat.app.engine.TokenUsage
 import io.ktor.http.encodeURLParameter
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -199,6 +200,10 @@ fun buildChatRequest(
         else -> post("$base/chat/completions", provider, apiKey) {
             put("model", modelId)
             put("stream", true)
+            // The other services either send the counts by themselves, or may refuse an unknown field.
+            if (provider == CloudProvider.OPENAI || provider == CloudProvider.DEEPSEEK || provider == CloudProvider.GROQ) {
+                putJsonObject("stream_options") { put("include_usage", true) }
+            }
             // Official API: max_tokens is deprecated and refused by recent models. Other servers only know max_tokens.
             put(if (provider == CloudProvider.OPENAI) "max_completion_tokens" else "max_tokens", maxTokens)
             temperature?.let { put("temperature", it.coerceIn(0.0, 2.0)) }
@@ -317,6 +322,29 @@ fun parseStreamData(provider: CloudProvider, data: String): StreamPiece {
     }
 }
 
+/**
+ * The token counts of one "data:" line, null when it has none. A service gives them in several lines, or again in each
+ * one: the largest value of each count is the right one.
+ */
+fun parseUsage(provider: CloudProvider, data: String): TokenUsage? {
+    if ("usage" !in data) return null
+    val j = runCatching { AppJson.parseToJsonElement(data.trim()) }.getOrNull().obj() ?: return null
+    val usage = when (provider) {
+        CloudProvider.ANTHROPIC -> (j["usage"].obj() ?: j["message"].obj()?.get("usage").obj())?.let { u ->
+            val input = u["input_tokens"].int() + u["cache_creation_input_tokens"].int() + u["cache_read_input_tokens"].int()
+            TokenUsage(input, u["output_tokens"].int())
+        }
+        CloudProvider.GEMINI -> j["usageMetadata"].obj()?.let { u ->
+            val thoughts = u["thoughtsTokenCount"].int()
+            TokenUsage(u["promptTokenCount"].int(), u["candidatesTokenCount"].int() + thoughts, thoughts)
+        }
+        else -> j["usage"].obj()?.let { u ->
+            TokenUsage(u["prompt_tokens"].int(), u["completion_tokens"].int(), u["completion_tokens_details"].obj()?.get("reasoning_tokens").int())
+        }
+    }
+    return usage?.takeIf { it.input > 0 || it.output > 0 }
+}
+
 private fun parseAnthropic(j: JsonObject): StreamPiece {
     val delta = j["delta"].obj()
     when (j["type"].str()) {
@@ -407,7 +435,7 @@ private val openAiNot = Regex(
 )
 private val openAiVision = Regex("^(gpt-4o|gpt-4\\.1|gpt-4\\.5|gpt-4-turbo|gpt-5|o3|o4|chatgpt-4o)")
 private val customVision = Regex("vision|-vl|vl-|llava|gpt-4o|gemma-3|pixtral|multimodal|minicpm-v")
-private val customImage = Regex("sd|flux|dall-e|imagen|image-gen")
+private val customImage = Regex("\\bsd|sdxl|stable-diffusion|flux|dall-e|imagen|image-gen|imagine-image|-2-image")
 private val groqNot = Regex("whisper|guard|tts|orpheus") // speech and moderation, not chats
 private val geminiNot = listOf("tts", "imagen", "veo", "live", "native-audio", "embedding", "aqa")
 
@@ -460,13 +488,19 @@ private fun compatibleModel(m: JsonObject): CloudModelInfo? {
     val id = m["id"].str() ?: return null
     val low = id.lowercase()
     val inputs = m["architecture"].obj()?.get("input_modalities").arr().orEmpty().mapNotNull { it.str() }
+    val outputs = m["architecture"].obj()?.get("output_modalities").arr().orEmpty().mapNotNull { it.str() }
     return CloudModelInfo(
         id = id,
         name = m["name"].str() ?: id,
         contextTokens = listOf("context_length", "max_context_length", "context_window", "max_model_len")
             .map { m[it].int() }.firstOrNull { it > 0 } ?: 32_000,
         vision = "image" in inputs || customVision.containsMatchIn(low),
-        imageKind = if ("image_output" in inputs || customImage.containsMatchIn(low)) 1 else 0,
+        imageKind = when {
+            "image" in outputs -> if ("text" in outputs) 1 else 2
+            "imagine-image" in low || "-2-image" in low -> 2
+            customImage.containsMatchIn(low) -> 1
+            else -> 0
+        },
     )
 }
 
@@ -514,7 +548,8 @@ fun buildImageRequest(provider: CloudProvider, baseUrl: String, apiKey: String, 
             put("model", modelId)
             put("prompt", prompt)
             put("n", 1)
-            put("size", "1024x1024")
+            // Grok refuses a size.
+            if (provider != CloudProvider.XAI) put("size", "1024x1024")
             if (modelId.startsWith("dall-e")) put("response_format", "b64_json")
         }
     }
@@ -533,6 +568,6 @@ fun parseImageResponse(provider: CloudProvider, json: JsonElement?): GeneratedPi
         return null
     }
     val d = o["data"].arr()?.firstOrNull().obj() ?: return null
-    d["b64_json"].str()?.let { return GeneratedPicture("image/png", base64 = it) }
-    return d["url"].str()?.let { GeneratedPicture("image/png", url = it) }
+    d["b64_json"].str()?.let { return GeneratedPicture(d["media_type"].str() ?: "image/png", base64 = it) }
+    return d["url"].str()?.let { GeneratedPicture(d["media_type"].str() ?: "image/png", url = it) }
 }

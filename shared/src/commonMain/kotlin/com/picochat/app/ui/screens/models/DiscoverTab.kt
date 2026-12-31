@@ -158,10 +158,11 @@ internal suspend fun installRecommended(model: RecommendedModel, vision: Boolean
 }
 
 @Composable
-internal fun DiscoverTab() {
+internal fun DiscoverTab(onCloud: () -> Unit = {}) {
     val s = MaterialTheme.colorScheme
     var query by rememberSaveable { mutableStateOf("") }
     var size by rememberSaveable { mutableStateOf(sizes[0]) }
+    var category by rememberSaveable { mutableStateOf(StoreCategory.ALL) }
     var results by remember { mutableStateOf<List<HfModelSummary>?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -188,7 +189,12 @@ internal fun DiscoverTab() {
     if (store) LoadShelves(attempt)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = ListPadding.calculateBottomPadding())) {
         item(key = "search") { M3SearchField(tr("hf_search_hint"), { query = it }, initial = query) }
-        if (store) {
+        if (store) item(key = "categories") {
+            M3FilterGroup(StoreCategory.entries.toList(), category, { category = it }, { tr(it.title) }, Modifier.padding(top = 6.dp))
+        }
+        if (store && category != StoreCategory.ALL) {
+            categoryItems(category, onCloud, onOpen = { detail = it }, onFiles = { files = it })
+        } else if (store) {
             item(key = "featured") {
                 Column(Modifier.animateItem()) {
                     ForYouCard { detail = it }
@@ -205,7 +211,8 @@ internal fun DiscoverTab() {
             }
         }
         val found = results
-        when {
+        // A category has its own list: the popular models of Hugging Face only close the whole store.
+        if (!store || category == StoreCategory.ALL) when {
             error != null -> item(key = "error") {
                 Column(Modifier.fillMaxWidth().padding(24.dp), Arrangement.spacedBy(12.dp), Alignment.CenterHorizontally) {
                     Text(error.orEmpty(), textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium, color = s.error)

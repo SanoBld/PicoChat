@@ -12,9 +12,15 @@ import com.picochat.app.util.localDateTimeString
 object WebIntent {
     private val code = Regex("```[\\s\\S]*?(?:```|$)")
 
+    /** "regarde sur internet", even mistyped: "regarde son internet". It says where to look, not what for. */
+    private const val ORDER =
+        "\\b(?:va |vas |peux[- ]tu |tu peux )?(?:regarde[rz]?|cherche[rz]?|recherche[rz]?|verifie[rz]?|renseigne[- ]toi|voir|look|check|search|busca|mira|such|suche|schau)(?: (?:bien|ca|le|la|les|it|that|donc|un peu|toi))*" +
+            " (?:s[a-z]{1,3}|dans|avec|on|en|im|the)? ?(?:the |le |l'|la )?(?:web|internet|google|net)\\b"
+    private val order = Regex("[\\s,.]*(?:et |and |y |und )?$ORDER[\\s.!]*$")
+
     /** "search the web for ...": the person asks for it. */
     private val asked = Regex(
-        "\\b(?:sur|dans) (?:le |l')?(?:web|internet|google|net)\\b|\\bsur google\\b|\\b(?:cherche|recherche|verifie|regarde) en ligne\\b|" +
+        ORDER + "|\\b(?:sur|dans) (?:le |l')?(?:web|internet|google|net)\\b|\\bsur google\\b|\\b(?:cherche|recherche|verifie|regarde) en ligne\\b|" +
             "\\brenseigne[- ]toi\\b|^(?:fais (?:moi )?une recherche|recherche|cherche)\\b|" +
             "\\b(?:search|look|check|browse|find)\\b.{0,30}\\b(?:the web|online|the internet|on google)\\b|^(?:search|google|look up)\\b|" +
             "\\b(?:busca|buscar|mira)\\b.{0,30}\\b(?:internet|la web|google|en linea)\\b|^busca\\b|" +
@@ -79,7 +85,7 @@ object WebIntent {
             "(?:action|or|euro|dollar|bourse)|\\bprices?\\b|\\bhow much (?:is|does|are)\\b|\\bpreis\\b|\\bkostet\\b|\\bprecio\\b|\\bcuesta\\b|\\bscores?\\b|" +
             "\\bresultats? (?:du|de la|des|d')|\\bmatch\\b|\\bclassement\\b|\\belections?\\b|\\b20(?:2[5-9]|3[0-9])\\b|" +
             "\\bdate de sortie\\b|\\brelease date\\b|\\b(?:quand|when|cuando|wann)\\b.{0,30}\\b(?:sort|sortira|release|come out|sale|erscheint)\\b|" +
-            "\\bsorti\\w*\\b.{0,30}\\bquand\\b|" +
+            "\\bsorti\\w*\\b.{0,30}\\bquand\\b|\\b(?:deja|pas encore|toujours pas) (?:sorti|disponible|annonce)|\\b(?:already|not yet|still not) (?:out|released|available)\\b|\\bbereits erschienen\\b|\\bya (?:salio|ha salido)\\b|" +
             "\\b(?:president|premier ministre|prime minister|ceo|pdg|bundeskanzler)\\b.{0,30}\\?",
     )
 
@@ -145,12 +151,16 @@ object WebIntent {
             kind == MessageKind.CHECK -> !ChatTopic.onlyAsked(previous) && WebWords.fold(ChatTopic.subject(previous)) !in vague
             kind == MessageKind.UNCLEAR || kind == MessageKind.REWORK -> false
             kind == MessageKind.CORRECTION && previous.takeLast(4).any { it.sources.isNotEmpty() } -> true
+            // "non, pour Fortnite" after a question of facts that was not looked up.
+            kind == MessageKind.CORRECTION && previous.indexOfLast { it.role == ChatRole.USER }.let { at -> at >= 0 && needsWeb(previous[at].text, previous.take(at), small, always, tiny) } -> true
             asked.containsMatchIn(t) -> true
             ownText.containsMatchIn(t) -> false
             always -> true
             listing.containsMatchIn(t) && !invented.containsMatchIn(t) && !personal.containsMatchIn(t.replace(forMe, " ")) && text.length < 160 && ':' !in text -> true
             creation.containsMatchIn(t) -> fresh.containsMatchIn(t)
             needs.containsMatchIn(t) && !invented.containsMatchIn(t) && !(mine.containsMatchIn(t) && !world.containsMatchIn(t)) -> true
+            isName(text) && Calculator.find(text) == null -> true
+            small && compared.containsMatchIn(t) && product.containsMatchIn(text) && !personal.containsMatchIn(t.replace(forMe, " ")) -> true
             moments.containsMatchIn(t) && asking.containsMatchIn(t) && !invented.containsMatchIn(t) && !personal.containsMatchIn(t) -> true
             isFollowUp(t) && previous.lastOrNull { it.role == ChatRole.ASSISTANT }?.sources.orEmpty().isNotEmpty() -> true
             // "combien de temps ca prend ?" after a recipe: the chat holds the answer.
@@ -162,6 +172,21 @@ object WebIntent {
     /** "mon travail actuel", "les résultats de mon examen": the web knows nothing about them. */
     private val mine = Regex("\\b(?:mon|ma|mes|my|mein|meine[rn]?|mi|mis)\\b")
     private val world = Regex("$LOCAL|$FRESH|\\bprix\\b|\\bprices?\\b|\\bcombien coute|\\bhow much\\b|\\bpreis\\b|\\bkostet\\b|\\bprecio\\b|\\bcuesta\\b|\\bderni(?:er|ere)s? version|\\blatest\\b|\\bpresident\\b")
+
+    /** "c'est mieux une PS5 ou une Xbox ?": two products, whose features a small model mixes up. */
+    private val compared = Regex("\\b(?:mieux|meilleure?s?|better|best|mejor|besser|vs|versus|differences?|diferencias?|unterschiede?|compar\\w*|ou|or|oder)\\b")
+    private val product = Regex("\\b\\p{L}+\\d+\\w*\\b|\\b\\p{Lu}{2,}\\b|\\b(?i:iphone|galaxy|pixel|xbox|playstation|switch|windows|macbook|ipad|rtx)\\b")
+
+    /** "GTA 6 ?", "Elon Musk ?": only a name. What it is and where it stands today cannot be guessed. */
+    private fun isName(text: String): Boolean {
+        val said = text.trim()
+        if (!said.endsWith('?') || said.length > 40 || ',' in said || ':' in said) return false
+        val words = said.trimEnd('?', ' ', '\u00A0', '\u202F').split(Regex("\\s+"))
+        if (words.size !in 1..4 || WebWords.keywords(said).size != words.size || !words.first().first().isLetter()) return false
+        if (words.any { WebWords.fold(it) in ChatTopic.format } || invented.containsMatchIn(WebWords.fold(said))) return false
+        val capitals = words.count { it.first().isUpperCase() }
+        return (words.size > 1 && words.drop(1).any { w -> w.all(Char::isDigit) } && words.first().length > 2) || words.any { w -> w.any(Char::isDigit) && w.any(Char::isLetter) } || capitals >= 2 || words.any { w -> w.length in 2..5 && w.all(Char::isUpperCase) }
+    }
 
     private val forMe = Regex("[- ](?:moi|me|mir)\\b")
 
@@ -217,7 +242,9 @@ object WebIntent {
     }
 
     internal fun bare(text: String): String {
-        val plain = text.replace(code, " ").trim()
+        val whole = text.replace(code, " ").trim()
+        // "il est déjà sorti, regarde sur internet": the order is not what to search.
+        val plain = order.find(WebWords.fold(whole))?.let { whole.removeRange(it.range).trim() }?.takeIf { it.length > 2 } ?: whole
         // Long message: the question is what matters.
         val sentences = plain.split(sentenceEnd).map { it.trim() }.filter { it.isNotEmpty() }
         var q = if (plain.length <= 120) plain.replace('\n', ' ') else sentences.lastOrNull { it.endsWith('?') } ?: sentences.firstOrNull().orEmpty()

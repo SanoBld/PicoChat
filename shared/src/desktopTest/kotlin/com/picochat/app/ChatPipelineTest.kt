@@ -1,5 +1,8 @@
 package com.picochat.app
 
+import com.picochat.app.domain.FileOutput
+import com.picochat.app.domain.FileConvert
+import com.picochat.app.domain.Attachments
 import com.picochat.app.data.cloud.CloudAccount
 import com.picochat.app.data.cloud.CloudModelInfo
 import com.picochat.app.data.cloud.CloudProvider
@@ -345,6 +348,29 @@ class ChatPipelineTest {
     }
 
     @Test
+    fun aPictureIsMadeEvenWhenTheModelForgetsItsTag() = runBlocking {
+        reply = { listOf("Voici un chat roux.") }
+        val a = say("génère une image d'un chat roux")
+        assertEquals("genimg" to "done", a.cards.single().let { it.cardType to it["state"].text() })
+    }
+
+    @Test
+    fun musicIsAnsweredWithoutTheModel() = runBlocking {
+        val a = say("compose une musique joyeuse")
+        assertTrue(a.text.isNotBlank())
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun aSoundFileWithoutVoiceSaysSo() = runBlocking {
+        reply = { listOf("Bonjour à tous.") }
+        val a = say("fais un fichier audio qui dit bonjour")
+        val card = a.cards.single { it.cardType == "audio" }
+        assertEquals("error", card["state"].text())
+        assertTrue(card["error"].text() in setOf("voice", "unsupported"))
+    }
+
+    @Test
     fun refusedSearchIsToldToTheModel() = runBlocking {
         // Listening before the question is sent: a question that nobody hears counts as a no, and this would wait for ever.
         val person = launch(start = CoroutineStart.UNDISPATCHED) {
@@ -439,5 +465,22 @@ class ChatPipelineTest {
         ChatService.send(chat.id, "Bonjour")
         assertFalse(ChatService.canChat())
         assertTrue(ChatStore.get(chat.id)!!.messages.isEmpty())
+    }
+
+    @Test
+    fun aDocumentIsChangedWhereAskedAndKeepsItsLayout() = runBlocking {
+        val original = FileConvert.build("lettre.docx", "# Lettre\n\nRendez-vous **lundi** à midi.")!!
+        val attached = Attachments.fromBytes("lettre.docx", original)!!
+        reply = { listOf("Voilà.\n```edit:lettre.docx\n<<<<<<<\nlundi\n=======\nmardi\n>>>>>>>\n```") }
+        val a = say("Remplace lundi par mardi", listOf(attached))
+        assertTrue("```edit:lettre.docx" in sent().last().second, sent().last().second)
+        val file = FileOutput.extract(a.text).single()
+        assertEquals("lettre.docx", file.name)
+        assertTrue("**mardi**" in file.content, a.text)
+        // A second change starts from the changed file.
+        reply = { listOf("```edit:lettre.docx\n<<<<<<<\nmidi\n=======\n==midi==\n>>>>>>>\n```") }
+        val b = say("surligne midi")
+        val second = FileOutput.extract(b.text).single().content
+        assertTrue("**mardi**" in second && "==midi==" in second, b.text)
     }
 }

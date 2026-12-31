@@ -15,6 +15,7 @@ import com.picochat.cinterop.pico_stt_speaking
 import com.picochat.cinterop.pico_tts_close
 import com.picochat.cinterop.pico_tts_generate
 import com.picochat.cinterop.pico_tts_open
+import com.picochat.cinterop.pico_tts_open_supertonic
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.IntVar
 import kotlinx.cinterop.alloc
@@ -95,13 +96,21 @@ actual class SherpaRecognizer actual constructor(files: SttFiles, lang: String) 
     actual fun close() = pico_stt_close(handle)
 }
 
-actual class SherpaSynth actual constructor(model: String, tokens: String, dataDir: String) {
-    private val handle = checkNotNull(pico_tts_open(model, tokens, dataDir)) { "The voice could not be loaded" }
+actual class SherpaSynth actual constructor(files: TtsFiles) {
+    private val handle = checkNotNull(
+        when (files) {
+            is TtsFiles.Piper -> pico_tts_open(files.model, files.tokens, files.dataDir)
+            is TtsFiles.Supertonic -> pico_tts_open_supertonic(
+                files.durationPredictor, files.textEncoder, files.vectorEstimator, files.vocoder, files.ttsJson,
+                files.unicodeIndexer, files.voiceStyle,
+            )
+        },
+    ) { "The voice could not be loaded" }
 
-    actual fun generate(text: String, speed: Float): SynthAudio? = memScoped {
+    actual fun generate(text: String, speed: Float, lang: String, voice: Int): SynthAudio? = memScoped {
         val count = alloc<IntVar>()
         val rate = alloc<IntVar>()
-        val samples = pico_tts_generate(handle, text, speed, count.ptr, rate.ptr) ?: return@memScoped null
+        val samples = pico_tts_generate(handle, text, speed, lang, voice, SUPERTONIC_STEPS, count.ptr, rate.ptr) ?: return@memScoped null
         val audio = SynthAudio(FloatArray(count.value) { samples[it] }, rate.value)
         pico_free(samples)
         audio

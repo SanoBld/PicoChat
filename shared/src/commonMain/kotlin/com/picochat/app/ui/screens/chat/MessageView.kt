@@ -1,5 +1,10 @@
 package com.picochat.app.ui.screens.chat
 
+import com.picochat.app.ui.navigation.currentNav
+import com.picochat.app.ui.navigation.NavController
+import com.picochat.app.ui.screens.files.openFile
+import com.picochat.app.domain.FileContext
+import com.picochat.app.domain.DocStore
 import com.picochat.app.util.platformName
 import com.picochat.app.ui.theme.m3Clickable
 import com.picochat.app.ui.components.showM3Menu
@@ -13,7 +18,9 @@ import com.picochat.app.domain.ModelManager
 import com.picochat.app.data.cloud.CloudStore
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
+import com.picochat.app.domain.AudioCards
 import androidx.compose.material.icons.rounded.Expand
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -25,9 +32,10 @@ import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -46,18 +54,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.AttachFile
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.DataArray
-import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.StopCircle
-import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.material.icons.rounded.ViewHeadline
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -104,14 +105,9 @@ import com.picochat.app.ui.components.PicoAvatar
 import com.picochat.app.ui.components.PicoMood
 import com.picochat.app.ui.components.ShimmerText
 import com.picochat.app.ui.components.StepsTimeline
-import com.picochat.app.ui.components.StreamFade
 import com.picochat.app.ui.theme.AppTooltip
-import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.doubleOrNull
 
 /** What a message can ask of its chat. */
 internal class MessageActions(
@@ -175,15 +171,18 @@ internal fun MessageView(
                 }
                 if (loading) M3WavyProgress(null, Modifier.padding(top = 10.dp).widthIn(max = 220.dp))
             } else if (message.text.isNotEmpty()) {
-                StreamFade(generating, Modifier.fillMaxWidth().animateContentSize(tween(170))) {
-                    MarkdownLite(if (generating) message.text else FileOutput.hide(message.text))
-                }
+                val source = if (generating) message.text else remember(message.text) { FileOutput.hide(message.text) }
+                val live = rememberLiveText(source, generating)
+                MarkdownLite(live.text, tailFade = live.fade)
             }
             // Pico writes under the text, and leaves its place to the buttons
-            if (generating && !waiting) PicoAvatar(Modifier.padding(top = 10.dp), size = 30.dp, mood = PicoMood.Writing)
+            AnimatedVisibility(generating && !waiting, enter = fadeIn(), exit = fadeOut() + shrinkVertically()) {
+                PicoAvatar(Modifier.padding(top = 10.dp), size = 30.dp, mood = PicoMood.Writing)
+            }
             if (!generating) {
                 val written = remember(message.text) { FileOutput.extract(message.text) }
-                written.forEach { WrittenFileCard(it) }
+                written.forEach { WrittenFileCard(it, message) }
+                if (written.size > 1) AllFilesButton(written, message)
             }
             if (message.stopped) {
                 Text(tr("stopped"), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -191,7 +190,7 @@ internal fun MessageView(
             if (message.failed) {
                 FadeSlideIn { ErrorCard(message.errorKind, message.error, onRetry = if (last) ({ actions.onRegenerate("", "", null) }) else null) }
             }
-            Extras(message, generating)
+            Extras(chatId, message, generating)
             if (last && message.role == ChatRole.ASSISTANT && message.text.isNotEmpty() && (message.stopped || message.cut)) {
                 if (message.cut) {
                     Text(tr("msg_cut"), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -207,6 +206,17 @@ internal fun MessageView(
             }
             if (last) FollowUps(message.followUps, actions.onAsk)
         }
+    }
+}
+
+/** A document sent with a question: the file when it was kept, else what was read from it. */
+private fun openAttached(nav: NavController, m: ChatMessage, name: String) {
+    val text = FileContext.read(m.context).firstOrNull { it.name == name }?.text
+    val bytes = DocStore.find(m, name)?.let(DocStore::bytes)
+    when {
+        bytes != null -> nav.openFile(name, bytes)
+        text != null -> nav.openFile(if (name.endsWith(".txt")) name else "$name.txt", text.encodeToByteArray())
+        else -> M3Overlay.toast(tr("viewer_unreadable"))
     }
 }
 
@@ -233,8 +243,9 @@ private fun Question(chatId: String, m: ChatMessage, busy: Boolean, actions: Mes
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            val nav = currentNav()
             for (name in m.files) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.m3Clickable(onClick = { openAttached(nav, m, name) }, shape = RoundedCornerShape(8.dp)), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.AttachFile, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
                     Text(name, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelMedium, color = scheme.onPrimaryContainer)
                 }
@@ -310,11 +321,10 @@ private fun FollowUps(questions: List<String>, onAsk: (String) -> Unit) {
     }
 }
 
-/** What was remembered, the numbers of the developer mode, the web pages read. */
+/** What was remembered, the web pages read, and the numbers of "advanced information". */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Extras(m: ChatMessage, generating: Boolean) {
-    var prompt by remember { mutableStateOf(false) }
+private fun Extras(chatId: String, m: ChatMessage, generating: Boolean) {
     var sources by remember { mutableStateOf(false) }
     FlowRow(
         Modifier.padding(top = 8.dp),
@@ -329,27 +339,10 @@ private fun Extras(m: ChatMessage, generating: Boolean) {
                 M3Chip(tr("memory_saved"), selected = false, onSelected = null, icon = Icons.Rounded.Psychology, compact = true)
             }
         }
-        if (Prefs.devMode.value && !generating && m.stats.isNotEmpty()) {
-            fun number(key: String) = (m.stats[key] as? JsonPrimitive)?.doubleOrNull ?: 0.0
-            fun text(key: String) = (m.stats[key] as? JsonPrimitive)?.contentOrNull.orEmpty()
-            fun tenth(v: Double) = "${(v * 10).roundToInt() / 10.0}"
-            Stat(Icons.Rounded.Speed, "${tenth(number("tps"))} ${tr("dev_tps")}")
-            Stat(Icons.Rounded.DataArray, "${text("tokens")} ${tr("dev_tokens")}")
-            Stat(Icons.Rounded.Timer, "${tenth(number("firstMs") / 1000)} s ${tr("dev_first")}")
-            Stat(Icons.Rounded.Schedule, "${tenth(number("totalMs") / 1000)} s")
-            Stat(Icons.Rounded.Memory, text("model"))
-            Stat(Icons.Rounded.ViewHeadline, "${tr("dev_prompt_tok")} ~${text("promptTok")} / ctx ${text("ctx")}")
-            if (m.prompt.isNotEmpty()) {
-                M3Chip(tr("dev_view_prompt"), selected = false, onSelected = { prompt = true }, icon = Icons.Rounded.Terminal, compact = true)
-            }
-        }
     }
-    if (prompt) PromptSheet(m.prompt) { prompt = false }
+    if (Prefs.devMode.value && !generating && m.stats.isNotEmpty()) AnswerDetails(chatId, m)
     if (sources) SourcesSheet(m.sources) { sources = false }
 }
-
-@Composable
-private fun Stat(icon: ImageVector, label: String) = M3Chip(label, selected = false, onSelected = null, icon = icon, compact = true)
 
 /** "2/3" between two arrows: the answers written for the same question. */
 @Composable
@@ -396,6 +389,9 @@ private fun Actions(chatId: String, m: ChatMessage, last: Boolean, busy: Boolean
             if (last) otherModels().map { (id, name) -> M3MenuItem(name, Icons.Rounded.Refresh, onTap = { actions.onRegenerate(id, "", null) }) } else emptyList(),
             buildList {
                 if (!last) add(M3MenuItem(tr(if (reading) "voice_stop" else "voice_read"), Icons.AutoMirrored.Rounded.VolumeUp, onTap = { read() }))
+                if (m.text.isNotBlank() && AudioCards.supported()) {
+                    add(M3MenuItem(tr("audio_make"), Icons.Rounded.GraphicEq, onTap = { ChatService.makeAudio(chatId, m.id) }))
+                }
                 if (AppShare.supported) add(M3MenuItem(tr("share"), Icons.Rounded.Share, onTap = { scope.launch { AppShare.text(m.text) } }))
                 addAll(commonItems(chatId, m, busy, actions))
             },

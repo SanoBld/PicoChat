@@ -138,30 +138,6 @@ fun PulseScale(active: Boolean, modifier: Modifier = Modifier, content: @Composa
     ) { content() }
 }
 
-/** Text being written: its last lines fade in softly while [active]. */
-@Composable
-fun StreamFade(active: Boolean, modifier: Modifier = Modifier, fadeHeight: Dp = 44.dp, content: @Composable () -> Unit) {
-    val still = LocalReducedMotion.current
-    val v by animateFloatAsState(if (active && !still) 1f else 0f, tween(450, easing = M3Motion.EaseOut), label = "streamFade")
-    Box(
-        modifier
-            .graphicsLayer { compositingStrategy = if (v > 0f) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-            .drawWithContent {
-                drawContent()
-                if (v > 0f && size.height > 0f) {
-                    val from = (size.height - fadeHeight.toPx()).coerceAtLeast(0f)
-                    drawRect(
-                        Brush.verticalGradient(
-                            listOf(Color.White, Color.White.copy(alpha = 1 - 0.85f * v)),
-                            startY = from, endY = size.height,
-                        ),
-                        blendMode = BlendMode.DstIn,
-                    )
-                }
-            },
-    ) { content() }
-}
-
 /** The shape of the loading indicator in one plain colour, with something inside (the avatar at work). */
 @Composable
 fun M3MorphBlob(color: Color, modifier: Modifier = Modifier, size: Dp = 34.dp, content: @Composable () -> Unit = {}) {

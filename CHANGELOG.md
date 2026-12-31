@@ -8,6 +8,7 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 - Faster local AI: a conversation goes on from what the model already read instead of reading everything again, the engine uses the instructions of your exact processor and its fast cores only, and the graphics card when there is one (Vulkan on Windows and Linux, Metal on Apple silicon). What does not fit in its memory stays on the processor.
 - Less memory and battery: the conversation takes half the memory when it matters, the model leaves the memory after 10 minutes without a question or when the phone runs short, and nothing is redrawn for no reason.
 - Smaller apps, and files that nothing uses any more are deleted at startup.
+- The AI creates real Word, Excel, PowerPoint, PDF, OpenDocument, RTF and EPUB files, with tables and highlighted text. Viewers in the app open them (and PDF, code, archives and pictures), and the AI can change a document you gave it, keeping its layout in Office files.
 - Everything the chat could do in the Flutter version is back: cloud AI with your own key (Claude, Gemini, ChatGPT, Mistral, DeepSeek, Grok, or a compatible server such as Ollama), web search with sources, calculator, weather, score and map cards, attached files and images, files written by the AI (Word, Excel, PDF...), generated pictures, reasoning and Ultra mode.
 - More in the chat: edit a question, versions of an answer (shorter, more detailed, simpler, checked on the web), continue an answer that was cut, start a new chat from any message, delete a message, instructions for one chat, pinned chats, export or share a chat as text, ready-made prompts with "/" and your own, suggested questions (optional).
 - Better instructions for the AI, tuned with real small models: it answers in your language, refuses less, knows the day, translates to the right language and writes real files. An answer that repeats itself is stopped.
@@ -15,6 +16,9 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 - Tools start by themselves with local AIs: web search for facts, lists and tables of real things, photos when you ask to see something. A table stays in the chat unless you ask for a file.
 - Small AIs answer much better: they get short instructions in your language, no web search for what needs none ("I am tired today", "three dinner ideas"), and one for the facts they get wrong. A calculation no longer disturbs the next question.
 - Tools no longer start for an ordinary sentence: "my school results" shows no hockey score, "how to feel better" no map, "24/7" no calculation. Scores, weather, routes, phone data, files and the web search start for a real request only. "And in English, what grade did I get?" is no longer taken for a translation.
+- The AI invents less: a name alone ("GTA 6 ?") is looked up on the web, "look on internet" is understood even mistyped, and "not at all" or "you are making it up" makes it check instead of inventing another answer. Without the web, it says that it is not sure.
+- The smallest AIs make Word, PDF and Excel files: they write the text, the app makes the file.
+- The AI can highlight the important words of an answer: ask "highlight the important words".
 - Better small models are suggested: Luth LFM2 700M (made for French) instead of Qwen3 0.6B, LFM2.5 1.2B, and Qwen3.5 2B instead of Qwen3 1.7B.
 - Answers show nested lists, task lists and simple formulas.
 - On wide screens, the list of chats and the side menu can be reduced or hidden (Ctrl or Cmd with B, with Shift for the menu), you choose what they become, and the list can be dragged wider.
@@ -31,6 +35,7 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 - Send photos and documents to PicoChat from other apps ("Share", "Open with"), on phones and computers. picochat:// links (new chat, dictation, web search, a question to check and send).
 - Android: quick settings tiles and a home screen widget. iPhone: quick actions on the icon, Siri and the Shortcuts app.
 - Computers: open with the session (out of sight), new chat and dictation in the menu near the clock and in the Dock, Ctrl+Alt+Space from any program on Windows.
+- Location: every system now gives the real position of the device (Android, iPhone, Windows, macOS, Linux). Only when it cannot, the city of the internet connection is used, and the app says it is approximate.
 - Optional access to contacts, messages, calendar and notifications (Android), position, downloads and answers that go on in the background, icon near the clock on computers.
 - Backup and restore by category, import of a .gguf file from the device, vision projector download, paused downloads kept after a restart.
 - Full Material 3 Expressive / Material You redesign: `MaterialExpressiveTheme` with expressive motion, wallpaper colours on Android 12+, MaterialKolor palettes elsewhere (7 colour styles), pure black option, 5 fonts (Google Sans Flex by default), navigation bar / rail / list + detail layout, Reply-style chat list.

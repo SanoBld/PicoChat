@@ -12,11 +12,13 @@ import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.engine.GenerationOptions
+import com.picochat.app.engine.TokenUsage
 import com.picochat.app.engine.InferenceEngine
 import com.picochat.app.l10n.tr
 import com.picochat.app.util.localDateTimeString
 import com.picochat.app.util.nowMillis
 import com.picochat.app.util.text
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -132,16 +134,21 @@ internal class AnswerPipeline(
     private val contextTokens = tuned.contextTokens
     private val answerTokens = tuned.maxTokens.coerceAtMost((contextTokens / 2).coerceAtLeast(256))
     private val compact = cloud == null && (model.isSmall || contextTokens - answerTokens < COMPACT_BELOW)
+    /** Documents the conversation already has, that the message may ask to change: the newest first. */
+    private val documents: List<String> = (
+        request.files.filterNot { it.isImage }.map { it.name } +
+            history.asReversed().flatMap { m ->
+                if (m.role == ChatRole.ASSISTANT) FileOutput.extract(m.text).map { it.name } else FileContext.read(m.context).map { it.name }
+            }
+        ).distinct()
     private val wantsFile = FileOutput.requested(
         question,
-        previousHadFile = history.lastOrNull { it.role == ChatRole.ASSISTANT }?.text.orEmpty().contains("```file:"),
+        previousHadFile = history.lastOrNull { it.role == ChatRole.ASSISTANT }?.text.orEmpty().contains("```file:") ||
+            request.files.any { !it.isImage } || (earlier != null),
     )
 
     /** What the message does in the conversation: a check of the last answer, a correction... */
     private val kind = ChatTopic.kind(question, before)
-
-    /** Photo that the app adds to the answer: a tool that these models forget. */
-    private val photo = if (model.isGuided && base == null && !request.spoken) AutoChoice.photo(question) else ""
 
     /** The last answer was no answer: it is written again, without the conversation that misled the model. */
     private var retrying = false
@@ -243,7 +250,10 @@ internal class AnswerPipeline(
         if (request.style.isEmpty()) "" else "Your previous answer:\n${request.previous.take(dataBudget() / 2)}\n\nWrite this answer again, with this change: ${request.style}",
         // "un vrai tableau": with the answer far above, a small model writes another one with invented facts.
         before.lastOrNull()?.takeIf { kind == MessageKind.REWORK && model.isGuided }?.let { "Your last answer:\n${Citations.remove(withoutThoughts(it.text)).take(dataBudget() / 2)}\n" }.orEmpty(),
-        CorePrompt.turnNote(question, model.isSmall, wantsFile, sources.isNotEmpty(), cloud, request.spoken, model.isGuided, kind, if (sources.isEmpty()) "" else ChatTopic.subject(before), photo),
+        CorePrompt.turnNote(
+            question, model.isSmall, wantsFile, sources.isNotEmpty(), cloud, request.spoken, model.isGuided, kind,
+            if (sources.isEmpty()) "" else ChatTopic.subject(before), documents.firstOrNull().orEmpty(),
+        ),
         // A tiny model only needs the question alone (see [again]): more orders make it worse.
         if (retrying && !model.isSmall) "Write the complete result now, not only its announcement.${if (WeakAnswer.canChoose(question)) " Choose one yourself and ask no question." else ""}" else "",
     ).filter { it.isNotEmpty() }.joinToString("\n")
@@ -257,7 +267,9 @@ internal class AnswerPipeline(
         val last = messages.last().let { m ->
             val space = (room - tokens(m.text)) * 3
             val data = if (m.context.length > space) m.context.take(space.coerceAtLeast(0)) else m.context
-            m.copy(context = listOf(data, note).filter { it.isNotEmpty() }.joinToString("\n\n"))
+            // "I cannot make Word files", says a tiny model: it writes the text, the app makes the file.
+            val said = if (model.isSmall && wantsFile && documents.isEmpty() && base == null) FileOutput.withoutFormat(m.text) else m.text
+            m.copy(text = said, context = listOf(data, note).filter { it.isNotEmpty() }.joinToString("\n\n"))
         }
         room -= tokens(last.text) + (last.context.length - note.length) / 3
         val files = earlier?.let { FileContext.write(FileContext.read(it.context), room / 2 * 3) }.orEmpty()
@@ -349,7 +361,7 @@ internal class AnswerPipeline(
             edit { m ->
                 m.copy(
                     steps = m.steps.map { it.with("state", "done") },
-                    cards = m.cards.map { if (it.cardType == Pictures.TYPE && it["state"].text() == "loading") it.with("state", "error") else it },
+                    cards = m.cards.map { if (it.cardType in MEDIA && it["state"].text() == "loading") it.with("state", "error") else it },
                     versions = if (request.continued != null) m.versions else request.versions,
                     versionAt = if (request.continued != null) m.versionAt else request.versions.size,
                 )
@@ -369,6 +381,7 @@ internal class AnswerPipeline(
             // Nothing else is asked: the app answers alone, at once, without loading the model.
             if (!done.rest) return edit { it.copy(text = done.text, memories = request.memories) }
         }
+        if (mediaAlone(scope)) return
         step("step_analyze", if (question.length > 120) question.take(120) + "…" else question)
         listOfNotNull(request.command, request.settings?.changes?.ifEmpty { null }).joinToString(" · ").ifEmpty { null }?.let {
             step("step_command", it)
@@ -387,6 +400,7 @@ internal class AnswerPipeline(
         if (nearMiss != null && !model.isSmall) {
             note("Note", "No setting of this app was changed by this message. Never say that you changed, enabled or disabled one.")
         }
+        if (audioAsked) note("Note", "The app turns your answer into a sound file. Write only the words to be heard, with no introduction.")
         addFiles()
         addProject()
         if (addCard() && !request.spoken) return // a single calculation is answered by the calculator only
@@ -405,9 +419,10 @@ internal class AnswerPipeline(
         step("step_write")
         stream(scope, webUsed)
         finish()
+        mediaAfter()
         if (MapService.hasTags(raw.toString()) && allowed("maptags", tr("net_what_map"))) {
-            val cards = MapService.applyTags(answer()?.cards.orEmpty().filter { it.cardType != Pictures.TYPE }, raw.toString())
-            edit { m -> m.copy(cards = cards + m.cards.filter { it.cardType == Pictures.TYPE }) }
+            val cards = MapService.applyTags(answer()?.cards.orEmpty().filter { it.cardType !in MEDIA }, raw.toString())
+            edit { m -> m.copy(cards = cards + m.cards.filter { it.cardType in MEDIA }) }
         }
         answer()?.let { m ->
             if (m.text.isBlank() && m.cards.isEmpty() && m.memories.isEmpty()) {
@@ -415,6 +430,80 @@ internal class AnswerPipeline(
             } else if (Prefs.autoSpeak.value && !request.spoken && m.text.isNotBlank()) {
                 ChatHooks.speak(answerId, m.text)
             }
+        }
+    }
+
+    // ---- Pictures and sounds
+
+    /** Only a plain new message: not one with files, spoken, rewritten or continued. */
+    private val plain = base == null && !request.spoken && request.files.isEmpty() && userMessage.images.isEmpty() &&
+        request.command == null && request.settings == null && request.style.isEmpty()
+    private val audioAsked = plain && MediaRequests.audio(question)
+
+    private fun say(text: String) = edit { it.copy(text = text, memories = request.memories) }
+
+    /** The messages the app answers by itself, without the model. True when it did. */
+    private suspend fun mediaAlone(scope: CoroutineScope): Boolean {
+        if (!plain) return false
+        if (MediaRequests.music(question)) {
+            say(tr("sound_no_music"))
+            return true
+        }
+        val photo = MediaRequests.photo(question)
+        if (photo != null) {
+            // Nobody to name "him": the model asks who is meant.
+            val subject = photo.ifEmpty { MediaRequests.subjectOf(before) } ?: return false
+            showPhoto(subject)
+            return true
+        }
+        if (painter == null && MediaRequests.drawing(question)) {
+            drawWithAnother()
+            return true
+        }
+        if (MediaRequests.audioOfLast(question)) {
+            val last = before.lastOrNull { it.role == ChatRole.ASSISTANT }?.text?.takeIf { it.isNotBlank() } ?: return false
+            val id = AudioCards.add(chatId, answerId, Citations.remove(withoutThoughts(last)))
+            say(tr(if (AudioCards.fill(chatId, answerId, id)) "audio_here" else "audio_not_made"))
+            return true
+        }
+        return false
+    }
+
+    private suspend fun showPhoto(subject: String) {
+        if (!allowed("photo", tr("net_what_photo") + "\n• " + subject)) return say(tr("photo_refused"))
+        val id = PhotoCards.add(chatId, answerId, subject)
+        val title = searching { PhotoCards.fill(chatId, answerId, id, subject) }
+        say(if (title != null) tr("photo_here", mapOf("name" to title)) else tr("photo_none", mapOf("name" to subject)))
+    }
+
+    /** What to paint: the request, with the name of "him" or "it" when the conversation tells it. */
+    private fun paintingPrompt(): String {
+        val refers = Regex("\\b(?:lui|elle|eux|ca|cela|him|her|them|it)\\b").containsMatchIn(WebWords.fold(question))
+        val subject = if (refers) MediaRequests.subjectOf(before) else null
+        return if (subject == null) question else "$question ($subject)"
+    }
+
+    /** The model in use cannot paint. A connected service can, if the person agrees to send it the request. */
+    private suspend fun drawWithAnother() {
+        val other = CloudStore.imageModels().firstOrNull() ?: return say(tr("img_no_painter"))
+        if (!NetGate.ask(tr("img_send_cloud", mapOf("name" to other.provider.shortName)) + "\n• " + question)) return say(tr("img_refused"))
+        val prompt = paintingPrompt()
+        say(tr("img_here"))
+        edit { it.copy(cards = it.cards + Pictures.loadingCard(prompt)) }
+        Pictures.paint(chatId, answerId, prompt, other)
+    }
+
+    /** What was asked and the model did not do with its tags. */
+    private suspend fun mediaAfter() {
+        if (!plain) return
+        if (painter != null && MediaRequests.drawing(question) && answer()?.cards.orEmpty().none { it.cardType == Pictures.TYPE }) {
+            val prompt = paintingPrompt()
+            edit { it.copy(cards = it.cards + Pictures.loadingCard(prompt)) }
+            Pictures.paint(chatId, answerId, prompt, painter)
+        }
+        if (audioAsked) {
+            val text = answer()?.text.orEmpty().ifBlank { return }
+            AudioCards.fill(chatId, answerId, AudioCards.add(chatId, answerId, Citations.remove(text)))
         }
     }
 
@@ -554,11 +643,11 @@ internal class AnswerPipeline(
 
     private fun noteNothingFound() = note(
         "Note",
-        "The web search found nothing usable. Say it in one short sentence, then answer with what you know and say it may be outdated.",
+        "The web search found nothing usable. Say it in one short sentence. Then give only what you are sure of: no date, price, number or name that you would have to guess.",
     )
 
     private fun noteWebRefused() =
-        note("Note", "The user refused web search. Answer only with what you already know and say it may be outdated.")
+        note("Note", "The user refused web search. Say in one short sentence that you could not check online, then give only what you are sure of: no date, price or number that you would have to guess.")
 
     /** Runs the searches, keeps the sources and adds the results to the context. */
     private suspend fun search(queries: List<String>): Boolean {
@@ -618,7 +707,20 @@ internal class AnswerPipeline(
     private suspend fun collect(messages: List<ChatMessage>, options: GenerationOptions): String {
         val out = StringBuilder()
         engine.generate(messages, options).collect { out.append(it) }
+        count(engine.usage)
         return withoutThoughts(out.toString()).trim()
+    }
+
+    // ---- Tokens
+
+    /** Tokens counted by the service for every request made for this answer: the search words and the analysis too. */
+    private var spent = TokenUsage()
+    private var requests = 0
+
+    private fun count(usage: TokenUsage?) {
+        if (usage == null) return
+        requests++
+        spent = TokenUsage(spent.input + usage.input, spent.output + usage.output, spent.reasoning + usage.reasoning)
     }
 
     // ---- Reasoning
@@ -671,7 +773,9 @@ internal class AnswerPipeline(
         val started = nowMillis()
         var firstMs = -1L
         var pieces = 0
-        var sentText = ""
+        var sent = 0
+        var usage: TokenUsage? = null
+        var options = options()
         // The model may decide by itself to search the web ("[[search: ...]]"), once. After a first search only a model
         // big enough to judge the results may ask for another one.
         // A tiny one never knows the tag: the app decides for it, before.
@@ -680,12 +784,11 @@ internal class AnswerPipeline(
         var searched = false
         while (true) {
             val searchNow = !searched && !retrying && canSearch
-            val options = options()
+            options = options()
             val messages = prompt(systemPrompt(searchNow), if (retrying) again() else turns(), options.maxTokens, turnNote())
-            if (Prefs.devMode.value) {
-                sentText = dump(messages)
-                edit { it.copy(prompt = sentText) }
-            }
+            val dumped = dump(messages)
+            sent = dumped.length
+            if (Prefs.devMode.value) edit { it.copy(prompt = dumped) }
             var asked = false
             var looping = false
             var passPieces = 0
@@ -715,6 +818,9 @@ internal class AnswerPipeline(
                     pushCost = nowMillis() - now
                 }
             }
+            // A request stopped on purpose never reaches the line that counts its tokens.
+            usage = engine.usage
+            count(usage)
             if (!asked) {
                 if (isWeak()) {
                     retrying = true
@@ -741,7 +847,7 @@ internal class AnswerPipeline(
             publishContext()
             step("step_write")
         }
-        val stats = stats(pieces, firstMs, nowMillis() - started, sentText)
+        val stats = stats(pieces, firstMs, nowMillis() - started, sent, usage, options)
         edit { it.copy(stats = stats) }
         runTags(scope)
     }
@@ -765,6 +871,18 @@ internal class AnswerPipeline(
             val new = Calculator.tags(text).filter { it["expr"].text() !in known }.distinctBy { it["expr"].text() }
             if (new.isNotEmpty()) edit { it.copy(cards = it.cards + new) }
         }
+        if ("[[image:" in text) {
+            val known = answer()?.cards.orEmpty().filter { it.cardType == PhotoCards.TYPE }.map { it["query"].text() }
+            for (said in PhotoCards.queries(text)) {
+                val query = if (WebWords.fold(said) in POINTING) MediaRequests.subjectOf(before) ?: continue else said
+                if (query in known || known.size >= PhotoCards.MAX_PER_ANSWER) continue
+                val id = PhotoCards.add(chatId, answerId, query)
+                scope.launch {
+                    if (allowed("photo", tr("net_what_photo") + "\n• " + query)) PhotoCards.fill(chatId, answerId, id, query)
+                    else PhotoCards.fail(chatId, answerId, id)
+                }
+            }
+        }
         if (painter != null && "[[imagine" in text) {
             val known = answer()?.cards.orEmpty().filter { it.cardType == Pictures.TYPE }.map { it["prompt"].text() }
             for (p in Pictures.prompts(text).filter { it !in known }.take(Pictures.MAX_PER_ANSWER - known.size)) {
@@ -776,8 +894,7 @@ internal class AnswerPipeline(
 
     /** Final text and memories, also after a stop or an error. */
     private fun finish() {
-        var text = shown().let { if (wantsFile) FileOutput.adopt(it, question) else it }
-            .let { if (photo.isEmpty() || it.isBlank() || "[[image:" in it) it else "$it\n\n[[image: $photo]]" }
+        var text = changeFiles(shown().let { if (wantsFile) FileOutput.adopt(it, question, whole = model.isSmall && answer()?.stopped != true) else if (CorePrompt.asksHighlight(question)) CorePrompt.highlighted(it) else it })
         nearMiss?.takeIf { SettingsCommands.claimsChange(text) }?.let {
             val (honest, card) = SettingsCommands.notDone(it)
             text = honest
@@ -794,21 +911,90 @@ internal class AnswerPipeline(
         edit { it.copy(text = text, memories = request.memories + harvested) }
     }
 
+    // ---- Changes to an existing file
+
+    /** Each ```edit:name block becomes the changed file. */
+    private fun changeFiles(text: String): String {
+        var out = text
+        for (edit in FileOutput.edits(text).asReversed()) out = out.replaceRange(edit.range, changed(edit))
+        return out
+    }
+
+    /** A version of a document: who holds it, its text and its own file when there is one. */
+    private class Version(val name: String, val text: String, val path: String?)
+
+    private fun versions(): Sequence<Version> = sequence {
+        request.files.filterNot { it.isImage }.forEach { yield(Version(it.name, it.text, it.path)) }
+        for (m in done.asReversed()) {
+            if (m.id == answerId) continue
+            if (m.role == ChatRole.ASSISTANT) {
+                FileOutput.extract(m.text).asReversed().forEach { yield(Version(it.name, it.content, DocStore.find(m, it.name))) }
+            } else {
+                val texts = FileContext.read(m.context)
+                m.files.forEach { name ->
+                    yield(Version(name, texts.firstOrNull { it.name == name }?.text.orEmpty(), DocStore.find(m, name)))
+                }
+            }
+        }
+    }
+
+    private fun changed(edit: EditBlock): String {
+        fun extension(name: String) = name.substringAfterLast('.', "").lowercase()
+        // The model sometimes renames the file: then the newest one of the same kind.
+        val target = versions().firstOrNull { it.name.equals(edit.name, ignoreCase = true) }
+            ?: versions().firstOrNull { extension(it.name) == extension(edit.name) }
+        val hunks = DocEdit.hunks(edit.body)
+        if (target == null || hunks.isEmpty()) return "_${tr("file_edit_failed")}_"
+        val ext = extension(target.name)
+        // Inside the file itself, so that its layout and pictures stay.
+        val bytes = target.path?.takeIf { ext in DocEdit.patched }?.let(DocStore::bytes)
+        val patched = bytes?.let { DocEdit.patch(ext, it, hunks) }
+        val content = if (patched != null) {
+            Attachments.read(target.name, patched)
+        } else {
+            val (changed, count) = DocEdit.apply(target.text.ifEmpty { bytes?.let { Attachments.read(target.name, it) }.orEmpty() }, hunks)
+            changed.takeIf { count > 0 }
+        } ?: return "_${tr("file_edit_failed")}_"
+        if (patched != null) answer()?.let { DocStore.put(it, target.name, patched) }
+        return "```file:${target.name}\n${content.trimEnd()}\n```"
+    }
+
     // ---- Developer mode
 
-    private fun stats(pieces: Int, firstMs: Long, totalMs: Long, sent: String): JsonObject = buildJsonObject {
+    /** Shown by "advanced information". A count the service did not give is estimated, and marked as such. */
+    private fun stats(pieces: Int, firstMs: Long, totalMs: Long, sent: Int, usage: TokenUsage?, options: GenerationOptions): JsonObject = buildJsonObject {
         put("pieces", pieces)
         put("ms", totalMs)
-        if (!Prefs.devMode.value || pieces == 0) return@buildJsonObject
-        // One streamed piece is about one token.
+        if (pieces == 0) return@buildJsonObject
+        val exact = usage != null && usage.output > 0
+        // One streamed piece of the local engine is about one token. A cloud service sends several at once.
+        val tokens = if (exact) usage.output else if (cloud != null) (raw.length / 3.5).toInt() else pieces
+        val reasoning = usage?.reasoning ?: 0
+        // The hidden reasoning is mostly over before the first word: it does not count in the speed.
+        val written = (tokens - reasoning).coerceAtLeast(0)
         val writing = (totalMs - firstMs).coerceAtLeast(1)
-        put("tps", if (pieces > 1) (pieces - 1) * 1000.0 / writing else 0.0)
-        put("tokens", pieces)
+        put("tps", if (pieces > 1 && written > 1) (written - 1) * 1000.0 / writing else 0.0)
+        put("tokens", tokens)
+        put("exact", exact)
+        put("promptTok", if (usage != null && usage.input > 0) usage.input else (sent / 3.5).toInt())
+        put("promptExact", usage != null && usage.input > 0)
+        if (reasoning > 0) put("reasoningTok", reasoning)
+        if (requests > 1) {
+            put("requests", requests)
+            put("spentIn", spent.input)
+            put("spentOut", spent.output)
+        }
         put("firstMs", firstMs)
         put("totalMs", totalMs)
         put("model", if (cloud != null) "${cloud.provider.shortName}: ${cloud.info.id}" else (model as AnswerModel.Local).model.fileName)
+        put("cloud", cloud != null)
         put("ctx", contextTokens)
-        put("promptTok", (sent.length / 3.5).toInt())
+        put("maxTok", options.maxTokens)
+        put("temperature", (options.temperature * 100).roundToInt() / 100.0)
+        if (cloud == null) {
+            put("topP", (options.sampling.topP * 100).roundToInt() / 100.0)
+            put("topK", options.sampling.topK)
+        }
     }
 
     /** Everything sent to the model. */
@@ -829,6 +1015,9 @@ internal class AnswerPipeline(
         const val SMALL_PROJECT = 2200
         const val GUIDED_PROJECT = 9000
         const val LOOP_CHECK = 16
+        val MEDIA = setOf(Pictures.TYPE, PhotoCards.TYPE, AudioCards.TYPE)
+        /** Words a model writes in a photo tag instead of the name. */
+        val POINTING = setOf("lui", "elle", "eux", "ca", "him", "her", "them", "it")
         val listMark = Regex("^[\\s\\-*\\d.)]+")
     }
 }

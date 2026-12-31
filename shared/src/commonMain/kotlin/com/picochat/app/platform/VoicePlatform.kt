@@ -69,10 +69,33 @@ expect class SherpaRecognizer(files: SttFiles, lang: String) {
 
 class SynthAudio(val samples: FloatArray, val sampleRate: Int)
 
-/** Piper neural voice. Not thread safe. */
-expect class SherpaSynth(model: String, tokens: String, dataDir: String) {
-    /** Null when the sentence could not be read. [speed]: 1 = normal, 2 = twice as fast. */
-    fun generate(text: String, speed: Float = 1f): SynthAudio?
+/** Files of a neural voice. */
+sealed interface TtsFiles {
+    /** One voice of one language (the first versions of PicoChat). */
+    class Piper(val model: String, val tokens: String, val dataDir: String) : TtsFiles
+
+    /** Supertonic: ten voices that speak every language of the app, in the folder [dir]. */
+    class Supertonic(dir: String) : TtsFiles {
+        val durationPredictor = "$dir/duration_predictor.int8.onnx"
+        val textEncoder = "$dir/text_encoder.int8.onnx"
+        val vectorEstimator = "$dir/vector_estimator.int8.onnx"
+        val vocoder = "$dir/vocoder.int8.onnx"
+        val ttsJson = "$dir/tts.json"
+        val unicodeIndexer = "$dir/unicode_indexer.bin"
+        val voiceStyle = "$dir/voice.bin"
+    }
+}
+
+/** Steps of Supertonic: more costs more time for no clear gain. */
+internal const val SUPERTONIC_STEPS = 8
+
+/** Neural voice. Not thread safe. */
+expect class SherpaSynth(files: TtsFiles) {
+    /**
+     * Null when the sentence could not be read. [speed]: 1 = normal, 2 = twice as fast. [lang] and [voice] only count
+     * for Supertonic.
+     */
+    fun generate(text: String, speed: Float = 1f, lang: String = "en", voice: Int = 0): SynthAudio?
     fun close()
 }
 
