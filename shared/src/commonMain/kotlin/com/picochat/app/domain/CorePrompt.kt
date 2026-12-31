@@ -80,7 +80,7 @@ object CorePrompt {
     /** Reminders for this message only, written just before the question. "" when there is nothing to say. */
     internal fun turnNote(
         question: String, small: Boolean, wantsFile: Boolean, hasResults: Boolean, cloud: CloudModel? = null, spoken: Boolean = false,
-        guided: Boolean = small, kind: MessageKind = MessageKind.OTHER, subject: String = "", photo: String = "",
+        guided: Boolean = small, kind: MessageKind = MessageKind.OTHER, subject: String = "",
     ): String = buildList {
         val translating = isTranslation(question)
         when {
@@ -95,7 +95,6 @@ object CorePrompt {
         // Not for the tiny ones: they answer the note ("Je vous écris un poème.") instead of the question.
         if (guided && !small && !hasResults && kind == MessageKind.OTHER && WeakAnswer.canChoose(question)) add("The user wants you to write it now. Choose yourself what they did not say, and do not ask a question.")
         if (guided && !wantsFile && table.containsMatchIn(question)) add("Write it as a markdown table, directly in the answer. Each row must be different.")
-        if (photo.isNotEmpty()) add("The app shows a real photo of \"$photo\" under your answer. Write only one short sentence about $photo, without any link.")
         if (spoken && !wantsFile) add(if (small) SHORT_SPOKEN else SPOKEN)
         if (Prefs.contextTime.value && (cloud == null || Prefs.cloudCtxTime.value) && clock.containsMatchIn(question)) {
             add("It is ${localDateTimeString().drop(11)} (UTC${utcOffset()}).")
@@ -273,7 +272,7 @@ object CorePrompt {
             |You use a tool by writing its tag. The app replaces the tag with the result, so the user never sees it: write it without announcing or explaining it.
             |- Exact calculation: [[calc: 456+45]] with digits, + - * / ^ and parentheses only. The app shows the result, so do not write it. For percentages, equations and word problems, show the steps and the result yourself.
             |- File, when the user wants a document, table, CV, letter, report, plan or a file of any kind: one block that starts with the line ```file:NAME.EXT (a fitting name), holds the full content and ends with ```. Formats: txt, md, csv, json, html, xml, code; docx and pdf (write markdown); xlsx (write CSV). For audio, video, pptx or zip, offer the closest text version. Any other text or code stays outside a file block.
-            |- Picture of a real place, animal or object, when it really helps: [[image: Lyon, France]] alone on its line, 2 at most. Use ![description](URL) only with an image address given by the user or the web results.
+            |- Picture of a real place, animal or object, when it really helps: [[image: Lyon, France]] alone on its line, 2 at most, with the real name and never a pronoun. Use ![description](URL) only with an image address given by the user or the web results.
             """.trimMargin(),
         )
         if (canImage) {

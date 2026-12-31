@@ -35,6 +35,7 @@ object AppShare {
         "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
         "png" -> "image/png"
         "jpg", "jpeg" -> "image/jpeg"
+        "wav" -> "audio/wav"
         else -> "application/octet-stream"
     }
 }

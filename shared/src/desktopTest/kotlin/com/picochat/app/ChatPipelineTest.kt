@@ -345,6 +345,29 @@ class ChatPipelineTest {
     }
 
     @Test
+    fun aPictureIsMadeEvenWhenTheModelForgetsItsTag() = runBlocking {
+        reply = { listOf("Voici un chat roux.") }
+        val a = say("génère une image d'un chat roux")
+        assertEquals("genimg" to "done", a.cards.single().let { it.cardType to it["state"].text() })
+    }
+
+    @Test
+    fun musicIsAnsweredWithoutTheModel() = runBlocking {
+        val a = say("compose une musique joyeuse")
+        assertTrue(a.text.isNotBlank())
+        assertTrue(requests.isEmpty())
+    }
+
+    @Test
+    fun aSoundFileWithoutVoiceSaysSo() = runBlocking {
+        reply = { listOf("Bonjour à tous.") }
+        val a = say("fais un fichier audio qui dit bonjour")
+        val card = a.cards.single { it.cardType == "audio" }
+        assertEquals("error", card["state"].text())
+        assertTrue(card["error"].text() in setOf("voice", "unsupported"))
+    }
+
+    @Test
     fun refusedSearchIsToldToTheModel() = runBlocking {
         // Listening before the question is sent: a question that nobody hears counts as a no, and this would wait for ever.
         val person = launch(start = CoroutineStart.UNDISPATCHED) {

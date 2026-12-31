@@ -277,7 +277,19 @@ object ChatService {
 
     /** The button on a picture that failed: tries again. */
     fun retryImage(chatId: String, messageId: String, card: JsonObject) {
-        scope.launch { Pictures.retry(chatId, messageId, card) }
+        scope.launch {
+            when (card.cardType) {
+                PhotoCards.TYPE -> PhotoCards.retry(chatId, messageId, card)
+                AudioCards.TYPE -> AudioCards.retry(chatId, messageId, card)
+                else -> Pictures.retry(chatId, messageId, card)
+            }
+        }
+    }
+
+    /** A sound file of an answer, from its menu. */
+    fun makeAudio(chatId: String, messageId: String) {
+        val text = ChatStore.get(chatId)?.messages?.firstOrNull { it.id == messageId }?.text?.takeIf { it.isNotBlank() } ?: return
+        scope.launch { AudioCards.fill(chatId, messageId, AudioCards.add(chatId, messageId, Citations.remove(withoutThoughts(text)))) }
     }
 
     // ---- Work

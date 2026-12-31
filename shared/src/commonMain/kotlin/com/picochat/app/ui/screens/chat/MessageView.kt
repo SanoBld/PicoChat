@@ -13,7 +13,9 @@ import com.picochat.app.domain.ModelManager
 import com.picochat.app.data.cloud.CloudStore
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MoreVert
+import com.picochat.app.domain.AudioCards
 import androidx.compose.material.icons.rounded.Expand
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -396,6 +398,9 @@ private fun Actions(chatId: String, m: ChatMessage, last: Boolean, busy: Boolean
             if (last) otherModels().map { (id, name) -> M3MenuItem(name, Icons.Rounded.Refresh, onTap = { actions.onRegenerate(id, "", null) }) } else emptyList(),
             buildList {
                 if (!last) add(M3MenuItem(tr(if (reading) "voice_stop" else "voice_read"), Icons.AutoMirrored.Rounded.VolumeUp, onTap = { read() }))
+                if (m.text.isNotBlank() && AudioCards.supported()) {
+                    add(M3MenuItem(tr("audio_make"), Icons.Rounded.GraphicEq, onTap = { ChatService.makeAudio(chatId, m.id) }))
+                }
                 if (AppShare.supported) add(M3MenuItem(tr("share"), Icons.Rounded.Share, onTap = { scope.launch { AppShare.text(m.text) } }))
                 addAll(commonItems(chatId, m, busy, actions))
             },
