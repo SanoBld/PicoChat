@@ -25,14 +25,16 @@ data class Attachment(
 object Attachments {
     private val textTypes = (
         "txt md csv tsv json xml html htm yaml yml toml log ini cfg conf env sh bat ps1 dart py js jsx ts tsx java kt kts swift " +
-            "c cpp cc h hpp cs go rs rb php lua r sql css scss vue svelte gradle tex rtf srt gitignore"
+            "c cpp cc h hpp cs go rs rb php lua r sql css scss vue svelte gradle tex rtf srt gitignore svg ics vcf scad"
         ).split(' ')
     /** Archives can be opened and listed; their text files are read. */
     private val archiveTypes = listOf("zip")
+    /** Long lists of points: the person sees the object, the AI is only told what it is. */
+    private val meshTypes = listOf("stl", "obj", "ply", "off", "gltf", "glb")
     private val imageTypes = listOf("png", "jpg", "jpeg", "webp", "gif", "bmp")
 
     /** Every extension that can be read. */
-    val extensions: List<String> = textTypes + DocRead.zipped + "pdf" + archiveTypes + imageTypes
+    val extensions: List<String> = textTypes + DocRead.zipped + "pdf" + archiveTypes + meshTypes + imageTypes
 
     /** Opens the file dialog. Files that cannot be read are left out. */
     suspend fun pick(): List<Attachment> = withContext(Dispatchers.IO) {
@@ -58,6 +60,7 @@ object Attachments {
                 ext == "rtf" -> withText(DocRead.rtf(bytes.decodeToString()))
                 ext in DocRead.zipped -> withText(Zip.open(bytes) { DocRead.read(ext, it) })
                 ext in archiveTypes -> withText(Zip.open(bytes, ::readArchive))
+                ext in meshTypes -> "3D object ($ext, ${bytes.size / 1024 + 1} KB), shown to the user by the app. Its shape cannot be read here."
                 ext in textTypes || '.' !in name -> bytes.decodeToString()
                 else -> null
             }
