@@ -42,14 +42,17 @@ internal object MacLocation {
             call(made, "startUpdatingLocation")
             made
         } ?: return null
+        println("TMP_MADE=" + manager)
         try {
             val end = System.currentTimeMillis() + WAIT_MS
             while (System.currentTimeMillis() < end) {
                 val status = send.invokeInt(arrayOf<Any>(manager, selector("authorizationStatus")))
+                println("TMP_STATUS=" + status + " location=" + call(manager, "location"))
                 if (status == DENIED || status == RESTRICTED) return null
                 val location = call(manager, "location")
                 if (location != null) {
                     val at = send.invoke(Coordinate::class.java, arrayOf<Any>(location, selector("coordinate"))) as Coordinate
+                    println("TMP_AT=" + at.latitude)
                     return GeoPoint(at.latitude, at.longitude)
                 }
                 Thread.sleep(300)
@@ -72,7 +75,7 @@ internal object MacLocation {
         val result = CompletableFuture<T>()
         val work = object : Work {
             override fun run(context: Pointer?) {
-                runCatching(block).onSuccess(result::complete).onFailure(result::completeExceptionally)
+                runCatching(block).onSuccess(result::complete).onFailure { println("TMP_FAIL=" + it); result.completeExceptionally(it) }
                 synchronized(pending) { pending.remove(this) }
             }
         }
