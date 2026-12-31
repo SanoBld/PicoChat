@@ -1,20 +1,78 @@
 package com.picochat.app.domain
 
-import com.picochat.app.util.Zip
+import com.picochat.app.ui.components.MarkdownParser
+import com.picochat.app.ui.components.MdBlock
+import com.picochat.app.ui.components.MdInline
+import com.picochat.app.ui.components.MdInlineType
 
-/** Turns the text written by the AI into real docx / xlsx / pdf files. */
+/**
+ * Turns the text written by the AI into real files. The AI writes markdown for documents and slides, CSV for sheets;
+ * ==text== is highlighted.
+ */
 object FileConvert {
-    /** File bytes for docx, xlsx and pdf. Null for everything else (saved as text). */
-    fun build(name: String, content: String): ByteArray? = when (name.substringAfterLast('.', "").lowercase()) {
-        "docx" -> docx(content)
-        "xlsx" -> xlsx(content)
-        "pdf" -> PdfWriter.fromMarkdown(content)
-        else -> null
+    /** Formats that are not saved as the text itself. */
+    val built = setOf("docx", "xlsx", "pptx", "odt", "ods", "odp", "pdf", "rtf", "epub")
+
+    /** File bytes for [built] formats. Null for everything else (saved as text). */
+    fun build(name: String, content: String): ByteArray? {
+        val title = name.substringBeforeLast('.')
+        return when (name.substringAfterLast('.', "").lowercase()) {
+            "docx" -> OfficeWriter.docx(content)
+            "xlsx" -> OfficeWriter.xlsx(sheets(content))
+            "pptx" -> SlideWriter.pptx(slides(content, title))
+            "odt" -> OpenWriter.odt(content)
+            "ods" -> OpenWriter.ods(sheets(content))
+            "odp" -> OpenWriter.odp(slides(content, title))
+            "pdf" -> PdfWriter.fromMarkdown(content)
+            "rtf" -> BookWriter.rtf(content)
+            "epub" -> BookWriter.epub(title, content)
+            else -> null
+        }
     }
 
     /** Characters that XML 1.0 forbids would make the file unreadable. */
-    private fun escape(s: String): String = s.filter { it >= ' ' || it == '\t' }
-        .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    internal fun escape(s: String): String {
+        val b = StringBuilder(s.length)
+        for (c in s) {
+            when {
+                c == '&' -> b.append("&amp;")
+                c == '<' -> b.append("&lt;")
+                c == '>' -> b.append("&gt;")
+                c == '"' -> b.append("&quot;")
+                c >= ' ' && c != '\uFFFE' && c != '\uFFFF' -> b.append(c)
+                c == '\t' || c == '\n' -> b.append(c)
+            }
+        }
+        return b.toString()
+    }
+
+    /** The blocks of a document, without the empty lines. */
+    internal fun blocks(content: String): List<MdBlock> = MarkdownParser.parse(content).filter { it != MdBlock.Blank }
+
+    /** The styled pieces of one line. A bold or highlighted piece may hold other styles: they are kept too. */
+    internal fun pieces(line: String): List<Piece> {
+        fun walk(text: String, style: Piece): List<Piece> = MarkdownParser.inline(text).flatMap { part: MdInline ->
+            val next = when (part.type) {
+                MdInlineType.Bold -> style.copy(bold = true)
+                MdInlineType.Italic -> style.copy(italic = true)
+                MdInlineType.Underline -> style.copy(underline = true)
+                MdInlineType.Strike -> style.copy(strike = true)
+                MdInlineType.Mark -> style.copy(mark = true)
+                MdInlineType.Code -> style.copy(code = true)
+                MdInlineType.Url -> style.copy(link = part.url ?: MarkdownParser.cleanUrl(part.text))
+                MdInlineType.Plain -> style
+            }
+            if (part.type == MdInlineType.Plain || part.type == MdInlineType.Code || part.text == text) {
+                listOf(next.copy(text = part.text))
+            } else {
+                walk(part.text, next)
+            }
+        }
+        return walk(line, Piece("")).filter { it.text.isNotEmpty() }
+    }
+
+    /** The line without its markdown signs. */
+    internal fun plain(line: String): String = pieces(line).joinToString("") { it.text }
 
     /** Separator found on the first line: tab, ";" or ",". */
     fun parseCsv(src: String): List<List<String>> {
@@ -41,7 +99,7 @@ object FileConvert {
                     cell.append('"')
                     i++
                 }
-                c == '"' -> quoted = !quoted
+                c == '"' && (quoted || cell.isEmpty()) -> quoted = !quoted
                 quoted -> cell.append(c)
                 c == sep -> endCell()
                 c == '\n' -> endRow()
@@ -53,96 +111,97 @@ object FileConvert {
         return rows
     }
 
-    /** Heading level (0 = text, 3 = "#", 2 = "##", 1 = "###") and the text of a Markdown line. */
-    internal fun line(l: String): Pair<Int, String> {
-        val t = l.trimEnd()
-        val bullet = Regex("^\\s*[-*] ").find(t)
-        return when {
-            t.startsWith("### ") -> 1 to t.substring(4)
-            t.startsWith("## ") -> 2 to t.substring(3)
-            t.startsWith("# ") -> 3 to t.substring(2)
-            bullet != null -> 0 to "• " + t.substring(bullet.range.last + 1)
-            else -> 0 to t
+    private val computed = Regex("^[^=]* \\((=[A-Z]+\\(.*\\)|=[A-Z]+\\d+[-+*/].*)\\)$")
+
+    private val sheetTitle = Regex("^#{1,3}\\s*(?:Sheet|Feuille|Hoja|Blatt)?\\s*:?\\s*(.+)$")
+
+    /**
+     * The sheets of a workbook: CSV text, or several of them each under a "# Sheet: name" line. A markdown table, which
+     * models often write instead of CSV, is read too.
+     */
+    fun sheets(content: String): List<Sheet> {
+        val out = mutableListOf<Sheet>()
+        var name = ""
+        val lines = mutableListOf<String>()
+        fun end() {
+            val text = lines.joinToString("\n").trim('\n')
+            lines.clear()
+            if (text.isBlank()) return
+            val table = MarkdownParser.parse(text).filterIsInstance<MdBlock.Table>().firstOrNull()
+            val read = if (table != null && text.trimStart().startsWith("|")) listOf(table.header) + table.rows else parseCsv(text)
+            // A sheet that was read back shows "12 (=SUM(A1:A3))": the formula is what goes in the cell.
+            val rows = read.map { row -> row.map { cell -> computed.find(cell)?.groupValues?.get(1) ?: cell } }
+            out += Sheet(name.ifEmpty { "Sheet${out.size + 1}" }, rows)
         }
-    }
-
-    private const val XML = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
-    private const val PACKAGE = "http://schemas.openxmlformats.org/package/2006"
-    private const val OFFICE = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
-
-    private fun contentTypes(vararg parts: Pair<String, String>): String =
-        "$XML<Types xmlns=\"$PACKAGE/content-types\"><Default Extension=\"rels\" " +
-            "ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/>" +
-            parts.joinToString("") { (name, type) ->
-                "<Override PartName=\"$name\" ContentType=\"application/vnd.openxmlformats-officedocument.$type+xml\"/>"
-            } + "</Types>"
-
-    private fun relationship(type: String, target: String): String =
-        "$XML<Relationships xmlns=\"$PACKAGE/relationships\"><Relationship Id=\"rId1\" Type=\"$OFFICE/$type\" Target=\"$target\"/></Relationships>"
-
-    private fun runs(text: String, bold: Boolean, size: Int): String =
-        text.replace("`", "").split("**").mapIndexed { i, part ->
-            if (part.isEmpty()) return@mapIndexed ""
-            val b = if (bold || i % 2 == 1) "<w:b/>" else ""
-            "<w:r><w:rPr>$b<w:sz w:val=\"$size\"/></w:rPr><w:t xml:space=\"preserve\">${escape(part)}</w:t></w:r>"
-        }.joinToString("")
-
-    private fun docx(content: String): ByteArray {
-        val body = content.lines().joinToString("") { l ->
-            if (l.isBlank()) return@joinToString "<w:p/>"
-            val (level, text) = line(l)
-            val size = listOf(22, 26, 32, 40)[level]
-            val space = if (level > 0) 120 else 60
-            "<w:p><w:pPr><w:spacing w:after=\"$space\"/></w:pPr>${runs(text, level > 0, size)}</w:p>"
-        }
-        return Zip.build(
-            linkedMapOf(
-                "[Content_Types].xml" to contentTypes("/word/document.xml" to "wordprocessingml.document.main"),
-                "_rels/.rels" to relationship("officeDocument", "word/document.xml"),
-                "word/document.xml" to
-                    "$XML<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body>$body</w:body></w:document>",
-            ),
-        )
-    }
-
-    /** 0 -> "A", 26 -> "AA". */
-    internal fun columnName(index: Int): String {
-        var n = index + 1
-        var s = ""
-        while (n > 0) {
-            s = 'A' + (n - 1) % 26 + s
-            n = (n - 1) / 26
-        }
-        return s
-    }
-
-    private operator fun Char.plus(s: String): String = this.toString() + s
-
-    private val plainNumber = Regex("-?(0|[1-9]\\d{0,14})(\\.\\d+)?")
-
-    private fun xlsx(content: String): ByteArray {
-        val rows = parseCsv(content).mapIndexed { r, row ->
-            val cells = row.mapIndexed { c, v ->
-                val ref = columnName(c) + "${r + 1}"
-                if (plainNumber.matches(v.trim())) {
-                    "<c r=\"$ref\"><v>${v.trim()}</v></c>"
-                } else {
-                    "<c r=\"$ref\" t=\"inlineStr\"><is><t xml:space=\"preserve\">${escape(v)}</t></is></c>"
-                }
+        for (line in content.lines()) {
+            val title = if (line.startsWith("#")) sheetTitle.find(line.trim()) else null
+            if (title != null) {
+                end()
+                name = title.groupValues[1].trim()
+            } else {
+                lines += line
             }
-            "<row r=\"${r + 1}\">${cells.joinToString("")}</row>"
         }
-        val main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
-        return Zip.build(
-            linkedMapOf(
-                "[Content_Types].xml" to
-                    contentTypes("/xl/workbook.xml" to "spreadsheetml.sheet.main", "/xl/worksheets/sheet1.xml" to "spreadsheetml.worksheet"),
-                "_rels/.rels" to relationship("officeDocument", "xl/workbook.xml"),
-                "xl/workbook.xml" to
-                    "$XML<workbook xmlns=\"$main\" xmlns:r=\"$OFFICE\"><sheets><sheet name=\"Sheet1\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>",
-                "xl/_rels/workbook.xml.rels" to relationship("worksheet", "worksheets/sheet1.xml"),
-                "xl/worksheets/sheet1.xml" to "$XML<worksheet xmlns=\"$main\"><sheetData>${rows.joinToString("")}</sheetData></worksheet>",
-            ),
-        )
+        end()
+        return out.ifEmpty { listOf(Sheet("Sheet1", emptyList())) }
+    }
+
+    /** Lines on one slide before it goes on to the next one. */
+    private const val SLIDE_LINES = 9
+
+    private val slideNumber = Regex("^(?:Slide|Diapo(?:sitive)?|Diapositiva|Folie)\\s*\\d+\\s*(?:[:–-]\\s*|$)", RegexOption.IGNORE_CASE)
+
+    /** A new slide at each "#" or "##" heading and at each "---" line. */
+    fun slides(content: String, title: String): List<Slide> {
+        val out = mutableListOf<Slide>()
+        var head: String? = null
+        val body = mutableListOf<SlideLine>()
+        fun end() {
+            if (head == null && body.isEmpty()) return
+            val name = head?.takeIf { it.isNotBlank() } ?: title
+            body.chunked(SLIDE_LINES).ifEmpty { listOf(emptyList()) }.forEach { out += Slide(name, it) }
+            head = null
+            body.clear()
+        }
+        for (block in blocks(content)) {
+            when (block) {
+                MdBlock.Rule -> end()
+                is MdBlock.Header -> if (block.level <= 2) {
+                    end()
+                    head = block.text.replace(slideNumber, "")
+                } else {
+                    body += SlideLine("**${block.text}**", bullet = false)
+                }
+                is MdBlock.Bullet -> body += SlideLine(block.text, depth = block.depth)
+                is MdBlock.Numbered -> body += SlideLine("${block.number}. ${block.text}", depth = block.depth, bullet = false)
+                is MdBlock.Table -> (listOf(block.header) + block.rows).forEach { body += SlideLine(it.joinToString("  |  "), bullet = false) }
+                is MdBlock.Code -> block.text.lines().forEach { body += SlideLine("`$it`", bullet = false) }
+                is MdBlock.Quote -> body += SlideLine(block.text, bullet = false)
+                is MdBlock.Paragraph -> body += SlideLine(block.text, bullet = false)
+                is MdBlock.Image, MdBlock.Blank -> Unit
+            }
+        }
+        end()
+        return out.ifEmpty { listOf(Slide(title, emptyList())) }
     }
 }
+
+/** A piece of a line with its style. */
+internal data class Piece(
+    val text: String,
+    val bold: Boolean = false,
+    val italic: Boolean = false,
+    val underline: Boolean = false,
+    val strike: Boolean = false,
+    val mark: Boolean = false,
+    val code: Boolean = false,
+    val link: String? = null,
+)
+
+/** One sheet of a workbook. */
+data class Sheet(val name: String, val rows: List<List<String>>)
+
+/** One slide: its title and its lines (markdown inside each). */
+data class Slide(val title: String, val lines: List<SlideLine>)
+
+data class SlideLine(val text: String, val depth: Int = 0, val bullet: Boolean = true)

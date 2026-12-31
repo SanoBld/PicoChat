@@ -85,7 +85,7 @@ internal object AppSettings {
                 "(?:reponses? en direct|affichage (?:progressif|en direct)|live (?:answers|responses)|streaming|respuestas en directo|live[- ]antworten)",
                 Prefs.streamResponses),
             switch("dev", "chat#advanced", { tr("cs_dev") },
-                "(?:mode (?:detaille|developpeur)|developer mode|dev mode|modo (?:desarrollador|detallado)|entwicklermodus)",
+                "(?:infos? (?:avancees?|techniques?)|advanced (?:info(?:rmation)?|details)|mode (?:detaille|developpeur)|developer mode|dev mode|modo (?:desarrollador|detallado)|entwicklermodus)",
                 Prefs.devMode),
             switch("autoSpeak", "chat#talk", { tr("tools_auto_speak") },
                 "(?:lecture (?:automatique|a voix haute)(?: des reponses)?|lire les reponses(?: a voix haute)?|read (?:answers )?aloud|auto[- ]?speak|leer (?:las )?respuestas|(?:antworten )?vorlesen)",

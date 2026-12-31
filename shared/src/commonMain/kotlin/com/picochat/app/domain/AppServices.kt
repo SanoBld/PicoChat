@@ -38,6 +38,7 @@ object AppServices {
             ModelManager.init()
             CloudStore.load()
             Attachments.clearCache()
+            DocStore.keepOnly(ChatStore.chats.value.asSequence().flatMap { it.messages })
             DiskCleaner.run(ChatStore.chats.value)
         }
         start()

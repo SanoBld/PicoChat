@@ -1,13 +1,16 @@
 package com.picochat.app.platform
 
+import com.k2fsa.sherpa.onnx.GenerationConfig
 import com.k2fsa.sherpa.onnx.LibraryUtils
 import com.k2fsa.sherpa.onnx.OfflineCanaryModelConfig
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.OfflineTtsCallback
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsSupertonicModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsVitsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineWhisperModelConfig
 import com.k2fsa.sherpa.onnx.SileroVadModelConfig
@@ -108,24 +111,39 @@ private fun modelConfig(files: SttFiles, lang: String): OfflineModelConfig {
     return config.build()
 }
 
-actual class SherpaSynth actual constructor(model: String, tokens: String, dataDir: String) {
-    private val tts = OfflineTts(
-        OfflineTtsConfig.builder()
-            .setModel(
-                OfflineTtsModelConfig.builder()
-                    .setVits(
-                        OfflineTtsVitsModelConfig.builder().setModel(model).setTokens(tokens).setDataDir(dataDir).setLengthScale(1f).build(),
-                    )
-                    .setNumThreads(2)
-                    .build(),
-            )
-            .build(),
-    )
+actual class SherpaSynth actual constructor(files: TtsFiles) {
+    private val supertonic = files is TtsFiles.Supertonic
+    private val tts = OfflineTts(OfflineTtsConfig.builder().setModel(voiceConfig(files)).build())
 
-    actual fun generate(text: String, speed: Float): SynthAudio? {
-        val a = tts.generate(text, 0, speed)
+    actual fun generate(text: String, speed: Float, lang: String, voice: Int): SynthAudio? {
+        val a = if (supertonic) {
+            val config = GenerationConfig().apply {
+                sid = voice
+                this.speed = speed
+                numSteps = SUPERTONIC_STEPS
+                extra = mapOf("lang" to lang)
+            }
+            tts.generateWithConfigAndCallback(text, config, OfflineTtsCallback { 1 })
+        } else {
+            tts.generate(text, 0, speed)
+        }
         return if (a.samples.isEmpty()) null else SynthAudio(a.samples, a.sampleRate)
     }
 
     actual fun close() = tts.release()
+}
+
+private fun voiceConfig(files: TtsFiles): OfflineTtsModelConfig {
+    val config = OfflineTtsModelConfig.builder().setNumThreads(2)
+    when (files) {
+        is TtsFiles.Piper -> config.setVits(
+            OfflineTtsVitsModelConfig.builder().setModel(files.model).setTokens(files.tokens).setDataDir(files.dataDir).setLengthScale(1f).build(),
+        )
+        is TtsFiles.Supertonic -> config.setSupertonic(
+            OfflineTtsSupertonicModelConfig.builder().setDurationPredictor(files.durationPredictor).setTextEncoder(files.textEncoder)
+                .setVectorEstimator(files.vectorEstimator).setVocoder(files.vocoder).setTtsJson(files.ttsJson)
+                .setUnicodeIndexer(files.unicodeIndexer).setVoiceStyle(files.voiceStyle).build(),
+        )
+    }
+    return config.build()
 }

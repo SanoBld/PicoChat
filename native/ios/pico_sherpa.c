@@ -2,6 +2,7 @@
 
 #include <stdlib.h>
 #include <string.h>
+#include <stdio.h>
 
 #include "sherpa-onnx/c-api/c-api.h"
 
@@ -13,6 +14,7 @@ struct pico_stt {
 
 struct pico_tts {
     const SherpaOnnxOfflineTts *tts;
+    int32_t supertonic;
 };
 
 pico_stt *pico_stt_open(const pico_stt_config *c) {
@@ -115,6 +117,21 @@ void pico_stt_close(pico_stt *h) {
     free(h);
 }
 
+static pico_tts *open_tts(SherpaOnnxOfflineTtsConfig *config, int32_t supertonic) {
+    config->model.num_threads = 2;
+    config->model.provider = "cpu";
+    const SherpaOnnxOfflineTts *tts = SherpaOnnxCreateOfflineTts(config);
+    if (!tts) return NULL;
+    pico_tts *h = calloc(1, sizeof(pico_tts));
+    if (!h) {
+        SherpaOnnxDestroyOfflineTts(tts);
+        return NULL;
+    }
+    h->tts = tts;
+    h->supertonic = supertonic;
+    return h;
+}
+
 pico_tts *pico_tts_open(const char *model, const char *tokens, const char *data_dir) {
     SherpaOnnxOfflineTtsConfig config;
     memset(&config, 0, sizeof(config));
@@ -122,18 +139,36 @@ pico_tts *pico_tts_open(const char *model, const char *tokens, const char *data_
     config.model.vits.tokens = tokens;
     config.model.vits.data_dir = data_dir;
     config.model.vits.length_scale = 1.0f;
-    config.model.num_threads = 2;
-    config.model.provider = "cpu";
-    const SherpaOnnxOfflineTts *tts = SherpaOnnxCreateOfflineTts(&config);
-    if (!tts) return NULL;
-    pico_tts *h = calloc(1, sizeof(pico_tts));
-    if (h) h->tts = tts;
-    else SherpaOnnxDestroyOfflineTts(tts);
-    return h;
+    return open_tts(&config, 0);
 }
 
-float *pico_tts_generate(pico_tts *h, const char *text, float speed, int32_t *count, int32_t *sample_rate) {
-    const SherpaOnnxGeneratedAudio *audio = SherpaOnnxOfflineTtsGenerate(h->tts, text, 0, speed);
+pico_tts *pico_tts_open_supertonic(const char *duration_predictor, const char *text_encoder, const char *vector_estimator,
+                                   const char *vocoder, const char *tts_json, const char *unicode_indexer, const char *voice_style) {
+    SherpaOnnxOfflineTtsConfig config;
+    memset(&config, 0, sizeof(config));
+    config.model.supertonic.duration_predictor = duration_predictor;
+    config.model.supertonic.text_encoder = text_encoder;
+    config.model.supertonic.vector_estimator = vector_estimator;
+    config.model.supertonic.vocoder = vocoder;
+    config.model.supertonic.tts_json = tts_json;
+    config.model.supertonic.unicode_indexer = unicode_indexer;
+    config.model.supertonic.voice_style = voice_style;
+    return open_tts(&config, 1);
+}
+
+float *pico_tts_generate(pico_tts *h, const char *text, float speed, const char *lang, int32_t voice, int32_t steps,
+                         int32_t *count, int32_t *sample_rate) {
+    SherpaOnnxGenerationConfig generation;
+    memset(&generation, 0, sizeof(generation));
+    generation.speed = speed;
+    char extra[32];
+    if (h->supertonic) {
+        snprintf(extra, sizeof(extra), "{\"lang\":\"%.8s\"}", lang);
+        generation.sid = voice;
+        generation.num_steps = steps;
+        generation.extra = extra;
+    }
+    const SherpaOnnxGeneratedAudio *audio = SherpaOnnxOfflineTtsGenerateWithConfig(h->tts, text, &generation, NULL, NULL);
     if (!audio) return NULL;
     float *samples = NULL;
     if (audio->n > 0 && (samples = malloc(sizeof(float) * (size_t)audio->n))) {

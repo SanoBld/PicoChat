@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Forum
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.RecordVoiceOver
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material3.Icon
@@ -20,6 +21,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -27,12 +29,14 @@ import androidx.compose.ui.unit.dp
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.SherpaModels
 import com.picochat.app.domain.VoiceDownloads
+import com.picochat.app.domain.VoiceService
 import com.picochat.app.l10n.Strings
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.M3ButtonKind
 import com.picochat.app.ui.components.M3LabelButton
 import com.picochat.app.ui.components.M3WavyProgress
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** What is on the device and what is being downloaded. */
@@ -41,6 +45,8 @@ class VoiceModelsState internal constructor(internal val lang: String) {
     /** The speech recognition is there, but a better one exists. */
     internal var oldAsr by mutableStateOf(false)
     internal var voice by mutableStateOf<Boolean?>(null)
+    /** An old voice is there, a better one exists. */
+    internal var oldVoice by mutableStateOf(false)
     internal var tasks by mutableStateOf<Map<String, VoiceDownloads.Task>>(emptyMap())
 
     /** True once downloaded, null while the disk is being read. */
@@ -49,10 +55,13 @@ class VoiceModelsState internal constructor(internal val lang: String) {
     internal suspend fun follow() {
         VoiceDownloads.tasks.collect { now ->
             // Read first: a finished item goes from its bar to its check mark, with no button in between.
-            val (latest, any, hasVoice) = withContext(Dispatchers.Default) { Triple(SherpaModels.hasLatestAsr(), SherpaModels.hasAsr(), SherpaModels.hasVoice(lang)) }
+            val (latest, any, natural, spoken) = withContext(Dispatchers.Default) {
+                listOf(SherpaModels.hasLatestAsr(), SherpaModels.hasAsr(), SherpaModels.hasNaturalVoice(), SherpaModels.hasVoice(lang))
+            }
             asr = latest
             oldAsr = any && !latest
-            voice = hasVoice
+            voice = natural
+            oldVoice = spoken && !natural
             tasks = now
         }
     }
@@ -76,7 +85,8 @@ fun SettingsSectionScope.voiceModelsRows(state: VoiceModelsState) {
         )
     }
     if (Prefs.voiceNeural.value) {
-        row { VoiceModelRow(state, Icons.Rounded.Download, tr("vm_dl_voice"), tr("vm_dl_voice_sub"), state.lang) }
+        if (state.voice != true) row { VoiceModelRow(state, Icons.Rounded.Download, tr("vm_dl_voice"), tr(if (state.oldVoice) "vm_dl_voice_new" else "vm_dl_voice_sub"), state.lang) }
+        if (state.voice == true) row { VoiceChoiceRow() }
     }
     row {
         SettingChoiceRow(
@@ -91,6 +101,29 @@ fun SettingsSectionScope.voiceModelsRows(state: VoiceModelsState) {
             subtitle = tr("vm_barge_sub"),
         )
     }
+}
+
+/** Choosing a voice says a sentence with it at once. */
+@Composable
+private fun VoiceChoiceRow() {
+    val scope = rememberCoroutineScope()
+    SettingChoiceRow(
+        Icons.Rounded.Person, tr("vm_voice"),
+        List(SherpaModels.VOICES) {
+            val woman = it < SherpaModels.WOMEN
+            ChoiceOption("$it", "${tr(if (woman) "vm_voice_woman" else "vm_voice_man")} ${if (woman) it + 1 else it - SherpaModels.WOMEN + 1}")
+        },
+        value = Prefs.voiceName.value,
+        onChanged = {
+            Prefs.voiceName.set(it)
+            val sample = tr("vm_voice_sample")
+            scope.launch {
+                VoiceService.stop()
+                VoiceService.speak("voice-sample", sample)
+            }
+        },
+        description = tr("vm_voice_sub"),
+    )
 }
 
 @Composable

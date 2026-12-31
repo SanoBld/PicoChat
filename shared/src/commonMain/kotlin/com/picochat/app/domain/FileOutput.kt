@@ -5,22 +5,32 @@ import com.picochat.app.util.FilePick
 
 data class GeneratedFile(val name: String, val content: String)
 
-/** Files written by the AI: ```file:name.ext ... ``` blocks. */
+/** Changes asked to an existing file: its name and the text of the block. */
+internal data class EditBlock(val range: IntRange, val name: String, val body: String)
+
+/** Files written by the AI: ```file:name.ext ... ``` blocks, and ```edit:name.ext blocks that change one. */
 object FileOutput {
     private val opening = Regex("```file:[ \\t]*([^\\n`]+?)[ \\t]*\\n")
     private val openingLoose = Regex("```file:[^\\n`]*\\n?")
 
     private val edit = Regex(
-        "(modifie|change|ajoute|corrige|mets|remplace|supprime|update|edit|modify|add|fix|replace|remove|[äa]ndere|cambia|a[ñn]ade)\\b",
+        "\\b(modifi\\w*|change[rz]?|ajoute[rz]?|corrige[rz]?|mets|remplace[rz]?|supprime[rz]?|surlign\\w*|update|edit|modify|add|fix|replace|remove|highlight|[äa]ndere|markiere|cambia|a[ñn]ade|resalta)(?![\\p{L}])",
         RegexOption.IGNORE_CASE,
     )
 
     fun requested(userText: String, previousHadFile: Boolean = false): Boolean =
         ToolIntent.file(userText) || (previousHadFile && edit.containsMatchIn(userText))
 
-    private val named = Regex("[\\p{L}\\p{N}_-]+\\.(txt|csv|json|md|xlsx|docx|pdf|py|js|ts|kt|html|css|xml|sql|sh)\\b", RegexOption.IGNORE_CASE)
+    private val named = Regex(
+        "[\\p{L}\\p{N}_-]+\\.(txt|csv|tsv|json|md|xlsx|docx|pptx|odt|ods|odp|pdf|rtf|epub|zip|py|js|ts|kt|java|c|cpp|html|css|xml|svg|ics|vcf|yaml|sql|sh|" +
+            "scad|obj|stl|ply|off|gltf|glb)\\b",
+        RegexOption.IGNORE_CASE,
+    )
     private val types = listOf(
-        "pdf" to "\\bpdf\\b", "docx" to "\\b(?:docx?|word)\\b", "csv" to "\\bcsv\\b",
+        "pdf" to "\\bpdf\\b", "pptx" to "\\b(?:pptx?|powerpoint|diaporama|diapos?(?:itives?)?|slides?|pr[ée]sentation|presentaci[óo]n|pr[äa]sentation)\\b",
+        "odt" to "\\bodt\\b", "ods" to "\\bods\\b", "odp" to "\\bodp\\b", "rtf" to "\\brtf\\b", "epub" to "\\b(?:epub|ebook|e-book|livre num[ée]rique)\\b",
+        "stl" to "\\bstl\\b", "obj" to "\\bfichier obj\\b|\\.obj\\b", "scad" to "\\b(?:scad|openscad)\\b", "ics" to "\\b(?:ics|ical|invitation de calendrier)\\b",
+        "svg" to "\\bsvg\\b", "docx" to "\\b(?:docx?|word)\\b", "csv" to "\\bcsv\\b",
         "xlsx" to "\\b(?:xlsx?|excel|tableur|spreadsheet|hoja de c[áa]lculo)\\b", "json" to "\\bjson\\b", "html" to "\\bhtml\\b|page web|web ?page",
         "py" to "\\bpython\\b", "md" to "\\bmarkdown\\b", "txt" to "\\btxt\\b|fichier texte|text file",
         "docx" to "\\b(?:cv|r[ée]sum[ée]|lettre|letter|carta|rapport|report|bericht|informe|contrat|contract|devis|facture|invoice)\\b",
@@ -49,20 +59,49 @@ object FileOutput {
         return text.replaceRange(found[0].range, "```file:${suggestName(question)}")
     }
 
+    /** Formats whose text may hold code blocks of its own: those do not end the file. */
+    private val documents = Regex("\\.(md|docx|odt|pdf|rtf|epub|pptx|odp)$", RegexOption.IGNORE_CASE)
+
+    /** Where the block that starts at [start] ends (the position of its closing marks), -1 when it is not finished. */
+    private fun closing(text: String, start: Int, name: String): Int {
+        if (!documents.containsMatchIn(name)) return text.indexOf("```", start)
+        var at = start
+        var inner = false
+        while (at < text.length) {
+            val end = text.indexOf('\n', at).let { if (it < 0) text.length else it }
+            val line = text.substring(at, end).trim()
+            if (line.startsWith("```")) {
+                when {
+                    inner -> inner = false
+                    line.length > 3 -> inner = true
+                    else -> return text.indexOf("```", at)
+                }
+            }
+            at = end + 1
+        }
+        return -1
+    }
+
+    private fun clean(name: String) = name.trim().replace(Regex("[\\\\/:*?\"<>|]"), "_")
+
     /** Start and end of every finished file block, with the file. */
-    private fun blocks(text: String): List<Pair<IntRange, GeneratedFile>> {
+    private fun blocks(text: String, pattern: Regex = opening): List<Pair<IntRange, GeneratedFile>> {
         val out = mutableListOf<Pair<IntRange, GeneratedFile>>()
         var from = 0
         while (true) {
-            val m = opening.find(text, from) ?: return out
+            val m = pattern.find(text, from) ?: return out
             val start = m.range.last + 1
-            val end = text.indexOf("```", start)
+            val name = clean(m.groupValues[1])
+            val end = closing(text, start, name)
             if (end < 0) return out
-            val name = m.groupValues[1].replace(Regex("[\\\\/:*?\"<>|]"), "_")
             out += m.range.first..end + 2 to GeneratedFile(name, text.substring(start, end))
             from = end + 3
         }
     }
+
+    private val editing = Regex("```edit:[ \\t]*([^\\n`]+?)[ \\t]*\\n")
+
+    internal fun edits(text: String): List<EditBlock> = blocks(text, editing).map { (range, f) -> EditBlock(range, f.name, f.content) }
 
     fun extract(text: String): List<GeneratedFile> = blocks(text).map { it.second }
 
@@ -77,10 +116,10 @@ object FileOutput {
     fun strip(text: String): String = text.replace(openingLoose, "```\n")
 
     /** Asks where to save. False when cancelled. */
-    suspend fun save(file: GeneratedFile): Boolean = FilePick.save(file.name, bytes(file))
+    suspend fun save(file: GeneratedFile, changed: ByteArray? = null): Boolean = FilePick.save(file.name, changed ?: bytes(file))
 
     /** Opens the share sheet of the phone with the file. */
-    suspend fun share(file: GeneratedFile): Boolean = AppShare.file(file.name, bytes(file))
+    suspend fun share(file: GeneratedFile, changed: ByteArray? = null): Boolean = AppShare.file(file.name, changed ?: bytes(file))
 
-    private fun bytes(file: GeneratedFile) = FileConvert.build(file.name, file.content) ?: file.content.encodeToByteArray()
+    fun bytes(file: GeneratedFile): ByteArray = FileConvert.build(file.name, file.content) ?: file.content.encodeToByteArray()
 }

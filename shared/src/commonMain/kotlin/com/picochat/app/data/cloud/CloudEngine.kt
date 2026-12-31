@@ -7,6 +7,7 @@ import com.picochat.app.data.model.InstalledModel
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.engine.GenerationOptions
 import com.picochat.app.engine.InferenceEngine
+import com.picochat.app.engine.TokenUsage
 import com.picochat.app.l10n.tr
 import com.picochat.app.util.Disk
 import com.picochat.app.util.Http
@@ -49,6 +50,10 @@ class CloudEngine(private val model: CloudModel, private val client: HttpClient 
     override var cut = false
         private set
 
+    @Volatile
+    override var usage: TokenUsage? = null
+        private set
+
     private var stopSignal = CompletableDeferred<Unit>()
 
     /** Nothing to load: the model lives on the provider's servers. */
@@ -63,6 +68,7 @@ class CloudEngine(private val model: CloudModel, private val client: HttpClient 
     override fun generate(history: List<ChatMessage>, options: GenerationOptions): Flow<String> = channelFlow {
         val stopped = CompletableDeferred<Unit>()
         cut = false
+        usage = null
         stopSignal = stopped
         // The stop button cancels the request in progress; the flow then ends normally.
         val request = launch { streamAnswer(history, options) { send(it) } }
@@ -109,6 +115,10 @@ class CloudEngine(private val model: CloudModel, private val client: HttpClient 
         while (true) {
             val line = body.readUTF8Line() ?: break
             if (!line.startsWith("data:")) continue // "event:" lines, comments, blanks
+            parseUsage(model.provider, line.substring(5))?.let { new ->
+                val old = usage ?: TokenUsage()
+                usage = TokenUsage(maxOf(old.input, new.input), maxOf(old.output, new.output), maxOf(old.reasoning, new.reasoning))
+            }
             val piece = parseStreamData(model.provider, line.substring(5))
             piece.text?.let {
                 gotText = true

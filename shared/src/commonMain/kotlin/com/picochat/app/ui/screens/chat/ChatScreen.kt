@@ -14,6 +14,7 @@ import androidx.compose.material.icons.rounded.EditNote
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -356,6 +357,7 @@ private fun ChatMenu(chat: Conversation, onInstructions: () -> Unit) {
     fun open() = showM3Menu(
         listOf(
             actions.keep(chat) + M3MenuItem(tr("chat_instructions"), Icons.Rounded.Tune, onTap = onInstructions, selected = chat.instructions.isNotEmpty()),
+            listOf(M3MenuItem(tr("cs_dev"), Icons.Rounded.QueryStats, selected = Prefs.devMode.value, onTap = { Prefs.devMode.set(!Prefs.devMode.value) })),
             listOf(
                 M3MenuItem(
                     tr(if (AppShare.supported) "chat_share_text" else "chat_export_text"),
@@ -371,35 +373,17 @@ private fun ChatMenu(chat: Conversation, onInstructions: () -> Unit) {
     actions.Dialogs()
 }
 
-/** The model in use, and its menu: the installed models, the cloud ones, and the store. */
+/** The model in use, and its picker: the installed models, the cloud ones, what each can do, and the store. */
 private class ModelPick(val name: String, val cloud: CloudProvider?, val open: () -> Unit)
 
 @Composable
-private fun rememberModelPick(anchor: M3MenuAnchor, onOpenModels: () -> Unit): ModelPick {
+private fun rememberModelPick(onOpenModels: () -> Unit): ModelPick {
     val installed by ModelManager.installed.collectFlowAsState()
-    val accounts by CloudStore.accounts.collectFlowAsState()
-    val cloudOn = Prefs.cloudEnabled.value
-    val cloudModels = remember(accounts, cloudOn) { if (cloudOn) CloudStore.chatModels() else emptyList() }
+    var open by remember { mutableStateOf(false) }
     val cloud = CloudStore.active()
     val local = installed.firstOrNull { it.id == Prefs.activeModelId.value }
-
-    return ModelPick(cloud?.displayName ?: local?.displayName ?: tr("select_model"), cloud?.provider) {
-        showM3Menu(
-            listOf(
-                installed.take(6).map { m ->
-                    M3MenuItem(m.displayName, Icons.Rounded.Smartphone, asset = makerLogo(m.displayName), selected = cloud == null && m.id == local?.id, onTap = {
-                        CloudStore.clearActive()
-                        ModelManager.setActive(m.id)
-                    })
-                },
-                cloudModels.take(8).map { m ->
-                    M3MenuItem(m.displayName, Icons.Rounded.Cloud, asset = makerLogo(m.info.id) ?: m.provider.logo, selected = m.id == cloud?.id, onTap = { CloudStore.select(m.id) })
-                },
-                listOf(M3MenuItem(tr("see_more"), Icons.Rounded.Storefront, onTap = onOpenModels)),
-            ),
-            anchor = anchor.rect,
-        )
-    }
+    if (open) ModelPicker(onOpenModels) { open = false }
+    return ModelPick(cloud?.displayName ?: local?.displayName ?: tr("select_model"), cloud?.provider) { open = true }
 }
 
 /** The title of the chat over the name of its model. A new chat only has the model. A press changes the model. */
@@ -407,11 +391,10 @@ private fun rememberModelPick(anchor: M3MenuAnchor, onOpenModels: () -> Unit): M
 private fun ModelTitle(title: String, onOpenModels: () -> Unit, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val type = MaterialTheme.typography
-    val anchor = remember { M3MenuAnchor() }
-    val pick = rememberModelPick(anchor, onOpenModels)
     Box(modifier) {
+        val pick = rememberModelPick(onOpenModels)
         Column(
-            Modifier.m3MenuAnchor(anchor).m3Clickable(onClick = pick.open, shape = RoundedCornerShape(16.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.m3Clickable(onClick = pick.open, shape = RoundedCornerShape(16.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
         ) {
             if (title.isNotEmpty()) {
                 Text(title, style = type.titleMedium, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -433,28 +416,28 @@ private fun ModelTitle(title: String, onOpenModels: () -> Unit, modifier: Modifi
 /** Pill with the model in use, for the voice mode. */
 @Composable
 internal fun ModelMenu(onOpenModels: () -> Unit) {
-    val anchor = remember { M3MenuAnchor() }
-    val pick = rememberModelPick(anchor, onOpenModels)
-    M3MorphSurface(
-        rest = M3Corners.all(20.dp),
-        pressed = M3Corners.all(12.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-        height = 40.dp,
-        padding = PaddingValues(start = 12.dp, end = 6.dp),
-        onClick = pick.open,
-        modifier = Modifier.m3MenuAnchor(anchor),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (pick.cloud != null) CloudProviderLogo(pick.cloud, size = 18.dp)
-            else BrandIcon(makerLogo(pick.name), Icons.Rounded.Smartphone, size = 18.dp)
-            Text(
-                pick.name,
-                style = MaterialTheme.typography.labelLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 8.dp).widthIn(max = 150.dp),
-            )
-            Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
+    Box { // the picker opens next to this box
+        val pick = rememberModelPick(onOpenModels)
+        M3MorphSurface(
+            rest = M3Corners.all(20.dp),
+            pressed = M3Corners.all(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            height = 40.dp,
+            padding = PaddingValues(start = 12.dp, end = 6.dp),
+            onClick = pick.open,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (pick.cloud != null) CloudProviderLogo(pick.cloud, size = 18.dp)
+                else BrandIcon(makerLogo(pick.name), Icons.Rounded.Smartphone, size = 18.dp)
+                Text(
+                    pick.name,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(start = 8.dp).widthIn(max = 150.dp),
+                )
+                Icon(Icons.Rounded.ArrowDropDown, contentDescription = null, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }
@@ -490,12 +473,13 @@ private fun MessageList(chat: Conversation, generating: Boolean, busy: Boolean, 
         val end = nowMillis() + SETTLE_MS
         while (generating || nowMillis() < end) {
             withFrameNanos { }
-            if (follow && scroll.canScrollForward) scroll.scroll { scrollBy(1_000_000f) }
+            // A finger on the list has priority: asking to scroll then would end this loop for good
+            if (follow && !scroll.isScrollInProgress && scroll.canScrollForward) scroll.scroll { scrollBy(1_000_000f) }
         }
     }
     // The keyboard opens or closes
     val height by remember(scroll) { derivedStateOf { scroll.layoutInfo.viewportSize.height } }
-    LaunchedEffect(height) { if (follow && scroll.canScrollForward) scroll.scroll { scrollBy(1_000_000f) } }
+    LaunchedEffect(height) { if (follow && !scroll.isScrollInProgress && scroll.canScrollForward) scroll.scroll { scrollBy(1_000_000f) } }
 
     Box(Modifier.fillMaxSize().nestedScroll(watchUp), contentAlignment = Alignment.TopCenter) {
         SelectionContainer {

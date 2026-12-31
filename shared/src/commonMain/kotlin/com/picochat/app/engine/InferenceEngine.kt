@@ -27,6 +27,9 @@ data class Sampling(
     val seed: Int = -1,
 )
 
+/** Tokens counted by the service for one answer. [output] includes the [reasoning]. */
+data class TokenUsage(val input: Int = 0, val output: Int = 0, val reasoning: Int = 0)
+
 /** The seam between the chat and whatever produces the answer (local llama.cpp, demo, cloud). */
 interface InferenceEngine {
     val name: String
@@ -38,6 +41,9 @@ interface InferenceEngine {
 
     /** The last answer was cut by its length limit. Null = the engine does not know. */
     val cut: Boolean? get() = null
+
+    /** Tokens of the last answer, as counted by a cloud service. Null = not counted. */
+    val usage: TokenUsage? get() = null
 
     /** [projectorPath]: vision projector (mmproj) of the model, null for a text model. */
     suspend fun load(model: InstalledModel, contextSize: Int, projectorPath: String? = null)

@@ -1,5 +1,9 @@
 package com.picochat.app.ui.screens.chat
 
+import androidx.compose.foundation.clickable
+import com.picochat.app.ui.navigation.currentNav
+import com.picochat.app.ui.screens.files.openFile
+import com.picochat.app.domain.DocStore
 import com.picochat.app.domain.PromptLibrary
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bookmarks
@@ -461,14 +465,16 @@ private const val PLACE_MS = 4000L
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AttachedFiles(files: List<Attachment>, onChange: (List<Attachment>) -> Unit) {
+    val nav = currentNav()
     FlowRow(Modifier.padding(horizontal = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (f in files) {
             InputChip(
                 selected = false,
-                onClick = { onChange(files - f) },
+                // A press opens the file, the cross removes it.
+                onClick = { (f.imagePath ?: f.path)?.let(DocStore::bytes)?.let { nav.openFile(f.name, it) } },
                 label = { Text(f.name, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 200.dp)) },
                 leadingIcon = { Icon(if (f.isImage) Icons.Rounded.Image else Icons.Rounded.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                trailingIcon = { Icon(Icons.Rounded.Close, contentDescription = tr("delete"), modifier = Modifier.size(16.dp)) },
+                trailingIcon = { Icon(Icons.Rounded.Close, contentDescription = tr("delete"), modifier = Modifier.size(20.dp).clip(CircleShape).clickable { onChange(files - f) }) },
                 shape = RoundedCornerShape(14.dp),
             )
         }

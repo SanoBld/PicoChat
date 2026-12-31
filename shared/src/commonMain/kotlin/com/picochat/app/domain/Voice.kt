@@ -18,6 +18,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
+import kotlin.math.abs
 
 /** Reads answers out loud, with the natural offline voice when it is downloaded, else the system voice. */
 object VoiceService {
@@ -27,7 +28,7 @@ object VoiceService {
 
     private val synthLock = Mutex()
     private var synth: SherpaSynth? = null
-    private var synthLang = ""
+    private var synthKey = "" // the model in [synth]
 
     /** Counts the readings: an old one stops as soon as a new one starts. */
     @Volatile
@@ -110,7 +111,7 @@ object VoiceService {
             for (part in parts) {
                 for (chunk in SpokenText.chunks(SpokenText.clean(part, lang), 180)) {
                     if (!alive()) break
-                    make(chunk)?.let { ready.send(at to it) } // a bad sentence is skipped
+                    make(chunk, lang)?.let { ready.send(at to it) } // a bad sentence is skipped
                 }
                 at++
             }
@@ -128,19 +129,37 @@ object VoiceService {
         true
     }
 
-    private suspend fun make(text: String): SynthAudio? = withContext(Dispatchers.Default) {
-        synthLock.withLock { synth?.generate(text, speed()) }
+    private suspend fun make(text: String, lang: String): SynthAudio? = withContext(Dispatchers.Default) {
+        synthLock.withLock { synth?.generate(text, speed(), lang, voice())?.let(::tidy) }
+    }
+
+    /** The voice chosen in the settings. */
+    internal fun voice(): Int = (Prefs.voiceName.value.toIntOrNull() ?: 0).coerceIn(0, SherpaModels.VOICES - 1)
+
+    /**
+     * Supertonic speaks low and leaves a long blank around each sentence: brought close to the level of the other sounds
+     * of the device, with a short breath between two sentences.
+     */
+    internal fun tidy(audio: SynthAudio): SynthAudio {
+        val samples = audio.samples
+        val peak = samples.maxOfOrNull { abs(it) } ?: return audio
+        if (peak < 0.05f) return audio // nearly silent: not a voice
+        val floor = peak * SILENCE
+        val from = (samples.indexOfFirst { abs(it) > floor } - audio.sampleRate * LEAD_MS / 1000).coerceAtLeast(0)
+        val to = (samples.indexOfLast { abs(it) > floor } + audio.sampleRate * TAIL_MS / 1000).coerceAtMost(samples.size)
+        val gain = (PEAK / peak).coerceIn(1f, MAX_GAIN)
+        return SynthAudio(FloatArray(to - from) { samples[from + it] * gain }, audio.sampleRate)
     }
 
     private suspend fun openSynth(lang: String): Boolean = withContext(Dispatchers.Default) {
         synthLock.withLock {
             if (!SherpaModels.hasVoice(lang)) return@withLock false
-            if (synth != null && synthLang == lang) return@withLock true
+            val key = if (SherpaModels.hasNaturalVoice()) "natural" else lang
+            if (synth != null && synthKey == key) return@withLock true
             closeSynth()
             runCatching {
-                val f = SherpaModels.voiceFiles(lang)
-                synth = SherpaSynth(f.model, f.tokens, f.dataDir)
-                synthLang = lang
+                synth = SherpaSynth(SherpaModels.voiceFiles(lang))
+                synthKey = key
             }.isSuccess
         }
     }
@@ -148,8 +167,14 @@ object VoiceService {
     private fun closeSynth() {
         synth?.close()
         synth = null
-        synthLang = ""
+        synthKey = ""
     }
+
+    private const val PEAK = 0.9f
+    private const val MAX_GAIN = 2.5f
+    private const val SILENCE = 0.02f // below this share of the loudest sound
+    private const val LEAD_MS = 60
+    private const val TAIL_MS = 220
 }
 
 /** Turns a Markdown answer into text that sounds right. */

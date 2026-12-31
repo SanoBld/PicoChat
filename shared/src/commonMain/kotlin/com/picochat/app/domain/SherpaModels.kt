@@ -2,6 +2,7 @@ package com.picochat.app.domain
 
 import com.picochat.app.platform.SherpaRuntime
 import com.picochat.app.platform.SttFiles
+import com.picochat.app.platform.TtsFiles
 import com.picochat.app.util.Bzip2Source
 import com.picochat.app.util.Disk
 import com.picochat.app.util.Http
@@ -32,13 +33,18 @@ import okio.IOException
 import okio.Path.Companion.toPath
 import okio.buffer
 
-/** Downloads and unpacks the offline voice models: speech recognition (Canary) and natural voices (Piper). */
+/** Downloads and unpacks the offline voice models: speech recognition (Canary) and natural voices (Supertonic). */
 object SherpaModels {
     private const val BASE = "https://github.com/k2-fsa/sherpa-onnx/releases/download/"
     /** NVIDIA Canary (CC BY 4.0), the four languages of the app: as fast as Whisper tiny, with far fewer mistakes. */
     private const val ASR = "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8"
     /** Downloaded by the first versions of PicoChat. Still used until the person downloads the new one. */
     private const val OLD_ASR = "sherpa-onnx-whisper-tiny"
+    /** Supertonic 3 (OpenRAIL-M): more natural than Piper, one download for every language and ten voices. */
+    private const val NATURAL = "sherpa-onnx-supertonic-3-tts-int8-2026-05-11"
+    /** Voices of [NATURAL]: the women first, then the men. */
+    const val VOICES = 10
+    const val WOMEN = 5
     private const val READY = ".ok"
     const val ASR_KEY = "asr"
     private val voices = mapOf(
@@ -96,7 +102,10 @@ object SherpaModels {
 
     /** False while the speech recognition is missing, or is the old one. */
     fun hasLatestAsr(): Boolean = supported && Disk.exists(vadPath()) && isReady(ASR)
-    fun hasVoice(lang: String): Boolean = supported && isReady(voiceName(lang))
+    fun hasVoice(lang: String): Boolean = hasNaturalVoice() || (supported && isReady(voiceName(lang)))
+
+    /** False while the voice is missing, or is one of the old ones. */
+    fun hasNaturalVoice(): Boolean = supported && isReady(NATURAL)
 
     /** Space used by all the voice models, in bytes. */
     fun totalBytes(): Long = Disk.fs.listRecursively(root().toPath()).sumOf { Disk.fs.metadataOrNull(it)?.size ?: 0L }
@@ -106,7 +115,9 @@ object SherpaModels {
         Disk.delete(vadPath())
     }
 
-    fun deleteVoice(lang: String) = Disk.fs.deleteRecursively(folder(voiceName(lang)).toPath())
+    fun deleteVoice(lang: String) {
+        for (name in listOf(NATURAL, voiceName(lang))) Disk.fs.deleteRecursively(folder(name).toPath())
+    }
 
     fun deleteAll() = Disk.fs.deleteRecursively(root().toPath())
 
@@ -127,11 +138,10 @@ object SherpaModels {
         )
     }
 
-    internal class VoiceFiles(val model: String, val tokens: String, val dataDir: String)
-
-    internal fun voiceFiles(lang: String): VoiceFiles {
+    internal fun voiceFiles(lang: String): TtsFiles {
+        if (isReady(NATURAL)) return TtsFiles.Supertonic(folder(NATURAL))
         val n = voiceName(lang)
-        return VoiceFiles(find(n, ".onnx"), folder(n) + "/tokens.txt", folder(n) + "/espeak-ng-data")
+        return TtsFiles.Piper(find(n, ".onnx"), folder(n) + "/tokens.txt", folder(n) + "/espeak-ng-data")
     }
 
     /** Downloads the speech recognition if needed. Throws when the download fails. */
@@ -147,8 +157,11 @@ object SherpaModels {
         Disk.fs.deleteRecursively(folder(OLD_ASR).toPath())
     }
 
-    /** Downloads the natural voice of a language if needed. Throws when the download fails. */
-    suspend fun ensureVoice(lang: String) = working(lang, { hasVoice(lang) }) { pack("tts-models", voiceName(lang), 0f) { true } }
+    /** Downloads the natural voice if needed, asked for the language [lang]. Throws when the download fails. */
+    suspend fun ensureVoice(lang: String) = working(lang, ::hasNaturalVoice) {
+        pack("tts-models", NATURAL, 0f) { true }
+        for (old in voices.values) Disk.fs.deleteRecursively(folder(old).toPath())
+    }
 
     /** Stops the download in progress. The page that waits for it sees a cancellation. */
     fun cancel() {

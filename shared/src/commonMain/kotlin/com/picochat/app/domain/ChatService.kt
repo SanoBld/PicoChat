@@ -106,6 +106,7 @@ object ChatService {
             files = files.map { it.name },
             images = files.mapNotNull { it.imagePath },
         )
+        files.forEach { f -> (f.path ?: f.imagePath)?.let(DocStore::bytes)?.let { DocStore.put(user, f.name, it) } }
         ChatStore.update(chatId) { c ->
             c.copy(
                 messages = c.messages + user,
@@ -173,7 +174,7 @@ object ChatService {
 
     /** The files of a question already sent. The pictures are only known until the app closes. */
     private fun attachmentsOf(m: ChatMessage): List<Attachment> =
-        FileContext.read(m.context) + m.images.map { Attachment(it.substringAfterLast('/'), "", it) }
+        FileContext.read(m.context).map { it.copy(path = DocStore.find(m, it.name)) } + m.images.map { Attachment(it.substringAfterLast('/'), "", it) }
 
     /** Replaces a question, with its files, and answers it. What came after it is removed. */
     fun edit(chatId: String, messageId: String, text: String) {
@@ -277,7 +278,19 @@ object ChatService {
 
     /** The button on a picture that failed: tries again. */
     fun retryImage(chatId: String, messageId: String, card: JsonObject) {
-        scope.launch { Pictures.retry(chatId, messageId, card) }
+        scope.launch {
+            when (card.cardType) {
+                PhotoCards.TYPE -> PhotoCards.retry(chatId, messageId, card)
+                AudioCards.TYPE -> AudioCards.retry(chatId, messageId, card)
+                else -> Pictures.retry(chatId, messageId, card)
+            }
+        }
+    }
+
+    /** A sound file of an answer, from its menu. */
+    fun makeAudio(chatId: String, messageId: String) {
+        val text = ChatStore.get(chatId)?.messages?.firstOrNull { it.id == messageId }?.text?.takeIf { it.isNotBlank() } ?: return
+        scope.launch { AudioCards.fill(chatId, messageId, AudioCards.add(chatId, messageId, Citations.remove(withoutThoughts(text)))) }
     }
 
     // ---- Work

@@ -1,5 +1,16 @@
 package com.picochat.app.ui.screens.chat
 
+import androidx.compose.material.icons.rounded.FolderZip
+import com.picochat.app.ui.components.M3ButtonKind
+import com.picochat.app.ui.components.M3LabelButton
+import com.picochat.app.data.model.ChatMessage
+import com.picochat.app.util.Zip
+import com.picochat.app.util.FilePick
+import com.picochat.app.ui.navigation.currentNav
+import com.picochat.app.ui.screens.files.openFile
+import com.picochat.app.ui.screens.files.icon
+import com.picochat.app.ui.screens.files.FileKind
+import com.picochat.app.domain.DocStore
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -22,14 +33,11 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.NorthEast
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.TableChart
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -56,7 +64,6 @@ import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.picochat.app.core.M3Haptic
 import com.picochat.app.data.model.formatBytes
-import com.picochat.app.domain.FileConvert
 import com.picochat.app.domain.FileOutput
 import com.picochat.app.domain.GeneratedFile
 import com.picochat.app.domain.WebSearch
@@ -175,92 +182,57 @@ private fun CodeText(text: String) {
 
 // ── Files written by the AI ──────────────────────────────────────────────────
 
-private val TableTypes = setOf("csv", "tsv", "xlsx")
-private val CodeTypes = setOf("json", "xml", "html", "py", "js", "ts", "dart", "css", "sql", "java", "kt", "c", "cpp")
-private val TextTypes = setOf("md", "docx", "pdf")
-private const val MAX_ROWS = 300
+/** The file as the app changed it for this message, or made from its text. */
+private fun bytesOf(file: GeneratedFile, message: ChatMessage): ByteArray =
+    DocStore.find(message, file.name)?.let(DocStore::bytes) ?: FileOutput.bytes(file)
 
-private val GeneratedFile.type: String get() = name.substringAfterLast('.', "").lowercase()
-
-private suspend fun saveFile(f: GeneratedFile) {
-    if (FileOutput.save(f)) M3Overlay.toast(tr("file_saved"), M3Haptic.Success)
+private suspend fun saveBytes(name: String, bytes: ByteArray) {
+    if (FilePick.save(name, bytes)) M3Overlay.toast(tr("file_saved"), M3Haptic.Success)
 }
 
-/** A file of the answer: a press shows it, the button saves it. */
+/** A file of the answer: a press opens it, the buttons share and save it. */
 @Composable
-internal fun WrittenFileCard(file: GeneratedFile) {
+internal fun WrittenFileCard(file: GeneratedFile, message: ChatMessage) {
     val s = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
-    var open by remember { mutableStateOf(false) }
+    val nav = currentNav()
+    val bytes = remember(file, message.id) { bytesOf(file, message) }
+    val kind = FileKind.of(file.name)
     FadeSlideIn(Modifier.padding(top = 6.dp)) {
-        M3PressCard(Modifier.widthIn(max = 420.dp), color = s.secondaryContainer, padding = 10.dp, onClick = { open = true }) {
+        M3PressCard(Modifier.widthIn(max = 420.dp), color = s.secondaryContainer, padding = 10.dp, onClick = { nav.openFile(file.name, bytes, file.content) }) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 M3CookieBadge(color = s.secondary, size = 44.dp) {
-                    Icon(
-                        when (file.type) {
-                            in TableTypes -> Icons.Rounded.TableChart
-                            in CodeTypes -> Icons.Rounded.Code
-                            else -> Icons.Rounded.Description
-                        },
-                        contentDescription = null, tint = s.onSecondary, modifier = Modifier.size(22.dp),
-                    )
+                    Icon(kind.icon, contentDescription = null, tint = s.onSecondary, modifier = Modifier.size(22.dp))
                 }
                 Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                     Text(file.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.ExtraBold, color = s.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
-                        formatBytes(file.content.encodeToByteArray().size.toLong()),
+                        "${formatBytes(bytes.size.toLong())} · ${tr("viewer_open")}",
                         style = MaterialTheme.typography.bodySmall, color = s.onSecondaryContainer.copy(alpha = 0.7f),
                     )
                 }
                 val count = if (AppShare.supported) 2 else 1
                 if (AppShare.supported) {
-                    M3BarAction(Icons.Rounded.Share, tr("share"), onClick = { scope.launch { FileOutput.share(file) } }, index = 0, groupSize = count)
+                    M3BarAction(Icons.Rounded.Share, tr("share"), onClick = { scope.launch { AppShare.file(file.name, bytes) } }, index = 0, groupSize = count)
                 }
-                M3BarAction(Icons.Rounded.Download, tr("download"), onClick = { scope.launch { saveFile(file) } }, index = count - 1, groupSize = count)
+                M3BarAction(Icons.Rounded.Download, tr("download"), onClick = { scope.launch { saveBytes(file.name, bytes) } }, index = count - 1, groupSize = count)
             }
         }
     }
-    if (open) FileSheet(file) { open = false }
 }
 
+/** Saves all the files of an answer at once, in one archive. */
 @Composable
-private fun FileSheet(file: GeneratedFile, onDismiss: () -> Unit) {
+internal fun AllFilesButton(files: List<GeneratedFile>, message: ChatMessage) {
     val scope = rememberCoroutineScope()
-    ChatSheet(onDismiss) {
-        SheetTitle(file.name) {
-            M3BarAction(Icons.Rounded.ContentCopy, tr("copy"), onClick = { M3Overlay.copy(file.content, tr("copied")) }, index = 0, groupSize = 2)
-            M3BarAction(Icons.Rounded.Download, tr("download"), onClick = { scope.launch { saveFile(file) } }, index = 1, groupSize = 2)
-        }
-        SelectionContainer(Modifier.verticalScroll(rememberScrollState())) {
-            when (file.type) {
-                in TableTypes -> TablePreview(remember(file) { FileConvert.parseCsv(file.content) })
-                in TextTypes -> MarkdownLite(file.content)
-                else -> Box(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(14.dp),
-                ) { CodeText(file.content) }
+    M3LabelButton(
+        tr("viewer_zip_all"),
+        onClick = {
+            scope.launch {
+                val zip = Zip.pack(files.distinctBy { it.name }.map { it.name to bytesOf(it, message) })
+                saveBytes("files.zip", zip)
             }
-        }
-    }
-}
-
-@Composable
-private fun TablePreview(rows: List<List<String>>) {
-    val columns = rows.maxOfOrNull { it.size } ?: return
-    val line = MaterialTheme.colorScheme.outlineVariant
-    Row(Modifier.horizontalScroll(rememberScrollState())) {
-        for (c in 0 until columns) {
-            Column(Modifier.width(IntrinsicSize.Max)) {
-                rows.take(MAX_ROWS).forEachIndexed { r, row ->
-                    Text(
-                        row.getOrElse(c) { "" },
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = if (r == 0) FontWeight.ExtraBold else FontWeight.Normal,
-                        maxLines = 1,
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                    )
-                    HorizontalDivider(color = line)
-                }
-            }
-        }
-    }
+        },
+        modifier = Modifier.padding(top = 8.dp), kind = M3ButtonKind.Tonal, icon = Icons.Rounded.FolderZip,
+    )
 }
