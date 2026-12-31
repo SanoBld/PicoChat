@@ -774,7 +774,7 @@
  "vm_dl_asr": "Fast speech recognition",
  "vm_dl_asr_sub": "Offline model (~155 MB). Without it, the system engine is used.",
  "vm_dl_voice": "Natural voice",
- "vm_dl_voice_sub": "Offline neural voice (~65 MB per language).",
+ "vm_dl_voice_sub": "Offline neural voice, ten voices and every language (~130 MB).",
  "vm_dl_btn": "Download",
  "vm_dl_fail": "Download failed",
  "cst_added_only": "Added",
@@ -1184,5 +1184,11 @@
  "proj_tpl_travel": "Travel",
  "proj_tpl_travel_inst": "You help me plan this trip: route, budget, things to book. Take the documents and my tastes into account.",
   "set_ai_not_done": "I have not changed any setting. Here is “{name}”: you can change it yourself.",
-  "set_ai_dark_too": "I also switched to the dark theme."
+  "set_ai_dark_too": "I also switched to the dark theme.",
+  "vm_dl_voice_new": "A new, far more natural voice, with ten voices to choose from (~130 MB).",
+  "vm_voice": "Voice",
+  "vm_voice_sub": "It says hello as soon as you pick it.",
+  "vm_voice_woman": "Woman",
+  "vm_voice_man": "Man",
+  "vm_voice_sample": "Hi, this is Pico. Here is my voice."
 }
