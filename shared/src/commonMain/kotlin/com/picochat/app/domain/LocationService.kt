@@ -4,7 +4,10 @@ import com.picochat.app.data.model.AppJson
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.Strings
 import com.picochat.app.platform.Geo
+import com.picochat.app.platform.GeoAddress
+import com.picochat.app.platform.GeoPoint
 import com.picochat.app.util.Http
+import kotlin.math.roundToInt
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
 import io.ktor.client.statement.bodyAsText
@@ -27,11 +30,13 @@ data class LocationState(
     val lat: Double? = null,
     val lon: Double? = null,
     val busy: Boolean = false,
+    /** The city of the internet connection, not the position of the device: it can be far off. */
+    val approximate: Boolean = false,
 )
 
 /**
- * Where the person is: the city typed in the settings, else the position of the device turned into a city
- * with OpenStreetMap, else the approximate city of the IP address.
+ * Where the person is: the city typed in the settings, else the position given by the device, turned into a city
+ * by the system or by OpenStreetMap, else the approximate city of the IP address.
  */
 object LocationService {
     private val _state = MutableStateFlow(LocationState())
@@ -72,6 +77,20 @@ object LocationService {
 
     private suspend fun fromDevice(): LocationState? {
         val p = Geo.current() ?: return null
+        val named = quietly { Geo.address(p, Strings.lang)?.let(::named) } ?: quietly { reverse(p) }
+        return atDevice(p, named)
+    }
+
+    /** The position of the device stays, even when no service can name it: the city of the IP would be worse. */
+    internal fun atDevice(p: GeoPoint, named: LocationState?): LocationState =
+        (named ?: LocationState(label = "${rounded(p.lat)}, ${rounded(p.lon)}")).copy(lat = p.lat, lon = p.lon)
+
+    private fun rounded(v: Double) = (v * 1000).roundToInt() / 1000.0
+
+    private fun named(a: GeoAddress) =
+        LocationState(label = listOfNotNull(a.city, a.country).joinToString(", "), city = a.city, address = a.address)
+
+    private suspend fun reverse(p: GeoPoint): LocationState? {
         val body = Http.api.get("https://nominatim.openstreetmap.org/reverse") {
             parameter("format", "jsonv2")
             parameter("zoom", 18)
@@ -79,8 +98,7 @@ object LocationService {
             parameter("lon", p.lon)
             parameter("accept-language", Strings.lang)
         }.bodyAsText()
-        val found = parseReverse(AppJson.parseToJsonElement(body).jsonObject) ?: return null
-        return found.copy(lat = p.lat, lon = p.lon)
+        return parseReverse(AppJson.parseToJsonElement(body).jsonObject)
     }
 
     private suspend fun fromIp(): LocationState? =
@@ -101,6 +119,7 @@ object LocationService {
             city = city,
             lat = j["latitude"]?.jsonPrimitive?.doubleOrNull,
             lon = j["longitude"]?.jsonPrimitive?.doubleOrNull,
+            approximate = true,
         )
     }
 

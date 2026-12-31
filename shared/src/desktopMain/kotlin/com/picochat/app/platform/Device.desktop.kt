@@ -2,6 +2,9 @@ package com.picochat.app.platform
 
 import com.sun.management.OperatingSystemMXBean
 import java.lang.management.ManagementFactory
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.IO
+import kotlinx.coroutines.withContext
 
 internal enum class DesktopOs { WINDOWS, MAC, LINUX }
 
@@ -23,9 +26,22 @@ actual object PhoneData {
     actual fun notifications(): List<String> = emptyList()
 }
 
-/** No position sensor: LocationService falls back to the city of the internet connection. */
+/**
+ * The location service of the computer: Windows location, Core Location on macOS, GeoClue on Linux. None of them
+ * names the place, LocationService asks OpenStreetMap for that.
+ */
 actual object Geo {
-    actual suspend fun current(): GeoPoint? = null
+    actual suspend fun current(): GeoPoint? = withContext(Dispatchers.IO) {
+        runCatching {
+            when (desktopOs) {
+                DesktopOs.WINDOWS -> WindowsLocation.current()
+                DesktopOs.MAC -> MacLocation.current()
+                DesktopOs.LINUX -> LinuxLocation.current()
+            }
+        }.getOrNull()
+    }
+
+    actual suspend fun address(point: GeoPoint, language: String): GeoAddress? = null
 }
 
 actual fun totalRamGb(): Double? =

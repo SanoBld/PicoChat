@@ -84,13 +84,14 @@ fun ContextPage(nav: NavController) {
                     )
                 }
                 row {
+                    val approximate = place.approximate
                     val place = label
                     SettingActionRow(
                         Icons.Rounded.MyLocation,
                         when {
                             busy -> "…"
                             place == null -> tr("ctx_location_none")
-                            else -> tr("ctx_location_now", mapOf("place" to place))
+                            else -> tr(if (approximate) "ctx_location_approx" else "ctx_location_now", mapOf("place" to place))
                         },
                         subtitle = tr("ctx_refresh"),
                         onClick = { scope.launch { LocationService.refresh() } },
