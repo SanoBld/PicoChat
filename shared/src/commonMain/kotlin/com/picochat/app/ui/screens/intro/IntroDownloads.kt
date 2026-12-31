@@ -116,7 +116,7 @@ internal fun DownloadsPill() {
 private fun firstModels(): List<RecommendedModel> {
     val memory = DeviceMemory.ofThisDevice()
     val balanced = recommendedModels.firstOrNull { it.blurbKey == "rec_balanced" && (memory == null || ModelFit.judge(it.weights, memory) == Fit.GOOD) }
-    return listOfNotNull(recommendedModels.minBy { it.approxMb }, balanced, memory?.let(DeviceSpecs::bestFor)).distinct()
+    return listOfNotNull(recommendedModels.filterNot { it.specialist }.minBy { it.approxMb }, balanced, memory?.let(DeviceSpecs::bestFor)).distinct()
 }
 
 /** Every other suggestion that fits in the memory, from the lightest. */

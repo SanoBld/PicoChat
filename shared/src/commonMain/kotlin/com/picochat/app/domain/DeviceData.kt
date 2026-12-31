@@ -90,7 +90,7 @@ object DeviceSpecs {
      * stay in the store, for those who look for them: nobody expects a first download of 35 GB.
      */
     fun bestFor(memory: DeviceMemory): RecommendedModel? = recommendedModels
-        .filter { ModelFit.judge(it.weights, memory) == Fit.GOOD }
+        .filter { !it.specialist && ModelFit.judge(it.weights, memory) == Fit.GOOD }
         .filter { it.approxMb <= if (it.moe) BIGGEST_MB else if (memory.mobile) BIGGEST_PHONE_MB else BIGGEST_WHOLE_MB }
         .maxByOrNull { it.approxMb }
 

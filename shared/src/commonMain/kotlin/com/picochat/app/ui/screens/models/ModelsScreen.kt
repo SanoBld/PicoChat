@@ -131,7 +131,7 @@ fun ModelsScreen() {
         )
         M3Switcher(tab, Modifier.weight(1f)) { t ->
             when (t) {
-                DISCOVER -> DiscoverTab()
+                DISCOVER -> DiscoverTab(onCloud = { tab = CLOUD })
                 INSTALLED -> InstalledTab(onDiscover = { tab = DISCOVER })
                 DOWNLOADS -> DownloadsTab()
                 else -> CloudStoreTab(currentNav())

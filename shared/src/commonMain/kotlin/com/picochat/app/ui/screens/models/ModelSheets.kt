@@ -61,6 +61,7 @@ import com.picochat.app.data.model.RecommendedModel
 import com.picochat.app.data.model.formatBytes
 import com.picochat.app.data.model.withoutSplit
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.domain.Abilities
 import com.picochat.app.domain.AnswerModel
 import com.picochat.app.domain.DeviceMemory
 import com.picochat.app.domain.DownloadState
@@ -71,6 +72,7 @@ import com.picochat.app.domain.ModelManager
 import com.picochat.app.domain.Tuning
 import com.picochat.app.l10n.Strings
 import com.picochat.app.l10n.tr
+import com.picochat.app.ui.components.AbilityList
 import com.picochat.app.ui.components.FadeSlideIn
 import com.picochat.app.ui.components.M3BarAction
 import com.picochat.app.ui.components.M3ButtonKind
@@ -147,6 +149,7 @@ internal fun ModelDetailSheet(m: RecommendedModel, onDismiss: () -> Unit, onChoo
             if (memory != null) {
                 if (ModelFit.hasLighterFit(m, memory)) FitBanner(Fit.GOOD, tr("store_lighter")) else FitBanner(ModelFit.judge(m.weights, memory))
             }
+            AbilityList(Abilities.of(m))
             if (m.vision) VisionSwitch(vision, null) { vision = it }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 M3LabelButton(tr("detail_choose_quant"), onChooseFile, Modifier.weight(1f), M3ButtonKind.Tonal, Icons.Rounded.Tune, expand = true, height = 48.dp)
