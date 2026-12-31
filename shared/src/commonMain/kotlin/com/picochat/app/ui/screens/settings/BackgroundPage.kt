@@ -55,12 +55,14 @@ fun BackgroundPage(nav: NavController) {
             iconOn = Icons.Rounded.Layers,
             iconOff = Icons.Rounded.LayersClear,
         )
-        SettingsSection(tr("bg_what"), footer = tr("bg_note")) {
+        // What each system allows is only said on that system: a computer has nothing to add.
+        val note = if (desktop) null else tr(if (android) "bg_note_android" else "bg_note_ios")
+        SettingsSection(tr("bg_what"), footer = note) {
             row { BackgroundSwitch(Icons.AutoMirrored.Rounded.Chat, "answers", Prefs.bgAnswers, subtitle = workSubtitle("answers", android, desktop)) }
             row { BackgroundSwitch(Icons.Rounded.Downloading, "downloads", Prefs.notifBackground, subtitle = workSubtitle("downloads", android, desktop)) }
-            row { BackgroundSwitch(Icons.Rounded.Sync, "sync", Prefs.bgSync) }
+            row { BackgroundSwitch(Icons.Rounded.Sync, "sync", Prefs.bgSync, subtitle = tr(if (desktop) "bg_sync_pc" else "bg_sync_sub")) }
             if (KeepAwake.optional) row { BackgroundSwitch(Icons.Rounded.Bedtime, "awake", Prefs.bgAwake) }
-            row { BackgroundSwitch(Icons.Rounded.CloseFullscreen, "close", Prefs.bgClose, if (desktop) null else "bg_desktop_only") }
+            if (desktop) row { BackgroundSwitch(Icons.Rounded.CloseFullscreen, "close", Prefs.bgClose) }
         }
         if (SystemStartup.supported || SystemStartup.hotKeySupported) {
             SettingsSection(tr("sys_title")) {
@@ -134,25 +136,23 @@ private fun BatteryRow() {
     )
 }
 
-/** [missing] is the text key that says where the option exists, when it does not exist here. */
 @Composable
 private fun BackgroundSwitch(
     icon: ImageVector,
     key: String,
     pref: BoolPref,
-    missing: String? = null,
-    subtitle: String = tr(missing ?: "bg_${key}_sub"),
+    subtitle: String = tr("bg_${key}_sub"),
 ) {
     val scope = rememberCoroutineScope()
     SettingSwitchRow(
         icon = icon,
         title = tr("bg_$key"),
         subtitle = subtitle,
-        value = pref.value && missing == null,
-        onChanged = if (missing != null) null else ({ v ->
+        value = pref.value,
+        onChanged = { v ->
             pref.set(v)
             // The work shows a notification on Android: ask for the right to post it.
             if (v && SystemNotifications.keepsAlive) scope.launch { NotifService.requestPermission() }
-        }),
+        },
     )
 }

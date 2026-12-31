@@ -2,6 +2,10 @@
 
 package com.picochat.app.platform
 
+import platform.UIKit.UIApplicationOpenSettingsURLString
+import platform.UIKit.UIApplication
+import platform.Foundation.NSURL
+import platform.AVFAudio.AVAudioSessionRecordPermissionDenied
 import com.picochat.app.util.Downsampler
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.ObjCSignatureOverride
@@ -114,6 +118,16 @@ actual object SystemTts {
         MainScope().launch {
             synth.stopSpeakingAtBoundary(AVSpeechBoundary.AVSpeechBoundaryImmediate)
             end?.complete(true)
+        }
+    }
+}
+
+actual object MicAccess {
+    actual fun denied() = AVAudioSession.sharedInstance().recordPermission() == AVAudioSessionRecordPermissionDenied
+
+    actual fun openSettings() {
+        NSURL.URLWithString(UIApplicationOpenSettingsURLString)?.let {
+            UIApplication.sharedApplication.openURL(it, emptyMap<Any?, Any>(), null)
         }
     }
 }

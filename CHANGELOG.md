@@ -22,7 +22,7 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 - Better small models are suggested: Luth LFM2 700M (made for French) instead of Qwen3 0.6B, LFM2.5 1.2B, and Qwen3.5 2B instead of Qwen3 1.7B.
 - Answers show nested lists, task lists and simple formulas.
 - On wide screens, the list of chats and the side menu can be reduced or hidden (Ctrl or Cmd with B, with Shift for the menu), you choose what they become, and the list can be dragged wider.
-- An Updates page, like LastStats: the new version and what it brings, installed from the app (Android, Windows, macOS, Linux packages), automatic check, beta versions, version history.
+- An Updates page, like LastStats: the new version and what it brings, installed from the app (Android, Windows, macOS, Linux packages), automatic check, beta versions, version history. A new version is proposed as soon as it is found, and can install itself.
 - Sync between your devices on the local network, encrypted, without a server. It also works with the Flutter version.
 - Sync access can be closed: no new device can join and nothing is searched for, your devices keep syncing. Devices can be removed, and you choose their icon, which way the data goes and which chats are shared.
 - Native notifications like LastStats on every system: live download progress on Android (status bar chip on Android 16) with pause and cancel buttons, taskbar or Dock progress on Windows and macOS, "model ready", "download failed" and "answer ready" everywhere, buttons and taps that act in the app. Share button for answers and files on phones.

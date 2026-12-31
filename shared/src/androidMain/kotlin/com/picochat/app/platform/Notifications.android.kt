@@ -22,6 +22,7 @@ import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.picochat.app.core.AppVisibility
 import com.picochat.app.domain.NotifService
 import com.picochat.app.l10n.tr
 import com.picochat.app.util.AndroidContext
@@ -266,8 +267,13 @@ actual object SystemNotifications {
             State.STARTING -> Unit // the service shows [current] when it starts
             State.OFF -> {
                 state = State.STARTING
-                // Android refuses to start it while the app is in the background: a plain notification then
-                runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, DownloadService::class.java)) }
+                // Android refuses to start it while the app is in the background: a plain notification then.
+                // On screen, a plain start: startForegroundService kills the app when the phone is too busy to
+                // run the service in time, which a model writing on every core can cause.
+                val service = Intent(ctx, DownloadService::class.java)
+                runCatching {
+                    if (AppVisibility.visible.value) ctx.startService(service) else ContextCompat.startForegroundService(ctx, service)
+                }
                     .onFailure {
                         state = State.OFF
                         post(spec)

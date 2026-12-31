@@ -100,6 +100,11 @@ actual object SystemTts {
 }
 
 /** Desktop systems have no speech recognizer that an app can use: the offline model does the work. */
+actual object MicAccess {
+    actual fun denied() = false
+    actual fun openSettings() = Unit
+}
+
 actual object SystemStt {
     actual suspend fun start(lang: String, listener: SystemSttListener) = false
     actual fun stop() = Unit

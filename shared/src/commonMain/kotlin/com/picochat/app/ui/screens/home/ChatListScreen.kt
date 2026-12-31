@@ -195,7 +195,11 @@ fun ChatListScreen(
     val chats by ChatStore.chats.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
     val projects by ProjectStore.projects.collectAsState()
-    val sections = remember(chats, query, projects) { chatSections(outsideProjects(ChatStore.search(query), projects), localDate(nowMillis())) }
+    val sections = remember(chats, query, projects) {
+        // A chat opened but never used (voice mode closed at once, for example) is not worth a line.
+        val used = ChatStore.search(query).filter { it.messages.isNotEmpty() || !it.instructions.isNullOrEmpty() }
+        chatSections(outsideProjects(used, projects), localDate(nowMillis()))
+    }
     val actions = rememberChatActions()
     val barSpace = LocalBottomBarSpace.current
     val side = if (pane) 12.dp else 16.dp

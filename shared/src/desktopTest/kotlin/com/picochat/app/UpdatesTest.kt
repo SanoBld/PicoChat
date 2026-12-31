@@ -57,6 +57,7 @@ class UpdatesTest {
     @BeforeTest
     fun start() {
         Prefs.betaUpdates.set(false)
+        Prefs.updateLaterVersion.set("")
         Releases.api = "$base/releases"
     }
 
@@ -126,6 +127,43 @@ class UpdatesTest {
         File(dir, "99.1.0").setLastModified(System.currentTimeMillis() - 2 * 86_400_000L)
         Updates.clean()
         assertEquals(listOf("99.0.0"), dir.list()?.toList())
+    }
+
+    private fun releaseWithFile(version: String) =
+        """{"tag_name":"v$version","assets":[${listOf("PicoChat-macos-arm64.dmg", "PicoChat-macos-x64.dmg", "picochat-linux.deb", "picochat-linux-arm64.deb", "PicoChat-Setup.exe")
+            .joinToString(",") { """{"name":"$it","browser_download_url":"$base/app.deb","size":${content.size}}""" }}]}"""
+
+    @Test
+    fun aNewVersionIsProposedUnlessPutOff() {
+        releases = "[${release("99.0.0")}]"
+        check()
+        assertFalse(Updates.offer.value, "a check made by hand proposes nothing")
+        Updates.propose()
+        assertTrue(Updates.offer.value)
+        Updates.later()
+        Updates.propose()
+        assertFalse(Updates.offer.value)
+        // A day later, or with another version, it comes back
+        Prefs.updateLaterAt.set(Prefs.updateLaterAt.value - 2 * 86_400_000L)
+        Updates.propose()
+        assertTrue(Updates.offer.value)
+        releases = "[]"
+        check()
+        assertFalse(Updates.offer.value)
+    }
+
+    @Test
+    fun anAutomaticInstallationIsTriedOnce() {
+        releases = "[${releaseWithFile("99.0.0")}]"
+        check()
+        val info = Updates.available.value!!.copy(file = UpdateFile("a.deb", "$base/app.deb", 1, null, installer = true))
+        assertFalse(Updates.installsByItself(info))
+        Prefs.autoInstallUpdates.set(true)
+        assertTrue(Updates.installsByItself(info))
+        Prefs.updateTried.set("99.0.0")
+        assertFalse(Updates.installsByItself(info), "it did not work the first time: only proposed")
+        Prefs.autoInstallUpdates.set(false)
+        Prefs.updateTried.set("")
     }
 
     // ---- The scripts, with fake tools of the system

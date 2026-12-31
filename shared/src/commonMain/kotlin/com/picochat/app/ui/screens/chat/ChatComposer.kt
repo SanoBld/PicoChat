@@ -100,6 +100,7 @@ import com.picochat.app.domain.Attachments
 import com.picochat.app.domain.ChatService
 import com.picochat.app.domain.LocationService
 import com.picochat.app.domain.VoiceInput
+import com.picochat.app.domain.VoiceProblem
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.ChatToolsSheet
 import com.picochat.app.ui.components.EffortPicker
@@ -162,7 +163,7 @@ internal fun ChatComposer(
         scope.launch {
             mine = true
             val ok = VoiceInput.start(value.text) { write(TextFieldValue(it, TextRange(it.length))) }
-            if (!ok) M3Overlay.toast(tr("voice_unavailable"))
+            if (!ok) M3Overlay.toast(VoiceProblem.ofFailure().message)
         }
     }
     LaunchedEffect(dictateNow) { if (dictateNow && !VoiceInput.listening.value) dictate() }
