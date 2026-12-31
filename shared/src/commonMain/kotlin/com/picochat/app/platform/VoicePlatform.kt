@@ -14,8 +14,8 @@ interface SystemSttListener {
     fun onFinal(text: String)
     /** Volume of the voice, 0 to 1. */
     fun onLevel(level: Float)
-    /** The recognizer stopped. When [canRestart] is true, listening again makes sense. */
-    fun onEnd(canRestart: Boolean)
+    /** The recognizer stopped. When [canRestart] is true, listening again makes sense. [error]: code of the system. */
+    fun onEnd(canRestart: Boolean, error: Int = 0)
 }
 
 /** The speech recognizer of the system (Android and iOS). Used when the offline model is missing. */
@@ -25,6 +25,14 @@ expect object SystemStt {
     /** Ends the phrase: the last words still arrive in [SystemSttListener.onFinal]. */
     fun stop()
     fun cancel()
+}
+
+/** What the person decided about the microphone. */
+expect object MicAccess {
+    /** True when the app is not allowed to listen. */
+    fun denied(): Boolean
+    /** The system page where the person allows it. */
+    fun openSettings()
 }
 
 /** Microphone, as 16 kHz mono samples between -1 and 1. */

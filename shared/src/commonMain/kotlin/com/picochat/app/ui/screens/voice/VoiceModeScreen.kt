@@ -5,14 +5,12 @@ package com.picochat.app.ui.screens.voice
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -29,7 +27,9 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Keyboard
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MicOff
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -44,7 +44,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,14 +59,17 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.ChatService
+import com.picochat.app.domain.SherpaModels
+import com.picochat.app.domain.VoiceDownloads
+import com.picochat.app.domain.VoiceProblem
 import com.picochat.app.domain.VoiceCommands
 import com.picochat.app.domain.VoiceInput
 import com.picochat.app.domain.VoiceService
 import com.picochat.app.domain.VoiceTalk
 import com.picochat.app.l10n.tr
+import com.picochat.app.platform.MicAccess
 import com.picochat.app.ui.components.M3Corners
 import com.picochat.app.ui.components.M3MorphSurface
-import com.picochat.app.ui.components.M3Overlay
 import com.picochat.app.ui.components.PicoFace
 import com.picochat.app.ui.components.PicoMood
 import com.picochat.app.ui.navigation.PlatformBackHandler
@@ -80,18 +82,24 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-internal enum class VoiceState { Starting, Listening, Thinking, Speaking, Paused }
+internal enum class VoiceState { Starting, Listening, Thinking, Speaking, Paused, Problem }
 
 /** The microphone closes by itself when nobody has spoken for this long. */
 private const val PATIENCE_MS = 45_000L
+
+/** The page slides in first: loading the models takes every core of the phone. */
+private const val ENTRANCE_MS = 400L
 
 /** One conversation out loud. It lives as long as the screen. */
 private class VoiceCall(chatId: String, private val scope: CoroutineScope, private val onEnd: () -> Unit) {
     val talk = VoiceTalk(chatId)
     var paused by mutableStateOf(false)
+        private set
+    var problem by mutableStateOf<VoiceProblem?>(null)
         private set
 
     /** Outlives the screen: the microphone must close even when the page is already gone. */
@@ -100,12 +108,19 @@ private class VoiceCall(chatId: String, private val scope: CoroutineScope, priva
 
     fun start() {
         paused = false
+        problem = null
         loop?.cancel()
         loop = scope.launch {
-            launch { talk.prepare() }
+            launch {
+                delay(ENTRANCE_MS)
+                talk.prepare()
+            }
             while (true) {
                 when (val said = talk.listen(PATIENCE_MS)) {
-                    VoiceTalk.Heard.Unavailable -> return@launch fail("voice_unavailable")
+                    VoiceTalk.Heard.Unavailable -> {
+                        problem = VoiceProblem.ofFailure()
+                        return@launch
+                    }
                     VoiceTalk.Heard.Silence -> {
                         paused = true
                         return@launch
@@ -113,29 +128,27 @@ private class VoiceCall(chatId: String, private val scope: CoroutineScope, priva
                     is VoiceTalk.Heard.Words -> when {
                         said.text.isEmpty() -> Unit
                         VoiceCommands.isGoodbye(said.text) -> return@launch onEnd()
-                        !talk.answer(said.text) -> return@launch fail("no_model_title")
+                        !talk.answer(said.text) -> {
+                            problem = VoiceProblem.Model
+                            return@launch
+                        }
                     }
                 }
             }
         }
     }
 
-    private fun fail(message: String) {
-        M3Overlay.toast(tr(message))
-        onEnd()
-    }
-
     /** Tap on the circle: interrupt the AI, send now without waiting for the pause, or start again. */
     fun tap() {
         when {
-            paused -> start()
+            paused || problem != null -> start()
             talk.phase.value == VoiceTalk.Phase.Listening -> talk.finishTurn()
             talk.phase.value != VoiceTalk.Phase.Idle -> talk.interrupt()
         }
     }
 
     fun togglePause() {
-        if (paused) return start()
+        if (paused || problem != null) return start()
         stop()
         paused = true
         release.launch { talk.close() }
@@ -177,7 +190,16 @@ fun VoiceModeScreen(chatId: String, onClose: () -> Unit, modifier: Modifier = Mo
     val micOn by VoiceInput.listening.collectAsState()
     val modelLoading by ChatService.loadingModel.collectAsState()
     val searching by ChatService.searching.collectAsState()
+    val problem = call.problem
+    val downloads by VoiceDownloads.tasks.collectAsState()
+    val download = downloads[VoiceDownloads.ASR]
+    val progress by SherpaModels.progress.collectAsState()
+    // The recognition the person just asked for is there: the conversation starts by itself.
+    LaunchedEffect(problem, download) {
+        if (problem == VoiceProblem.Recognition && download == null && SherpaModels.hasAsr()) call.start()
+    }
     val state = when {
+        problem != null -> VoiceState.Problem
         call.paused -> VoiceState.Paused
         phase == VoiceTalk.Phase.Idle || (phase == VoiceTalk.Phase.Listening && !micOn) -> VoiceState.Starting
         phase == VoiceTalk.Phase.Listening -> VoiceState.Listening
@@ -190,6 +212,7 @@ fun VoiceModeScreen(chatId: String, onClose: () -> Unit, modifier: Modifier = Mo
         VoiceState.Thinking -> if (searching) tr("searching_web") else if (modelLoading) tr("step_load") else tr("vm_thinking")
         VoiceState.Speaking -> tr("vm_speaking")
         VoiceState.Paused -> tr("vm_paused")
+        VoiceState.Problem -> tr("vm_err_title")
     }
     // What a tap on the circle does right now
     val help = when (state) {
@@ -197,6 +220,7 @@ fun VoiceModeScreen(chatId: String, onClose: () -> Unit, modifier: Modifier = Mo
         VoiceState.Listening -> if (heard.isEmpty()) tr("vm_hint") else ""
         VoiceState.Speaking -> if (Prefs.voiceBargeIn.value) tr("vm_help_barge") else tr("vm_help_stop")
         VoiceState.Paused -> tr("vm_help_resume")
+        VoiceState.Problem -> ""
     }
 
     Column(modifier.fillMaxSize().keepScreenOn().background(s.surface).safeDrawingPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -212,28 +236,41 @@ fun VoiceModeScreen(chatId: String, onClose: () -> Unit, modifier: Modifier = Mo
             Text(tr("vm_title"), Modifier.weight(1f), style = t.titleMedium, fontWeight = FontWeight.ExtraBold)
             modelPicker()
         }
-        Spacer(Modifier.weight(1f))
-        Orb(state, call::tap)
-        M3Switcher(label, Modifier.padding(top = 28.dp, bottom = 14.dp)) {
-            Text(it, style = t.titleLarge, fontWeight = FontWeight.ExtraBold)
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Orb(state, call::tap) }
+        M3Switcher(label, Modifier.padding(bottom = 12.dp)) {
+            Text(it, style = t.titleLarge, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
         }
         Column(
-            Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 28.dp).animateContentSize(),
+            Modifier.weight(1f).widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 28.dp).verticalScroll(rememberScrollState()),
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            AnimatedVisibility(heard.isNotEmpty()) {
-                Text(
-                    "“$heard”", maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                    style = t.bodyLarge, fontStyle = FontStyle.Italic, color = s.onSurfaceVariant,
-                )
+            if (problem != null) {
+                Text(problem.message, textAlign = TextAlign.Center, style = t.bodyLarge, color = s.onSurfaceVariant)
+                when {
+                    problem == VoiceProblem.Recognition && download?.state == VoiceDownloads.State.FAILED ->
+                        Button({ VoiceDownloads.start(VoiceDownloads.ASR) }) { Text(tr("vm_dl_fail") + " · " + tr("vm_err_retry")) }
+                    problem == VoiceProblem.Recognition && download != null -> {
+                        LinearProgressIndicator({ progress ?: 0f }, Modifier.fillMaxWidth())
+                        Text("${((progress ?: 0f) * 100).toInt()} %", style = t.labelLarge)
+                    }
+                    problem == VoiceProblem.Recognition -> Button({ VoiceDownloads.start(VoiceDownloads.ASR) }) { Text(tr("vm_dl_btn")) }
+                    problem == VoiceProblem.Microphone -> Button(MicAccess::openSettings) { Text(tr("vm_err_mic_btn")) }
+                    problem == VoiceProblem.Listening -> Button(call::start) { Text(tr("vm_err_retry")) }
+                }
+            } else {
+                AnimatedVisibility(heard.isNotEmpty()) {
+                    Text(
+                        "“$heard”", maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+                        style = t.bodyLarge, fontStyle = FontStyle.Italic, color = s.onSurfaceVariant,
+                    )
+                }
+                if (lines.isNotEmpty()) Captions(lines, line)
+                AnimatedVisibility(help.isNotEmpty()) {
+                    Text(help, textAlign = TextAlign.Center, style = t.bodyMedium, color = s.onSurfaceVariant)
+                }
+                if (!hasVoice) Text(tr("vm_no_voice"), textAlign = TextAlign.Center, style = t.bodyMedium, color = s.error)
             }
-            if (lines.isNotEmpty()) Captions(lines, line)
-            AnimatedVisibility(help.isNotEmpty()) {
-                Text(help, textAlign = TextAlign.Center, style = t.bodyMedium, color = s.onSurfaceVariant)
-            }
-            if (!hasVoice) Text(tr("vm_no_voice"), textAlign = TextAlign.Center, style = t.bodyMedium, color = s.error)
         }
-        Spacer(Modifier.weight(1f))
         Row(Modifier.padding(top = 8.dp, bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             val paused = call.paused
             CallButton(
@@ -292,39 +329,41 @@ private fun Orb(state: VoiceState, onTap: () -> Unit) {
     val levels by VoiceInput.levels.collectAsState()
     val target = if (state == VoiceState.Listening && levels.isNotEmpty()) levels.takeLast(6).average().toFloat() else 0f
     val level by animateFloatAsState(target.coerceIn(0f, 1f), M3Motion.spatialFast(), label = "voice")
-    val loop = rememberLoop(2800, state == VoiceState.Thinking || state == VoiceState.Speaking)
-    val color by animateColorAsState(if (state == VoiceState.Paused) s.surfaceContainerHighest else s.primaryContainer, M3Motion.effectsSlow(), label = "orb")
-    val halo = if (state == VoiceState.Paused) 0f else 1f
+    val loop = rememberLoop(2800, state != VoiceState.Paused && state != VoiceState.Problem)
+    val color by animateColorAsState(
+        when (state) {
+            VoiceState.Paused -> s.surfaceContainerHighest
+            VoiceState.Problem -> s.errorContainer
+            else -> s.primaryContainer
+        },
+        M3Motion.effectsSlow(), label = "orb",
+    )
+    val calm = state == VoiceState.Paused || state == VoiceState.Problem
+    val halo by animateFloatAsState(if (calm) 0f else 1f, M3Motion.effectsSlow(), label = "halo")
     val mood = when (state) {
         VoiceState.Listening -> PicoMood.Curious
         VoiceState.Thinking -> PicoMood.Thinking
         VoiceState.Speaking -> PicoMood.Writing
-        VoiceState.Paused -> PicoMood.Sleepy
+        VoiceState.Paused, VoiceState.Problem -> PicoMood.Sleepy
         VoiceState.Starting -> PicoMood.Loading
     }
     Box(
         Modifier
-            .size(200.dp)
-            .graphicsLayer {
-                val breathe = 0.08f * (1 - abs(2 * loop.value - 1))
-                scaleX = 1 + level * 0.3f + breathe
-                scaleY = scaleX
-            }
+            .size(168.dp)
             .drawBehind {
-                val r = size.minDimension / 2 + (26 + level * 56).dp.toPx()
-                val edge = size.minDimension / 2 / r
-                drawCircle(
-                    Brush.radialGradient(
-                        0f to s.primary.copy(alpha = (0.28f + level * 0.3f) * halo),
-                        edge to s.primary.copy(alpha = (0.28f + level * 0.3f) * halo),
-                        1f to Color.Transparent,
-                        radius = r,
-                    ),
-                    radius = r,
-                )
+                // Read while drawing: the voice moves the rings without rebuilding the page.
+                val breathe = 1 - abs(2 * loop.value - 1)
+                for (ring in 3 downTo 1) {
+                    val grow = (ring * 14 + level * ring * 22 + breathe * ring * 4).dp.toPx()
+                    drawCircle(s.primary.copy(alpha = halo * (0.2f - ring * 0.045f)), size.minDimension / 2 + grow)
+                }
+            }
+            .graphicsLayer {
+                scaleX = 1 + level * 0.12f + 0.03f * (1 - abs(2 * loop.value - 1))
+                scaleY = scaleX
             }
             .background(color, CircleShape)
             .m3Clickable(onClick = onTap, shape = CircleShape),
         contentAlignment = Alignment.Center,
-    ) { PicoFace(110.dp, s.onPrimaryContainer, mood = mood) }
+    ) { PicoFace(100.dp, if (state == VoiceState.Problem) s.onErrorContainer else s.onPrimaryContainer, mood = mood) }
 }
