@@ -29,7 +29,7 @@
  "stop": "Stop",
  "send": "Send",
  "chat_hint": "Message PicoChat",
- "no_model_hint": "Download a model to start chatting",
+ "no_model_hint": "Get a model first",
  "empty_title": "How can I help?",
  "empty_title_name": "How can I help, {name}?",
  "empty_sub": "Everything runs on your device. Nothing leaves it.",
