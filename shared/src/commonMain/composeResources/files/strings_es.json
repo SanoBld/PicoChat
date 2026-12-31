@@ -1329,5 +1329,11 @@
  "proj_tab_custom": "Opciones",
  "proj_no_chat": "Aún no hay chats. Escriba su primera pregunta arriba.",
  "proj_any_emoji": "Cualquier emoji: escríbalo o péguelo",
- "proj_color": "Color {n}"
+ "proj_color": "Color {n}",
+  "vm_err_title": "No te oigo",
+  "vm_err_mic": "PicoChat no tiene acceso al micrófono.",
+  "vm_err_mic_btn": "Permitir el micrófono",
+  "vm_err_asr": "El reconocimiento de voz del teléfono no responde. El de PicoChat funciona sin internet (~155 MB).",
+  "vm_err_listen": "El micrófono no responde. Cierra las otras apps que lo usan y vuelve a intentarlo.",
+  "vm_err_retry": "Reintentar"
 }

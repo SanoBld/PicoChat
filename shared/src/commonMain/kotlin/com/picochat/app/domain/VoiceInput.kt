@@ -49,6 +49,10 @@ object VoiceInput {
     /** The last volumes of the voice (0 to 1), newest at the end. */
     val levels: StateFlow<List<Float>> = _levels
 
+    /** Code of the system recognizer when it gave up, 0 otherwise. Shown to the person, to find the cause. */
+    var lastError = 0
+        private set
+
     private var turnSilence: () -> Long = { 0L }
 
     /** How long the person has been silent, in ms. 0 while they speak. */
@@ -76,6 +80,7 @@ object VoiceInput {
             this@VoiceInput.onText = onText
             _transcript.value = ""
             _levels.value = flat
+            lastError = 0
             val offline = if (Prefs.voiceEngine.value == "whisper" && SherpaModels.hasAsr()) WhisperEngine(spokenByApp) else null
             for (e in listOfNotNull(offline, SystemEngine().takeIf { spokenByApp == null })) {
                 _listening.value = true
@@ -287,8 +292,9 @@ object VoiceInput {
         }
 
         // The system stops after each silence: listen again until the person ends the dictation.
-        override fun onEnd(canRestart: Boolean) {
+        override fun onEnd(canRestart: Boolean, error: Int) {
             if (!wanted || stopping) return
+            if (!canRestart) lastError = error
             if (live.isNotBlank()) onFinal(live)
             if (!canRestart || ++quickEnds > MAX_SILENT_ENDS) {
                 _listening.value = false

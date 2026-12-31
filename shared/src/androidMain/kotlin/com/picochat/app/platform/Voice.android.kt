@@ -11,6 +11,9 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.os.Bundle
+import android.provider.Settings
+import android.os.Build
+import android.net.Uri
 import android.speech.RecognitionListener
 import android.speech.RecognitionService
 import android.speech.RecognizerIntent
@@ -95,38 +98,72 @@ actual object SystemTts {
     }
 }
 
+actual object MicAccess {
+    actual fun denied() = !AndroidPlatform.granted(Manifest.permission.RECORD_AUDIO)
+
+    actual fun openSettings() {
+        AndroidContext.app.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", AndroidContext.app.packageName, null))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
 actual object SystemStt {
     private val main = MainScope()
     private var recognizer: SpeechRecognizer? = null
+    private var choice = 0 // the recognizer in use among [candidates]
 
     /**
-     * When PicoChat is the assistant of the phone, Android's default recognizer is PicoChat's own empty
-     * service: another one has to be named.
+     * Phones often have several recognizers, and some refuse other apps: the one chosen in Android first, then Google's,
+     * then the others, then the one inside the phone. PicoChat's own (empty, needed to be the assistant) is left out.
      */
-    private fun otherService(): ComponentName? {
-        val pm = AndroidContext.app.packageManager
-        val all = pm.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0).map { it.serviceInfo }
-            .filter { it.packageName != AndroidContext.app.packageName }
-        val best = all.firstOrNull { it.packageName.startsWith("com.google.android") } ?: all.firstOrNull() ?: return null
-        return ComponentName(best.packageName, best.name)
+    private fun candidates(): List<() -> SpeechRecognizer> {
+        val app = AndroidContext.app
+        val all = app.packageManager.queryIntentServices(Intent(RecognitionService.SERVICE_INTERFACE), 0)
+            .map { ComponentName(it.serviceInfo.packageName, it.serviceInfo.name) }
+            .filter { it.packageName != app.packageName }
+        val chosen = runCatching { Settings.Secure.getString(app.contentResolver, "voice_recognition_service") }.getOrNull()
+            ?.let(ComponentName::unflattenFromString)
+        val sorted = all.sortedBy {
+            when {
+                it == chosen -> 0
+                it.packageName == "com.google.android.googlequicksearchbox" -> 1
+                it.packageName.startsWith("com.google.android") -> 2
+                else -> 3
+            }
+        }
+        val out = sorted.map<ComponentName, () -> SpeechRecognizer> { c -> { SpeechRecognizer.createSpeechRecognizer(app, c) } }
+        return if (Build.VERSION.SDK_INT >= 31 && SpeechRecognizer.isOnDeviceRecognitionAvailable(app)) {
+            out + { SpeechRecognizer.createOnDeviceSpeechRecognizer(app) }
+        } else {
+            out
+        }
     }
 
     actual suspend fun start(lang: String, listener: SystemSttListener): Boolean {
-        val service = otherService() ?: return false
         if (!AndroidPlatform.request(Manifest.permission.RECORD_AUDIO)) return false
         return withContext(Dispatchers.Main) {
-            recognizer?.destroy()
-            val r = SpeechRecognizer.createSpeechRecognizer(AndroidContext.app, service)
-            recognizer = r
-            r.setRecognitionListener(Forward(listener))
-            r.startListening(
-                Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeFor(lang).toLanguageTag())
-                    .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-                    .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, AndroidContext.app.packageName),
-            )
-            true
+            val all = candidates()
+            while (choice < all.size) {
+                recognizer?.destroy()
+                val started = runCatching {
+                    val r = all[choice]()
+                    recognizer = r
+                    r.setRecognitionListener(Forward(listener, all.size))
+                    r.startListening(
+                        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                            .putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeFor(lang).toLanguageTag())
+                            .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                            .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, AndroidContext.app.packageName),
+                    )
+                }.isSuccess
+                if (started) return@withContext true
+                choice++
+            }
+            choice = 0
+            false
         }
     }
 
@@ -141,22 +178,35 @@ actual object SystemStt {
         }
     }
 
-    private class Forward(private val to: SystemSttListener) : RecognitionListener {
+    private class Forward(private val to: SystemSttListener, private val count: Int) : RecognitionListener {
+        private var heard = false
+
         private fun words(b: Bundle?) = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
 
         override fun onPartialResults(partialResults: Bundle?) {
-            words(partialResults).let { if (it.isNotBlank()) to.onPartial(it) }
+            words(partialResults).let {
+                if (it.isBlank()) return
+                heard = true
+                to.onPartial(it)
+            }
         }
 
         override fun onResults(results: Bundle?) {
+            heard = true
             to.onFinal(words(results))
             to.onEnd(canRestart = true)
         }
 
-        override fun onError(error: Int) = to.onEnd(
-            canRestart = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
-                error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT,
-        )
+        override fun onError(error: Int) {
+            val again = error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ||
+                error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT
+            if (again || heard) return to.onEnd(again, error)
+            // This one cannot do it: the next one takes its place.
+            choice++
+            val another = choice < count
+            if (!another) choice = 0
+            to.onEnd(another, error)
+        }
 
         override fun onRmsChanged(rmsdB: Float) = to.onLevel(((rmsdB + 2) / 12).coerceIn(0f, 1f))
         override fun onReadyForSpeech(params: Bundle?) = Unit
