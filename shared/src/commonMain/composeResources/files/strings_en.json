@@ -1184,5 +1184,14 @@
  "proj_tpl_travel": "Travel",
  "proj_tpl_travel_inst": "You help me plan this trip: route, budget, things to book. Take the documents and my tastes into account.",
   "set_ai_not_done": "I have not changed any setting. Here is “{name}”: you can change it yourself.",
-  "set_ai_dark_too": "I also switched to the dark theme."
+  "set_ai_dark_too": "I also switched to the dark theme.",
+ "model3d_view": "View in 3D",
+ "model3d_title": "3D object",
+ "model3d_failed": "This 3D object cannot be shown.",
+ "model3d_triangles": "triangles",
+ "model3d_ignored": "Ignored:",
+ "model3d_reset": "Recentre",
+ "model3d_wire": "Edges",
+ "model3d_stl": "Export as STL",
+ "model3d_saved": "STL file saved"
 }

@@ -1184,5 +1184,14 @@
  "proj_tpl_travel": "Reise",
  "proj_tpl_travel_inst": "Du hilfst mir, diese Reise zu planen: Route, Budget, Buchungen. Berücksichtige die Dokumente und meine Vorlieben.",
   "set_ai_not_done": "Ich habe keine Einstellung geändert. Hier ist „{name}“: Du kannst sie selbst ändern.",
-  "set_ai_dark_too": "Ich habe auch das dunkle Design eingeschaltet."
+  "set_ai_dark_too": "Ich habe auch das dunkle Design eingeschaltet.",
+ "model3d_view": "In 3D ansehen",
+ "model3d_title": "3D-Objekt",
+ "model3d_failed": "Dieses 3D-Objekt kann nicht angezeigt werden.",
+ "model3d_triangles": "Dreiecke",
+ "model3d_ignored": "Ignoriert:",
+ "model3d_reset": "Zentrieren",
+ "model3d_wire": "Kanten",
+ "model3d_stl": "Als STL exportieren",
+ "model3d_saved": "STL-Datei gespeichert"
 }

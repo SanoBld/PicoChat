@@ -62,6 +62,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import com.picochat.app.data.store.Prefs
+import com.picochat.app.domain.model3d.Model3d
+import com.picochat.app.ui.screens.files.Model3dViewer
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ViewInAr
 import com.picochat.app.l10n.tr
 import com.picochat.app.util.MathText
 
@@ -207,6 +212,12 @@ private fun CodeBlock(block: MdBlock.Code) {
     Column(Modifier.padding(vertical = 6.dp).fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(scheme.surfaceContainerHighest)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 6.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(block.lang, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = scheme.onSurfaceVariant)
+            val model = remember(block) { Model3d.typeOfBlock(block.lang, block.text) }
+            var shown by remember { mutableStateOf(false) }
+            if (model != null) {
+                M3LabelButton(tr("model3d_view"), onClick = { shown = true }, kind = M3ButtonKind.Tonal, icon = Icons.Rounded.ViewInAr, height = 36.dp)
+                if (shown) Model3dDialog("model.$model", block.text) { shown = false }
+            }
             M3PressRow(fill = false) {
                 IconButton(onClick = { M3Overlay.copy(block.text, tr("copied")) }, modifier = Modifier.ownWidth().size(36.dp)) {
                     Icon(Icons.Rounded.ContentCopy, tr("copy"), Modifier.size(16.dp), tint = scheme.onSurfaceVariant)
@@ -221,6 +232,20 @@ private fun CodeBlock(block: MdBlock.Code) {
                 fontFamily = FontFamily.Monospace,
                 color = scheme.onSurface,
             )
+        }
+    }
+}
+
+/** The 3D object of a code block, on the whole screen. */
+@Composable
+private fun Model3dDialog(name: String, code: String, onClose: () -> Unit) {
+    Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface).safeDrawingPadding()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onClose) { Icon(Icons.Rounded.Close, tr("close")) }
+                Text(tr("model3d_title"), Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+            }
+            Model3dViewer(name, remember(code) { code.encodeToByteArray() }, Modifier.weight(1f).fillMaxWidth())
         }
     }
 }

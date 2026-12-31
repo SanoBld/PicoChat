@@ -1184,5 +1184,14 @@
  "proj_tpl_travel": "Voyage",
  "proj_tpl_travel_inst": "Tu m'aides à préparer ce voyage : itinéraire, budget, choses à réserver. Tiens compte des documents et de ce que tu sais de mes goûts.",
   "set_ai_not_done": "Je n’ai changé aucun réglage. Voici « {name} » : vous pouvez le changer vous-même.",
-  "set_ai_dark_too": "J’ai aussi mis le thème sombre."
+  "set_ai_dark_too": "J’ai aussi mis le thème sombre.",
+ "model3d_view": "Voir en 3D",
+ "model3d_title": "Objet 3D",
+ "model3d_failed": "Impossible d’afficher cet objet 3D.",
+ "model3d_triangles": "triangles",
+ "model3d_ignored": "Ignoré :",
+ "model3d_reset": "Recentrer",
+ "model3d_wire": "Arêtes",
+ "model3d_stl": "Exporter en STL",
+ "model3d_saved": "Fichier STL enregistré"
 }
