@@ -5,6 +5,7 @@ import com.picochat.app.data.store.ProjectBundle
 import com.picochat.app.data.store.ProjectFile
 import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.domain.ProjectKnowledge
+import com.picochat.app.util.firstSymbol
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -81,5 +82,11 @@ class ProjectsTest {
         assertFalse(ProjectStore.applyRemote(ProjectBundle(old.copy(name = "pareil"))))
         assertTrue(ProjectStore.applyRemote(ProjectBundle(old.copy(name = "récent", updatedAt = "2026-02-01T00:00:00Z"))))
         assertEquals("récent", ProjectStore.get("ok2")?.name)
+    }
+
+    @Test
+    fun oneEmojiWhateverItIsMadeOf() {
+        for (e in listOf("📚", "✍️", "👍🏽", "🇫🇷", "👨‍👩‍👧‍👦", "1️⃣", "A")) assertEquals(e, firstSymbol(" $e 🚀x"), e)
+        assertEquals("", firstSymbol("   "))
     }
 }

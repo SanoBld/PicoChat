@@ -356,7 +356,8 @@
  "ctx_web_auto_sub": "Busca en la web por sí sola: tiempo, noticias, precios, resultados…",
  "ctx_device": "Contexto del dispositivo",
  "ctx_location": "Usar mi ubicación",
- "ctx_location_sub": "Ciudad aproximada según tu IP (sin GPS). Se usa para el tiempo y preguntas cercanas.",
+ "ctx_location_sub": "Posición del dispositivo (GPS, Wi-Fi) o, si no, la ciudad aproximada de la conexión a internet. Se usa para el tiempo y los lugares cercanos.",
+ "ctx_location_approx": "Aproximado (conexión a internet): {place}",
  "ctx_location_now": "Detectado: {place}",
  "ctx_location_none": "Aún no detectado",
  "ctx_refresh": "Actualizar",
@@ -1317,5 +1318,11 @@
  "vm_voice_sub": "Saluda en cuanto la eliges.",
  "vm_voice_woman": "Mujer",
  "vm_voice_man": "Hombre",
- "vm_voice_sample": "Hola, soy Pico. Esta es mi voz."
+ "vm_voice_sample": "Hola, soy Pico. Esta es mi voz.",
+ "proj_overview": "Resumen del proyecto",
+ "proj_ask": "Preguntar algo en este proyecto",
+ "proj_tab_custom": "Opciones",
+ "proj_no_chat": "Aún no hay chats. Escriba su primera pregunta arriba.",
+ "proj_any_emoji": "Cualquier emoji: escríbalo o péguelo",
+ "proj_color": "Color {n}"
 }

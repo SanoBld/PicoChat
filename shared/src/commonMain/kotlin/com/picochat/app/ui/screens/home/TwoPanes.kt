@@ -55,6 +55,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.picochat.app.data.model.Conversation
 import com.picochat.app.data.store.ChatStore
+import com.picochat.app.data.store.ProjectStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.navigation.NavController
@@ -179,7 +180,8 @@ private fun ResizeHandle(start: () -> Float, onDrag: (Float) -> Unit, onEnd: (Fl
 private fun ChatStrip(nav: NavController, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val chats by ChatStore.chats.collectAsState()
-    val sorted = remember(chats) { chatSections(ChatStore.search(""), today()).flatMap { it.second } }
+    val projects by ProjectStore.projects.collectAsState()
+    val sorted = remember(chats, projects) { chatSections(outsideProjects(ChatStore.search(""), projects), today()).flatMap { it.second } }
     Column(modifier.fillMaxSize().statusBarsPadding().padding(top = 12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         AppTooltip(tr("panel_list_show")) {
             IconButton(onClick = { Prefs.chatListCollapsed.set(false) }) {

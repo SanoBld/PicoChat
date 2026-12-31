@@ -356,7 +356,8 @@
  "ctx_web_auto_sub": "Recherche automatiquement sur Internet pour la météo, l’actualité, les prix, les scores…",
  "ctx_device": "Contexte de l’appareil",
  "ctx_location": "Utiliser ma localisation",
- "ctx_location_sub": "Position approximative (GPS, sinon adresse IP). Utilisée pour la météo et les questions de proximité.",
+ "ctx_location_sub": "Position de l'appareil (GPS, Wi-Fi), sinon ville approximative d'après la connexion internet. Utilisée pour la météo et les questions de proximité.",
+ "ctx_location_approx": "Approximatif (connexion internet) : {place}",
  "ctx_location_now": "Détecté : {place}",
  "ctx_location_none": "Pas encore détecté",
  "ctx_refresh": "Actualiser",
@@ -1317,5 +1318,11 @@
  "vm_voice_sub": "Elle se présente dès que tu la choisis.",
  "vm_voice_woman": "Femme",
  "vm_voice_man": "Homme",
- "vm_voice_sample": "Salut, c’est Pico. Voici ma voix."
+ "vm_voice_sample": "Salut, c’est Pico. Voici ma voix.",
+ "proj_overview": "Aperçu du projet",
+ "proj_ask": "Demander quelque chose dans ce projet",
+ "proj_tab_custom": "Options",
+ "proj_no_chat": "Aucune discussion pour l'instant. Écrivez votre première question ci-dessus.",
+ "proj_any_emoji": "N'importe quel emoji : tapez ou collez-le",
+ "proj_color": "Couleur {n}"
 }

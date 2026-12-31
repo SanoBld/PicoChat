@@ -9,10 +9,12 @@ import com.picochat.app.domain.XmlNode
 import com.picochat.app.domain.openPdfPages
 import java.io.File
 import kotlinx.coroutines.runBlocking
+import com.picochat.app.ui.screens.files.Model3dTypes
 import kotlin.test.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertTrue
 
 /** Documents made, read back and changed. PICO_DOCS_OUT=<folder> keeps the files to open them elsewhere. */
 class DocumentsTest {
@@ -135,4 +137,12 @@ class DocumentsTest {
     }
 
     private fun assertEquals(expected: Int, actual: Int, tolerance: Int) = kotlin.test.assertTrue(kotlin.math.abs(expected - actual) <= tolerance, "$actual")
+
+    /** What the viewer shows in 3D can be attached: the file dialog used to refuse it without a word. */
+    @Test
+    fun objectsIn3dCanBeAttached() {
+        for (type in Model3dTypes) assertTrue(type in Attachments.extensions, type)
+        assertEquals("cube(5);", Attachments.read("table.scad", "cube(5);".encodeToByteArray()))
+        assertTrue("3D object" in Attachments.read("a.stl", ByteArray(3000) { -1 }).orEmpty())
+    }
 }

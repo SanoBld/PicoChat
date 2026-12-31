@@ -356,7 +356,8 @@
  "ctx_web_auto_sub": "Searches the web by itself for weather, news, prices, scores…",
  "ctx_device": "Device context",
  "ctx_location": "Use my location",
- "ctx_location_sub": "Approximate city from your IP address (no GPS). Used for weather and nearby questions.",
+ "ctx_location_sub": "Position of this device (GPS, Wi-Fi), or else the approximate city of the internet connection. Used for the weather and places nearby.",
+ "ctx_location_approx": "Approximate (internet connection): {place}",
  "ctx_location_now": "Detected: {place}",
  "ctx_location_none": "Not detected yet",
  "ctx_refresh": "Refresh",
@@ -1317,5 +1318,11 @@
  "vm_voice_sub": "It says hello as soon as you pick it.",
  "vm_voice_woman": "Woman",
  "vm_voice_man": "Man",
- "vm_voice_sample": "Hi, this is Pico. Here is my voice."
+ "vm_voice_sample": "Hi, this is Pico. Here is my voice.",
+ "proj_overview": "Project overview",
+ "proj_ask": "Ask something in this project",
+ "proj_tab_custom": "Options",
+ "proj_no_chat": "No chat yet. Write your first question above.",
+ "proj_any_emoji": "Any emoji: type or paste it",
+ "proj_color": "Colour {n}"
 }

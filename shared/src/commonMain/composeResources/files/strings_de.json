@@ -356,7 +356,8 @@
  "ctx_web_auto_sub": "Sucht selbstständig im Web: Wetter, Nachrichten, Preise, Ergebnisse …",
  "ctx_device": "Gerätekontext",
  "ctx_location": "Meinen Standort verwenden",
- "ctx_location_sub": "Ungefähre Stadt anhand deiner IP (kein GPS). Für Wetter und Fragen in der Nähe.",
+ "ctx_location_sub": "Position des Geräts (GPS, WLAN), sonst die ungefähre Stadt der Internetverbindung. Für das Wetter und Orte in der Nähe.",
+ "ctx_location_approx": "Ungefähr (Internetverbindung): {place}",
  "ctx_location_now": "Erkannt: {place}",
  "ctx_location_none": "Noch nicht erkannt",
  "ctx_refresh": "Aktualisieren",
@@ -1317,5 +1318,11 @@
  "vm_voice_sub": "Sie stellt sich vor, sobald du sie wählst.",
  "vm_voice_woman": "Frau",
  "vm_voice_man": "Mann",
- "vm_voice_sample": "Hallo, ich bin Pico. So klingt meine Stimme."
+ "vm_voice_sample": "Hallo, ich bin Pico. So klingt meine Stimme.",
+ "proj_overview": "Projektübersicht",
+ "proj_ask": "Etwas in diesem Projekt fragen",
+ "proj_tab_custom": "Optionen",
+ "proj_no_chat": "Noch keine Chats. Schreiben Sie oben Ihre erste Frage.",
+ "proj_any_emoji": "Beliebiges Emoji: eingeben oder einfügen",
+ "proj_color": "Farbe {n}"
 }

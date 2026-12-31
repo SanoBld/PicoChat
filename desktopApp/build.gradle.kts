@@ -122,6 +122,8 @@ compose.desktop {
                 infoPlist {
                     // "Open with > PicoChat" (never the default app) and picochat:// links
                     extraKeysRawXml = "<key>NSMicrophoneUsageDescription</key><string>Voice input for your messages.</string>" +
+                        "<key>NSLocationUsageDescription</key><string>Optional: lets the AI use your location.</string>" +
+                        "<key>NSLocationWhenInUseUsageDescription</key><string>Optional: lets the AI use your location.</string>" +
                         "<key>CFBundleDocumentTypes</key><array><dict><key>CFBundleTypeName</key><string>Document</string>" +
                         "<key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string>" +
                         "<key>CFBundleTypeExtensions</key><array><string>pdf</string><string>docx</string><string>xlsx</string><string>pptx</string><string>odt</string><string>ods</string><string>odp</string><string>txt</string><string>md</string><string>csv</string><string>json</string><string>png</string><string>jpg</string><string>jpeg</string><string>webp</string><string>gif</string></array></dict></array>" +

@@ -134,7 +134,7 @@ internal fun EmptyChat(
     val city = place.label?.takeIf { Prefs.locationEnabled.value }
     val web = Prefs.webSearch.value
     val facts = if (Prefs.memoryEnabled.value) memories.map { it.text } else emptyList()
-    val usual = remember(chats, facts, city, web) { ideasFor(now, city, chats, facts, web) }
+    val usual = remember(chats, facts, city, web) { ideasFor(now, city, chats.filter { it.projectId.isEmpty() }, facts, web) }
     // In a project, the questions written for it
     val ideas = project?.prompts?.takeIf { it.isNotEmpty() }?.map { Idea(Icons.Rounded.Lightbulb, it) } ?: usual
 
