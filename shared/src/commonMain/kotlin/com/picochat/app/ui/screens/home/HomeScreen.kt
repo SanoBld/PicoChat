@@ -39,6 +39,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.picochat.app.data.store.ChatStore
+import com.picochat.app.data.store.ProjectStore
+import com.picochat.app.ui.screens.projects.showProjectChat
 import com.picochat.app.domain.AppServices
 import com.picochat.app.ui.navigation.AppTab
 import com.picochat.app.ui.navigation.LocalBottomBarSpace
@@ -82,6 +84,8 @@ fun HomeScreen() {
     LaunchedEffect(chats, home.chatId, AppServices.ready) {
         val id = home.chatId
         if (AppServices.ready && id != null && chats.none { it.id == id }) home.open(null)
+        // Moved into a project: it goes on there
+        else if (id != null && ProjectStore.get(chats.firstOrNull { it.id == id }?.projectId.orEmpty()) != null) nav.showChat(id)
     }
 
     if (LocalTwoPane.current) {
@@ -183,11 +187,16 @@ fun NavController.newChat(start: ChatStart? = null) {
  * above that page, and back returns there. Both look the same, without the tab bar.
  */
 fun NavController.showChat(id: String) {
-    if (twoPane || (selectedTab == AppTab.Home && !canPop)) {
+    val project = ProjectStore.get(ChatStore.get(id)?.projectId.orEmpty())
+    if (project != null) {
+        // The main page never shows a chat of a project
+        if (home.chatId == id) home.open(null)
+        showProjectChat(project.id, id)
+    } else if (twoPane || (selectedTab == AppTab.Home && !canPop)) {
         selectTab(AppTab.Home)
         home.open(id)
     } else {
-        openChat(id)
+        openChatPage(id)
     }
 }
 
@@ -208,7 +217,7 @@ internal fun NavController.newChatInPage(start: ChatStart) {
 }
 
 /** Opens a chat as a page above the tabs. */
-private fun NavController.openChat(id: String) = push("chat:$id") { nav ->
+internal fun NavController.openChatPage(id: String) = push("chat:$id") { nav ->
     val chats by ChatStore.chats.collectAsState()
     LaunchedEffect(chats) { if (AppServices.ready && chats.none { it.id == id }) nav.close("chat:$id") }
     ChatScreen(

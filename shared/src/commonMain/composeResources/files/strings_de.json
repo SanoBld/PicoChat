@@ -1318,5 +1318,11 @@
  "vm_voice_sub": "Sie stellt sich vor, sobald du sie wählst.",
  "vm_voice_woman": "Frau",
  "vm_voice_man": "Mann",
- "vm_voice_sample": "Hallo, ich bin Pico. So klingt meine Stimme."
+ "vm_voice_sample": "Hallo, ich bin Pico. So klingt meine Stimme.",
+ "proj_overview": "Projektübersicht",
+ "proj_ask": "Etwas in diesem Projekt fragen",
+ "proj_tab_custom": "Optionen",
+ "proj_no_chat": "Noch keine Chats. Schreiben Sie oben Ihre erste Frage.",
+ "proj_any_emoji": "Beliebiges Emoji: eingeben oder einfügen",
+ "proj_color": "Farbe {n}"
 }

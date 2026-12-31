@@ -65,6 +65,12 @@ import com.picochat.app.data.backup.BackupManager
 import com.picochat.app.data.model.Conversation
 import com.picochat.app.data.store.ChatStore
 import com.picochat.app.data.store.ProjectStore
+import com.picochat.app.data.store.Project
+import com.picochat.app.ui.screens.projects.ProjectBadge
+import com.picochat.app.ui.screens.projects.openProject
+import com.picochat.app.ui.screens.projects.togglePin
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.key
 import com.picochat.app.ui.navigation.currentNav
 import com.picochat.app.ui.screens.projects.openProjects
 import androidx.compose.material.icons.rounded.Check
@@ -145,6 +151,12 @@ internal fun rememberChatActions(): ChatActions {
     return remember { ChatActions(scope) }
 }
 
+/** The chats of the main list: those of a project are listed in their project. */
+internal fun outsideProjects(chats: List<Conversation>, projects: List<Project>): List<Conversation> {
+    val ids = projects.mapTo(HashSet()) { it.id }
+    return chats.filterNot { it.projectId in ids }
+}
+
 /** The chats under the headings of the list: the pinned ones, then by day. The headings are keys of the texts. */
 internal fun chatSections(chats: List<Conversation>, today: LocalDate): List<Pair<String, List<Conversation>>> = chats.groupBy { c ->
     val days = localDate(isoToMillis(c.updatedAt)).daysUntil(today)
@@ -182,7 +194,8 @@ fun ChatListScreen(
     val scheme = MaterialTheme.colorScheme
     val chats by ChatStore.chats.collectAsState()
     var query by rememberSaveable { mutableStateOf("") }
-    val sections = remember(chats, query) { chatSections(ChatStore.search(query), localDate(nowMillis())) }
+    val projects by ProjectStore.projects.collectAsState()
+    val sections = remember(chats, query, projects) { chatSections(outsideProjects(ChatStore.search(query), projects), localDate(nowMillis())) }
     val actions = rememberChatActions()
     val barSpace = LocalBottomBarSpace.current
     val side = if (pane) 12.dp else 16.dp
@@ -237,7 +250,7 @@ fun ChatListScreen(
     actions.Dialogs()
 }
 
-/** The way to the projects, above the chats. */
+/** The way to the projects, above the chats, with the pinned ones right under it. */
 @Composable
 private fun ProjectsRow(side: Dp) {
     val scheme = MaterialTheme.colorScheme
@@ -251,6 +264,28 @@ private fun ProjectsRow(side: Dp) {
         Icon(Icons.Rounded.FolderOpen, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
         Text(tr("proj_title"), Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
         if (projects.isNotEmpty()) Text("${projects.count { !it.archived }}", style = MaterialTheme.typography.labelLarge, color = scheme.onSurfaceVariant)
+    }
+    // A long list of pinned projects must leave room for the chats
+    Column(Modifier.heightIn(max = 184.dp).verticalScroll(rememberScrollState())) {
+        for (project in projects.filter { it.pinned && !it.archived }) {
+            key(project.id) {
+                val anchor = remember { M3MenuAnchor() }
+                fun menu() = showM3Menu(
+                    listOf(listOf(M3MenuItem(tr("chat_unpin"), icon = Icons.Rounded.PushPin, onTap = { togglePin(project.id) }))),
+                    anchor = anchor.rect,
+                )
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = side).height(44.dp).m3MenuAnchor(anchor)
+                        .m3Clickable(onClick = { nav.openProject(project.id) }, onLongClick = { menu() }, shape = RoundedCornerShape(16.dp))
+                        .padding(start = 10.dp, end = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ProjectBadge(project, 26.dp)
+                    Text(project.name, Modifier.weight(1f).padding(start = 10.dp), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Rounded.PushPin, contentDescription = null, tint = scheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(14.dp))
+                }
+            }
+        }
     }
 }
 
@@ -333,7 +368,7 @@ internal fun NewChatButton(onClick: () -> Unit) {
 
 /** A chat next to the open one: its title only. Its menu shows under the pointer, and always on a phone. */
 @Composable
-private fun PaneRow(chat: Conversation, selected: Boolean, onOpen: () -> Unit, actions: ChatActions, modifier: Modifier) {
+internal fun PaneRow(chat: Conversation, selected: Boolean, onOpen: () -> Unit, actions: ChatActions, modifier: Modifier) {
     val scheme = MaterialTheme.colorScheme
     val anchor = remember { M3MenuAnchor() }
     val source = remember { MutableInteractionSource() }
@@ -380,10 +415,6 @@ private fun ChatRow(chat: Conversation, onOpen: () -> Unit, actions: ChatActions
                 chat.title.ifBlank { tr("new_chat") }, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            val project = ProjectStore.get(chat.projectId)
-            if (project != null) {
-                Text("${project.icon} ${project.name}", style = MaterialTheme.typography.labelMedium, color = scheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            }
             if (preview.isNotEmpty()) {
                 Text(preview, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }

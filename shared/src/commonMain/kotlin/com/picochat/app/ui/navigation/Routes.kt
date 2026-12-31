@@ -17,12 +17,14 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.vector.ImageVector
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.screens.home.HomeState
+import com.picochat.app.ui.screens.projects.ProjectView
 
 /**
  * Top level screens, in the order of the bottom bar and the side rail.
@@ -117,6 +119,15 @@ class NavController(
 
     /** True for a page that opens beside the side rail instead of over the whole window: every page, where there is a rail. */
     fun besideRail(entry: Entry?): Boolean = entry != null && railWidth != null
+
+    /** What each open project shows beside its chats on a wide window; none = its overview. */
+    internal val projectViews = mutableStateMapOf<String, ProjectView>()
+
+    /** True when the page [key] is the one on screen. */
+    fun isOnTop(key: String): Boolean = _stack.lastOrNull { !it.closing }?.route?.key == key
+
+    /** True when the page [key] is somewhere in the stack. */
+    fun isOpen(key: String): Boolean = _stack.any { !it.closing && it.route.key == key }
 
     /** The side menu of the chat on phones: the chats and the other tabs. */
     var menuOpen by mutableStateOf(false)

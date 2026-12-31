@@ -1318,5 +1318,11 @@
  "vm_voice_sub": "It says hello as soon as you pick it.",
  "vm_voice_woman": "Woman",
  "vm_voice_man": "Man",
- "vm_voice_sample": "Hi, this is Pico. Here is my voice."
+ "vm_voice_sample": "Hi, this is Pico. Here is my voice.",
+ "proj_overview": "Project overview",
+ "proj_ask": "Ask something in this project",
+ "proj_tab_custom": "Options",
+ "proj_no_chat": "No chat yet. Write your first question above.",
+ "proj_any_emoji": "Any emoji: type or paste it",
+ "proj_color": "Colour {n}"
 }

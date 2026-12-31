@@ -114,7 +114,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /** What a new chat starts with: text and files shared from another app, or the dictation. */
-class ChatStart(val draft: String = "", val dictate: Boolean = false, files: List<LocalFile> = emptyList(), val projectId: String = "") {
+class ChatStart(val draft: String = "", val dictate: Boolean = false, files: List<LocalFile> = emptyList(), val projectId: String = "", send: Boolean = false) {
+    private var toSend = send
+
+    /** True once, when the draft must go as soon as the chat shows. */
+    fun takeSend(): Boolean = toSend.also { toSend = false }
+
     private var waiting = files
 
     /** The files, once: the screen can be drawn again with the same start. */
@@ -151,6 +156,8 @@ fun ChatScreen(
     onChatCreated: (String) -> Unit,
     onOpenChat: (String) -> Unit = {},
     start: ChatStart? = null,
+    /** The project's chats are listed beside this one: no need to name the project. */
+    inProject: Boolean = false,
 ) {
     val scheme = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
@@ -219,7 +226,10 @@ fun ChatScreen(
         if (read.size < list.size) M3Overlay.toast(tr("file_unsupported"))
     }
 
-    LaunchedEffect(start) { start?.takeFiles()?.takeIf { it.isNotEmpty() }?.let(::addFiles) }
+    LaunchedEffect(start) {
+        start?.takeFiles()?.takeIf { it.isNotEmpty() }?.let(::addFiles)
+        if (start?.takeSend() == true) send(start.draft)
+    }
 
     val drop = remember {
         object : DragAndDropTarget {
@@ -236,8 +246,11 @@ fun ChatScreen(
     ) {
         val width = contentWidth(maxWidth)
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
-            ChatBar(chat, onBack, onMenu, onNew, onOpenModels, onInstructions = { instructions = true })
-            if (project != null) ProjectLine("${project.icon} ${project.name}") { nav.openProject(project.id) }
+            val crumb = project?.takeUnless { inProject }
+            ChatBar(
+                chat, onBack, onMenu, onNew, onOpenModels, onInstructions = { instructions = true },
+                project = crumb?.let { if (nav.twoPane) "${it.icon} ${it.name}" else it.icon }, onProject = { if (crumb != null) nav.openProject(crumb.id) },
+            )
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 if (chat == null || chat.messages.isEmpty()) {
                     EmptyChat(canChat, onSuggest = { send(it) }, onOpenModels = onOpenModels, project = project)
@@ -318,6 +331,9 @@ private fun ChatBar(
     onNew: (() -> Unit)?,
     onOpenModels: () -> Unit,
     onInstructions: () -> Unit,
+    /** The project of the chat, named beside the model; a press on it opens the project. */
+    project: String?,
+    onProject: () -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
     val started = chat?.takeIf { it.messages.isNotEmpty() }
@@ -328,24 +344,17 @@ private fun ChatBar(
         if (onBack != null) M3BackButton(onBack)
         else if (onMenu != null) ToolButton(Icons.Rounded.Menu, tr("chat_menu"), onClick = onMenu)
         ModelTitle(started?.title.orEmpty(), onOpenModels, Modifier.weight(1f).padding(start = 4.dp))
+        if (project != null) {
+            Text(
+                project,
+                Modifier.padding(horizontal = 4.dp).widthIn(max = 160.dp).m3Clickable(onClick = onProject, shape = RoundedCornerShape(14.dp))
+                    .background(scheme.secondaryContainer, RoundedCornerShape(14.dp)).padding(horizontal = 12.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.labelLarge, color = scheme.onSecondaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (onNew != null) ToolButton(Icons.Rounded.EditNote, tr("new_chat"), onClick = onNew)
         if (started != null) ChatMenu(started, onInstructions)
     }
-}
-
-/** The project of the chat, under its bar: a press opens it. */
-@Composable
-private fun ProjectLine(label: String, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Text(
-        label,
-        Modifier.m3Clickable(onClick = onClick, shape = RoundedCornerShape(14.dp)).background(scheme.secondaryContainer, RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 4.dp).widthIn(max = 280.dp),
-        style = MaterialTheme.typography.labelMedium,
-        color = scheme.onSecondaryContainer,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-    )
 }
 
 /** What can be done with the whole chat. */
