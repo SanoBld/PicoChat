@@ -1,6 +1,15 @@
 {
-  "updated": "2026-12-31T06:48:40Z",
+  "updated": "2026-12-31T13:12:49Z",
   "commits": [
+    {
+      "sha": "67b43e1ada7e1a3c9b0c7993ea5e8645a5b97565",
+      "message": "fix: voice mode, keyboard and updates on phones, clearer texts (#84)\n\nReplaces #78, #79, #80, #81, #82 and #83.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQ2KxbWqyfhtbVrTVk",
+      "date": "2026-12-31T13:12:14Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/67b43e1ada7e1a3c9b0c7993ea5e8645a5b97565",
+      "tags": []
+    },
     {
       "sha": "cf03c340a7c88fe2b82e1c562eef420137288c95",
       "message": "feat: documents, 3D, photos, sound, new voice, projects space and better answers (#77)\n\nSeventh round. Replaces #67 to #76. No new version.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQ2KxbWqyfhtbVrTVk",
