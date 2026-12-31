@@ -5,7 +5,7 @@ import java.util.concurrent.TimeUnit
 
 /** The location service of Windows, asked through the PowerShell and the .NET that every Windows has. */
 internal object WindowsLocation {
-    internal val script = """
+    private val script = """
         ${'$'}ProgressPreference = 'SilentlyContinue'
         Add-Type -AssemblyName System.Device
         ${'$'}w = New-Object System.Device.Location.GeoCoordinateWatcher([System.Device.Location.GeoPositionAccuracy]::High)
