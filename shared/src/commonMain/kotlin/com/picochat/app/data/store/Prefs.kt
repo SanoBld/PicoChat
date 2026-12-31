@@ -281,6 +281,13 @@ object Prefs {
     // Updates of the app
     /** Looks for a new version when the app starts, then once a day. */
     val autoUpdateCheck = reg(BoolPref("autoUpdateCheck", true))
+    /** Downloads a new version as soon as it is found, and installs it once the app is idle. */
+    val autoInstallUpdates = reg(BoolPref("autoInstallUpdates", false))
+    /** Version whose automatic installation was started: still not installed at the next start, it is only proposed. */
+    val updateTried = reg(StringPref("updateTried", ""))
+    /** "Later" on the proposal of an update: the version, and when (ms). */
+    val updateLaterVersion = reg(StringPref("updateLaterVersion", ""))
+    val updateLaterAt = reg(LongPref("updateLaterAt", 0L))
     /** Also proposes the versions published early. */
     val betaUpdates = reg(BoolPref("betaUpdates", false))
     /** Last check that worked (ms), 0 = never. */

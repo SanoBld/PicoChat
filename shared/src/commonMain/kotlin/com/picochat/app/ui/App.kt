@@ -14,6 +14,7 @@ import androidx.compose.runtime.collectAsState
 import com.picochat.app.domain.AppServices
 import com.picochat.app.ui.components.M3OverlayHost
 import com.picochat.app.ui.components.NetConsentHost
+import com.picochat.app.ui.components.UpdateOfferHost
 import com.picochat.app.ui.components.trackPicoPointer
 import com.picochat.app.ui.navigation.AppNavigation
 import com.picochat.app.ui.theme.LeaveFieldWithKeyboard
@@ -39,6 +40,8 @@ fun App(frame: @Composable (content: @Composable () -> Unit) -> Unit = { it() })
                 Box(Modifier.fillMaxSize().dismissFocusOnOutsideTouch().trackPicoPointer()) {
                     LeaveFieldWithKeyboard()
                     AppNavigation()
+                    // A new version of the app is proposed over the pages
+                    UpdateOfferHost()
                     // Bubble menu, snackbar and dialogs float above every page
                     M3OverlayHost()
                     // Asks before anything is sent to the internet

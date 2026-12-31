@@ -52,7 +52,7 @@ jobs:
           VERSION="${IN_VERSION:-0.0.0-dev.${{ github.run_number }}}"
           set -o pipefail
           ./gradlew :androidApp:assembleRelease -Ppico.android=true -PabiSplits=true \
-            -PversionName="$VERSION" -PversionCode=${{ github.run_number }} \
+            -PversionName="$VERSION" -PversionCode=$(( $(date +%s) / 60 )) \
             --no-daemon 2>&1 | tee build.log
 
       # Short list of the real errors, shown on the run summary page.
