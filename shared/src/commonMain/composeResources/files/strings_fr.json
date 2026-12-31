@@ -856,7 +856,7 @@
  "vm_dl_asr": "Reconnaissance vocale rapide",
  "vm_dl_asr_sub": "Modèle hors ligne (~155 Mo). Sans lui, le moteur du système est utilisé.",
  "vm_dl_voice": "Voix naturelle",
- "vm_dl_voice_sub": "Voix neuronale hors ligne (~65 Mo par langue).",
+ "vm_dl_voice_sub": "Voix neuronale hors ligne, dix voix et toutes les langues (~130 Mo).",
  "vm_dl_btn": "Télécharger",
  "vm_dl_fail": "Téléchargement impossible",
  "cst_added_only": "Ajoutés",
@@ -1312,5 +1312,11 @@
  "model3d_reset": "Recentrer",
  "model3d_wire": "Arêtes",
  "model3d_stl": "Exporter en STL",
- "model3d_saved": "Fichier STL enregistré"
+ "model3d_saved": "Fichier STL enregistré",
+ "vm_dl_voice_new": "Une nouvelle voix, bien plus naturelle, avec dix voix au choix (~130 Mo).",
+ "vm_voice": "Voix",
+ "vm_voice_sub": "Elle se présente dès que tu la choisis.",
+ "vm_voice_woman": "Femme",
+ "vm_voice_man": "Homme",
+ "vm_voice_sample": "Salut, c’est Pico. Voici ma voix."
 }

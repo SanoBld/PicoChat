@@ -245,6 +245,8 @@ object Prefs {
     val voiceNeural = reg(BoolPref("voiceNeural", true))
     /** "slow", "normal" or "fast". */
     val voiceSpeed = reg(StringPref("voiceSpeed", "normal"))
+    /** Number of the natural voice, see SherpaModels.VOICES. */
+    val voiceName = reg(StringPref("voiceName", "0"))
     /** Voice mode: the person can speak over the answer to stop it. */
     val voiceBargeIn = reg(BoolPref("voiceBargeIn", false))
     val autoSpeak = reg(BoolPref("autoSpeak", false))

@@ -856,7 +856,7 @@
  "vm_dl_asr": "Schnelle Spracherkennung",
  "vm_dl_asr_sub": "Offline-Modell (~155 MB). Ohne dieses wird die Erkennung des Systems verwendet.",
  "vm_dl_voice": "Natürliche Stimme",
- "vm_dl_voice_sub": "Neuronale Offline-Stimme (~65 MB pro Sprache).",
+ "vm_dl_voice_sub": "Neuronale Offline-Stimme, zehn Stimmen und alle Sprachen (~130 MB).",
  "vm_dl_btn": "Herunterladen",
  "vm_dl_fail": "Download nicht möglich",
  "cst_added_only": "Added",
@@ -1312,5 +1312,11 @@
  "model3d_reset": "Zentrieren",
  "model3d_wire": "Kanten",
  "model3d_stl": "Als STL exportieren",
- "model3d_saved": "STL-Datei gespeichert"
+ "model3d_saved": "STL-Datei gespeichert",
+ "vm_dl_voice_new": "Eine neue, viel natürlichere Stimme mit zehn Stimmen zur Wahl (~130 MB).",
+ "vm_voice": "Stimme",
+ "vm_voice_sub": "Sie stellt sich vor, sobald du sie wählst.",
+ "vm_voice_woman": "Frau",
+ "vm_voice_man": "Mann",
+ "vm_voice_sample": "Hallo, ich bin Pico. So klingt meine Stimme."
 }

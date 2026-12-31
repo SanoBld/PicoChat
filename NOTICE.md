@@ -44,6 +44,11 @@ Kotlin, Compose Multiplatform, Material Icons, androidx.graphics shapes, kotlinx
 datetime), Ktor, OkHttp, Okio, Coil, AndroidX, JNA, PDFBox, cryptography-kotlin and sherpa-onnx are under the Apache License 2.0.
 llama.cpp, MaterialKolor and FileKit are under the MIT License.
 
+### Voice models, downloaded by the person
+
+[Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone, under the OpenRAIL-M License (its use
+restrictions apply to what is said with it). NVIDIA Canary 180M flash, under CC BY 4.0.
+
 ### Fonts
 
 Google Sans Flex, Inter, Roboto, Roboto Slab, Open Sans, Space Grotesk, Space Mono, Dancing Script, Mynerve,
