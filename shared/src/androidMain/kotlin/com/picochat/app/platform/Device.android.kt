@@ -4,12 +4,17 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.content.Context
+import android.location.Address
+import android.location.Geocoder
 import android.location.Location
 import android.location.LocationManager
 import android.os.Build
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
 import com.picochat.app.util.AndroidContext
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
@@ -19,14 +24,41 @@ actual object Geo {
         val lm = AndroidContext.app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
         if (!LocationManagerCompat.isLocationEnabled(lm)) return null
         if (!AndroidPlatform.request(Manifest.permission.ACCESS_COARSE_LOCATION, Manifest.permission.ACCESS_FINE_LOCATION)) return null
-        // a city is enough: the network answers faster and uses less battery than the GPS
+        // The fused provider mixes GPS, Wi-Fi and cells. Before Android 12: the network first, faster than the GPS.
         val providers = listOfNotNull(
             if (Build.VERSION.SDK_INT >= 31) LocationManager.FUSED_PROVIDER else null,
             LocationManager.NETWORK_PROVIDER,
             LocationManager.GPS_PROVIDER.takeIf { AndroidPlatform.granted(Manifest.permission.ACCESS_FINE_LOCATION) },
         ).filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
-        val found = withTimeoutOrNull(12_000) { providers.firstNotNullOfOrNull { ask(lm, it) } } ?: lastKnown(lm, providers)
+        // Each one gets its own time: a provider that never answers must not keep the next ones from being asked.
+        val found = providers.firstNotNullOfOrNull { provider -> withTimeoutOrNull(8_000) { ask(lm, provider) } }
+            ?: lastKnown(lm, providers)
         return found?.let { GeoPoint(it.latitude, it.longitude) }
+    }
+
+    actual suspend fun address(point: GeoPoint, language: String): GeoAddress? {
+        if (!Geocoder.isPresent()) return null
+        val geocoder = Geocoder(AndroidContext.app, Locale.forLanguageTag(language))
+        val found = withTimeoutOrNull(6_000) {
+            if (Build.VERSION.SDK_INT >= 33) {
+                suspendCancellableCoroutine { cont ->
+                    geocoder.getFromLocation(point.lat, point.lon, 1, object : Geocoder.GeocodeListener {
+                        override fun onGeocode(addresses: MutableList<Address>) {
+                            if (cont.isActive) cont.resume(addresses.firstOrNull())
+                        }
+
+                        override fun onError(errorMessage: String?) {
+                            if (cont.isActive) cont.resume(null)
+                        }
+                    })
+                }
+            } else {
+                @Suppress("DEPRECATION")
+                runInterruptible(Dispatchers.IO) { geocoder.getFromLocation(point.lat, point.lon, 1)?.firstOrNull() }
+            }
+        } ?: return null
+        val city = found.locality ?: found.subAdminArea ?: return null
+        return GeoAddress(city, found.countryName, found.getAddressLine(0))
     }
 
     @SuppressLint("MissingPermission")

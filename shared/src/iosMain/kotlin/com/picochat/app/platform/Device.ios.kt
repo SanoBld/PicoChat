@@ -8,7 +8,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import platform.CoreLocation.CLGeocoder
 import platform.CoreLocation.CLLocation
+import platform.CoreLocation.CLPlacemark
 import platform.CoreLocation.CLLocationManager
 import platform.CoreLocation.CLLocationManagerDelegateProtocol
 import platform.CoreLocation.kCLAuthorizationStatusDenied
@@ -16,6 +18,7 @@ import platform.CoreLocation.kCLAuthorizationStatusNotDetermined
 import platform.CoreLocation.kCLAuthorizationStatusRestricted
 import platform.CoreLocation.kCLLocationAccuracyHundredMeters
 import platform.Foundation.NSError
+import platform.Foundation.NSLocale
 import platform.Foundation.NSProcessInfo
 import platform.darwin.NSObject
 
@@ -48,6 +51,26 @@ actual object Geo {
             manager = null
             delegate = null
         }
+    }
+
+    actual suspend fun address(point: GeoPoint, language: String): GeoAddress? = withContext(Dispatchers.Main) {
+        val answer = CompletableDeferred<GeoAddress?>()
+        CLGeocoder().reverseGeocodeLocation(
+            CLLocation(latitude = point.lat, longitude = point.lon),
+            preferredLocale = NSLocale(localeIdentifier = language),
+        ) { places, _ ->
+            val place = places?.firstOrNull() as? CLPlacemark
+            val city = place?.locality ?: place?.subAdministrativeArea
+            answer.complete(
+                city?.let {
+                    val street = listOfNotNull(place?.subThoroughfare, place?.thoroughfare).joinToString(" ")
+                    val town = listOfNotNull(place?.postalCode, it).joinToString(" ")
+                    val full = listOfNotNull(street.ifEmpty { null }, town, place?.country).joinToString(", ")
+                    GeoAddress(it, place?.country, full)
+                },
+            )
+        }
+        withTimeoutOrNull(6_000) { answer.await() }
     }
 
     private class Delegate(private val answer: CompletableDeferred<GeoPoint?>) : NSObject(), CLLocationManagerDelegateProtocol {

@@ -31,6 +31,7 @@ Release notes are read by .github/workflows/release.yml: add a `## vX.Y.Z` secti
 - Send photos and documents to PicoChat from other apps ("Share", "Open with"), on phones and computers. picochat:// links (new chat, dictation, web search, a question to check and send).
 - Android: quick settings tiles and a home screen widget. iPhone: quick actions on the icon, Siri and the Shortcuts app.
 - Computers: open with the session (out of sight), new chat and dictation in the menu near the clock and in the Dock, Ctrl+Alt+Space from any program on Windows.
+- Location: every system now gives the real position of the device (Android, iPhone, Windows, macOS, Linux). Only when it cannot, the city of the internet connection is used, and the app says it is approximate.
 - Optional access to contacts, messages, calendar and notifications (Android), position, downloads and answers that go on in the background, icon near the clock on computers.
 - Backup and restore by category, import of a .gguf file from the device, vision projector download, paused downloads kept after a restart.
 - Full Material 3 Expressive / Material You redesign: `MaterialExpressiveTheme` with expressive motion, wallpaper colours on Android 12+, MaterialKolor palettes elsewhere (7 colour styles), pure black option, 5 fonts (Google Sans Flex by default), navigation bar / rail / list + detail layout, Reply-style chat list.

@@ -26,10 +26,16 @@ expect object PhoneData {
 
 data class GeoPoint(val lat: Double, val lon: Double)
 
-/** Position of the device (GPS or network). */
+/** A position turned into words. */
+data class GeoAddress(val city: String, val country: String?, val address: String?)
+
+/** Position of the device, from the location service of the system (GPS, Wi-Fi, cell network). */
 expect object Geo {
     /** Asks the permission. Null when refused, turned off, too slow or not available. */
     suspend fun current(): GeoPoint?
+
+    /** The address found by the system itself (phones). Null when it has no such service or finds nothing. */
+    suspend fun address(point: GeoPoint, language: String): GeoAddress?
 }
 
 /** Total memory in GB, null when the system does not tell. */
