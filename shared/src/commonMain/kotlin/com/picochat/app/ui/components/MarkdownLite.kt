@@ -125,30 +125,33 @@ fun MarkdownLite(
 
 /** Kept while its line does not change: while an answer is written, only its last line does. */
 @Composable
-private fun rememberInline(line: String, linkColor: Color): AnnotatedString = remember(line, linkColor) { inlineText(line, linkColor) }
+private fun rememberInline(line: String, linkColor: Color): AnnotatedString {
+    val scheme = MaterialTheme.colorScheme
+    val mark = SpanStyle(background = scheme.tertiaryContainer, color = scheme.onTertiaryContainer)
+    return remember(line, linkColor, mark) { buildAnnotatedString { appendInline(MarkdownParser.inline(line), linkColor, mark) } }
+}
 
-/** Builds the styled text of one line: bold, italic, code, links… */
-private fun inlineText(line: String, linkColor: Color): AnnotatedString =
-    buildAnnotatedString {
-        for (seg in MarkdownParser.inline(line)) {
-            when (seg.type) {
-                MdInlineType.Plain -> append(seg.text)
-                MdInlineType.Url -> {
-                    pushStringAnnotation(LINK_TAG, seg.url ?: seg.text)
-                    withStyle(
-                        SpanStyle(color = linkColor, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
-                    ) { append(seg.text) }
-                    pop()
-                }
-                MdInlineType.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { append(seg.text) }
-                MdInlineType.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { append(seg.text) }
-                MdInlineType.Underline -> withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { append(seg.text) }
-                MdInlineType.Strike -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(seg.text) }
-                MdInlineType.Mark -> withStyle(SpanStyle(background = linkColor.copy(alpha = 0.28f))) { append(seg.text) }
-                MdInlineType.Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(seg.text) }
+/** Builds the styled text of one line: bold, italic, code, links, highlighted words… */
+private fun AnnotatedString.Builder.appendInline(pieces: List<MdInline>, linkColor: Color, mark: SpanStyle) {
+    for (seg in pieces) {
+        when (seg.type) {
+            MdInlineType.Plain -> append(seg.text)
+            MdInlineType.Url -> {
+                pushStringAnnotation(LINK_TAG, seg.url ?: seg.text)
+                withStyle(
+                    SpanStyle(color = linkColor, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline),
+                ) { append(seg.text) }
+                pop()
             }
+            MdInlineType.Code -> withStyle(SpanStyle(fontFamily = FontFamily.Monospace)) { append(seg.text) }
+            MdInlineType.Bold -> withStyle(SpanStyle(fontWeight = FontWeight.ExtraBold)) { appendInline(seg.inside(), linkColor, mark) }
+            MdInlineType.Italic -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { appendInline(seg.inside(), linkColor, mark) }
+            MdInlineType.Underline -> withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) { appendInline(seg.inside(), linkColor, mark) }
+            MdInlineType.Strike -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { appendInline(seg.inside(), linkColor, mark) }
+            MdInlineType.Mark -> withStyle(mark) { appendInline(seg.inside(), linkColor, mark) }
         }
     }
+}
 
 /** Text where a tap on a link opens the address. */
 @Composable

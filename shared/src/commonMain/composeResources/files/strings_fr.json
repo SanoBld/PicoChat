@@ -37,7 +37,7 @@
  "no_model_sub": "PicoChat télécharge des modèles IA ouverts depuis Hugging Face et les exécute en local.",
  "get_model": "Obtenir un modèle",
  "suggest_1": "Explique l’informatique quantique simplement",
- "suggest_2": "Écris un mail poli à mon propriétaire",
+ "suggest_2": "Raconte-moi une histoire courte et drôle",
  "suggest_3": "Donne-moi 5 idées de dîner",
  "suggest_4": "Aide-moi à apprendre Python",
  "loading_model": "Chargement du modèle…",

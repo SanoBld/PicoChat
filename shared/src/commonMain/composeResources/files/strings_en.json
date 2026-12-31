@@ -37,7 +37,7 @@
  "no_model_sub": "PicoChat downloads open AI models from Hugging Face and runs them locally.",
  "get_model": "Get a model",
  "suggest_1": "Explain quantum computing simply",
- "suggest_2": "Write a polite email to my landlord",
+ "suggest_2": "Tell me a short, funny story",
  "suggest_3": "Give me 5 dinner ideas",
  "suggest_4": "Help me learn Python",
  "loading_model": "Loading model…",

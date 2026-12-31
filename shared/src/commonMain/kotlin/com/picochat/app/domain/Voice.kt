@@ -159,7 +159,7 @@ internal object SpokenText {
     private val image = Regex("!\\[[^\\]]*\\]\\([^)]*\\)")
     private val link = Regex("\\[([^\\]]*)\\]\\([^)]*\\)")
     private val url = Regex("https?://\\S+")
-    private val marks = Regex("[*#_`>~|]")
+    private val marks = Regex("[*#_`>~|]|(?<![=!<>\\s])==(?!=)|(?<!=)==(?![=\\s])")
     private val lineMark = Regex("^\\s*(?:#{1,6}|[-*+•]|>+)\\s+")
     private val tableRule = Regex("^[\\s|:-]*-{2,}[\\s|:-]*$")
     private val spaces = Regex("[ \\t]+")

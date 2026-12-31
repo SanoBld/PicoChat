@@ -41,7 +41,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lightbulb
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.Mail
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Newspaper
 import androidx.compose.material.icons.rounded.Place
@@ -343,7 +343,7 @@ internal fun ideasFor(now: LocalDateTime, place: String?, chats: List<Conversati
     }.sortedBy { (it.text.hashCode() xor day).mod(97) }
     val general = listOf(
         Icons.Rounded.Science to "suggest_1",
-        Icons.Rounded.Mail to "suggest_2",
+        Icons.Rounded.AutoStories to "suggest_2",
         Icons.Rounded.Restaurant to "suggest_3",
         Icons.Rounded.Code to "suggest_4",
     )

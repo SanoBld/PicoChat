@@ -554,11 +554,11 @@ internal class AnswerPipeline(
 
     private fun noteNothingFound() = note(
         "Note",
-        "The web search found nothing usable. Say it in one short sentence, then answer with what you know and say it may be outdated.",
+        "The web search found nothing usable. Say it in one short sentence. Then give only what you are sure of: no date, price, number or name that you would have to guess.",
     )
 
     private fun noteWebRefused() =
-        note("Note", "The user refused web search. Answer only with what you already know and say it may be outdated.")
+        note("Note", "The user refused web search. Say in one short sentence that you could not check online, then give only what you are sure of: no date, price or number that you would have to guess.")
 
     /** Runs the searches, keeps the sources and adds the results to the context. */
     private suspend fun search(queries: List<String>): Boolean {

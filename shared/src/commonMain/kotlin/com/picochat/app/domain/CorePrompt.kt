@@ -90,10 +90,13 @@ object CorePrompt {
             wantsFile -> add("The user wants a file: write its file block now.")
         }
         if (help.containsMatchIn(question)) add(APP_HELP)
-        (if (small && kind == MessageKind.UNCLEAR) own().unclear else kindNote(kind, hasResults))?.let(::add)
-        if (subject.isNotEmpty() && (kind == MessageKind.CHECK || kind == MessageKind.CORRECTION)) add("The subject is: $subject.")
+        // Asked to compare, a tiny model says that everything is wrong: it only reads the pages again.
+        val reread = small && kind == MessageKind.CHECK && hasResults && subject.isNotEmpty()
+        (if (small && kind == MessageKind.UNCLEAR) own().unclear else if (reread) own().recheck.replace("%", subject) else kindNote(kind, hasResults))?.let(::add)
+        if (!reread && subject.isNotEmpty() && (kind == MessageKind.CHECK || kind == MessageKind.CORRECTION)) add("The subject is: $subject.")
         // Not for the tiny ones: they answer the note ("Je vous écris un poème.") instead of the question.
         if (guided && !small && !hasResults && kind == MessageKind.OTHER && WeakAnswer.canChoose(question)) add("The user wants you to write it now. Choose yourself what they did not say, and do not ask a question.")
+        if (highlight.containsMatchIn(WebWords.fold(question))) add(if (kind == MessageKind.REWORK) "Write your last answer again, the same words, with 3 to 6 important words or dates between two equal signs, ==like this==. Never a whole sentence." else "Highlight the most important words by writing them between two equal signs, ==like this==. Only a few words each time, never a whole sentence.")
         if (guided && !wantsFile && table.containsMatchIn(question)) add("Write it as a markdown table, directly in the answer. Each row must be different.")
         if (photo.isNotEmpty()) add("The app shows a real photo of \"$photo\" under your answer. Write only one short sentence about $photo, without any link.")
         if (spoken && !wantsFile) add(if (small) SHORT_SPOKEN else SPOKEN)
@@ -103,6 +106,8 @@ object CorePrompt {
         if (privacy.containsMatchIn(question) && cloud == null && guided) {
             add("Facts about Pico: it runs on the user's own device, so what they write stays private. Only the words of a web search are sent out.")
         }
+        // Not for the tiny ones, which answer with the date. "GTA 6 sortira" after it came out: the pages were often written before.
+        if (guided && !small && hasResults && Prefs.contextTime.value) add("Today is ${dateIn(question)}: what the pages announce for an earlier date has already happened.")
         if (small) {
             if (!translating && Prefs.contextTime.value && (cloud == null || Prefs.cloudCtxTime.value) && date.containsMatchIn(question)) add("Today is ${dateIn(question)}.")
             if (!hasResults && !translating && recent.containsMatchIn(question)) add("If the answer is recent news, say that you cannot know it without a web search.")
@@ -116,9 +121,10 @@ object CorePrompt {
 
     private fun kindNote(kind: MessageKind, hasResults: Boolean): String? = when (kind) {
         MessageKind.CHECK -> if (hasResults) {
-            "The user asks you to check your last answer. Compare it with the web results above: say what was wrong, then give the corrected answer."
+            "The user asks you to check your last answer. Compare it with the web results above. If something was wrong, say what and give the corrected answer. If the results confirm it, say so politely, even when the user thinks otherwise."
         } else {
-            "The user doubts your last answer. Read it again, correct what is wrong, and say what you are not sure of."
+            "The user says that your last answer is wrong, and you have nothing to check it with. If you can work it out (calculation, logic, spelling), do it again and correct it. " +
+                "If it is a fact about the world, do not say that they are right and do not replace a date, a number or a name with another one: say in one or two sentences that you are not sure, and that a web search would tell."
         }
         MessageKind.CORRECTION -> "The user corrects their last request. Do that request again with this change."
         MessageKind.REWORK -> "The user talks about your last answer: write it again in the way they ask. Keep its facts and add no new ones."
@@ -157,6 +163,10 @@ object CorePrompt {
         "\\b(?:combien|total|somme|reste(?:nt|-t)?|chacune?|moyenne|calcul\\w*|en tout|how (?:much|many)|sum|left|each|average|cu[áa]nt[oa]s?|suma|queda[n]?|cada|media|wie ?viele?|summe|[üu]brig|jeder?|durchschnitt)\\b|%",
         RegexOption.IGNORE_CASE,
     )
+    /** The app shows ==words== as if a highlighter had been used. */
+    private const val MARK = "You can highlight the few words that matter most, such as the date asked for: ==like this==, twice at most in an answer."
+    private val highlight = Regex("\\bsurlign\\w*|\\bstabilo\\w*|\\b(?:mets?|mettre) en evidence\\b|\\bhighlight\\w*|\\bresalt\\w*|\\bsubray\\w*|\\bmarkier\\w*|\\bhervorheb\\w*|\\bhebe\\b.*\\bhervor\\b")
+
     private val numbers = Regex("\\d+(?:[.,]\\d+)?")
     private val clock = Regex(
         "\\b(?:quelle heure|l'heure|dans combien de temps|il est tard|what time|the time|how long until|how late|qu[ée] hora|la hora|cu[áa]nto falta|" +
@@ -261,10 +271,10 @@ object CorePrompt {
             |# How to answer
             |- Do what the user asks and respect every constraint: format, length, number of items, tone, style.
             |- Start with the answer itself, and stop when it is complete. A simple question gets a short answer, a complex one a structured answer.
-            |- Rely on what you know well and on the data given to you. When you are unsure or something is missing, say so in one sentence. Copy numbers, dates, names and quotes from files, memory and web results exactly.
+            |- Rely on what you know well and on the data given to you. When you are unsure or something is missing, say so in one sentence. When the user says that you are wrong, check before you agree, and never replace a fact with an invented one. Copy numbers, dates, names and quotes from files, memory and web results exactly.
             |- If the request can be understood in several ways, choose the most likely one, answer, and say in a few words what you assumed. Ask a question only when no useful answer is possible without it.
             |- Reply in the language of the user's message; if it is unclear, in ${Strings.englishName()}.
-            |- Use markdown when it helps reading: short paragraphs, lists for several items, a table to compare, code in fenced blocks with the language. Write formulas in plain text with signs like × ÷ √ ².
+            |- Use markdown when it helps reading: short paragraphs, lists for several items, a table to compare, code in fenced blocks with the language. $MARK Write formulas in plain text with signs like × ÷ √ ².
             """.trimMargin(),
         )
         appendLine(
@@ -297,7 +307,7 @@ object CorePrompt {
     private fun StringBuilder.appendCompactRules(cloud: CloudModel?, canSearch: Boolean, canImage: Boolean) {
         appendLine(identity(cloud))
         appendLine(
-            "Do exactly what the user asks. Start with the answer itself, in clear markdown. When you are unsure of a fact, say so. " +
+            "Do exactly what the user asks. Start with the answer itself, in clear markdown. When you are unsure of a fact, say so. $MARK " +
                 "Reply in the language of the user's message; if it is unclear, in ${Strings.englishName()}.",
         )
         appendLine("Tags the app replaces with a result. Write them only when they are needed, without explaining them:")
@@ -317,7 +327,8 @@ object CorePrompt {
             |- Understand what is meant despite spelling mistakes and missing words.
             |- Give the complete result at once (the whole poem, table, recipe or message), without announcing it. When the user leaves something open, choose it yourself.
             |- Be exact. Do not invent dates, numbers, names or links: say in a few words what you are not sure of.
-            |- Reply in the language of the user, in clear markdown. A simple question gets a short answer.
+            |- When the user says that you are wrong, do not simply agree and make up another answer: change only what you know or what the web results say.
+            |- Reply in the language of the user, in clear markdown. A simple question gets a short answer. $MARK
             """.trimMargin(),
         )
         if (canSearch && !hasResults) {
@@ -335,7 +346,7 @@ object CorePrompt {
      * What the tiniest models read, in the language of the app. Told in English to speak French, they repeat the question
      * or mix both languages. Measured with ten models: see ConversationTest.
      */
-    private class Own(val chat: String, val web: String, val results: String, val unclear: String)
+    private class Own(val chat: String, val web: String, val results: String, val unclear: String, val recheck: String)
 
     private val ownTexts = mapOf(
         "French" to Own(
@@ -343,18 +354,21 @@ object CorePrompt {
             "Tu es Pico, un assistant sympathique et utile. Tu réponds en français, en une à trois phrases claires, avec les informations trouvées sur internet.",
             "Réponds seulement à la question ci-dessous, avec les textes ci-dessus. Recopie exactement les nombres, les dates et les noms. Si la réponse n'y est pas, dis que tu ne l'as pas trouvée.",
             "Ce message n'est pas clair. Demande à l'utilisateur, en une phrase courte, ce qu'il veut dire.",
+            "L'utilisateur n'est pas d'accord avec ta réponse. Redis en une ou deux phrases ce que les textes ci-dessus disent de : %.",
         ),
         "Spanish" to Own(
             "Eres Pico, un asistente simpático y útil. Hablas con el usuario y respondes a su último mensaje, en español, con frases sencillas y correctas.",
             "Eres Pico, un asistente simpático y útil. Respondes en español, en una a tres frases claras, con la información encontrada en internet.",
             "Responde solo a la pregunta de abajo, con los textos de arriba. Copia exactamente los números, las fechas y los nombres. Si la respuesta no está, di que no la has encontrado.",
             "Este mensaje no está claro. Pregunta al usuario, en una frase corta, qué quiere decir.",
+            "El usuario no está de acuerdo con tu respuesta. Repite en una o dos frases lo que dicen los textos de arriba sobre: %.",
         ),
         "German" to Own(
             "Du bist Pico, ein freundlicher und hilfreicher Assistent. Du sprichst mit dem Nutzer und antwortest auf seine letzte Nachricht, auf Deutsch, in einfachen und richtigen Sätzen.",
             "Du bist Pico, ein freundlicher und hilfreicher Assistent. Du antwortest auf Deutsch, in ein bis drei klaren Sätzen, mit den Informationen aus dem Internet.",
             "Beantworte nur die Frage unten, mit den Texten oben. Übernimm Zahlen, Daten und Namen genau. Wenn die Antwort nicht darin steht, sag, dass du sie nicht gefunden hast.",
             "Diese Nachricht ist unklar. Frag den Nutzer in einem kurzen Satz, was er meint.",
+            "Der Nutzer ist mit deiner Antwort nicht einverstanden. Sag in ein oder zwei Sätzen noch einmal, was die Texte oben sagen über: %.",
         ),
     )
     private val english = Own(
@@ -362,6 +376,7 @@ object CorePrompt {
         "You are Pico, a friendly and helpful assistant. You answer in one to three clear sentences, with the information found on the internet.",
         "Answer only the question below, with the texts above. Copy numbers, dates and names exactly. If the answer is not there, say you did not find it.",
         "This message is not clear. Ask the user in one short sentence what they mean.",
+        "The user does not agree with your answer. Say again in one or two sentences what the texts above say about: %.",
     )
 
     private fun own(): Own = ownTexts[Strings.englishName()] ?: english
