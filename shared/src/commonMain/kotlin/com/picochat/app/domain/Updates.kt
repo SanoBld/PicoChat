@@ -8,7 +8,12 @@ import com.picochat.app.data.update.Releases
 import com.picochat.app.data.update.UpdateFile
 import com.picochat.app.data.update.UpdateInfo
 import com.picochat.app.data.update.compareVersions
+import com.picochat.app.l10n.tr
 import com.picochat.app.platform.AppInstaller
+import com.picochat.app.platform.NotifChannel
+import com.picochat.app.platform.NotifId
+import com.picochat.app.platform.NotificationSpec
+import com.picochat.app.platform.SystemNotifications
 import com.picochat.app.util.AppInfo
 import com.picochat.app.util.Disk
 import com.picochat.app.util.Http
@@ -69,6 +74,10 @@ object Updates {
     private val _step = MutableStateFlow<UpdateStep>(UpdateStep.Idle)
     val step: StateFlow<UpdateStep> = _step
 
+    /** A new version waits to be shown to the person, in a sheet over the app. */
+    private val _offer = MutableStateFlow(false)
+    val offer: StateFlow<Boolean> = _offer
+
     /** Checks when the app starts, then once a day while it stays open and on screen. */
     internal fun attach() {
         scope.launch {
@@ -76,10 +85,46 @@ object Updates {
             delay(3_000) // the first seconds are for the app itself
             while (true) {
                 AppVisibility.awaitVisible()
-                if (Prefs.autoUpdateCheck.value) look()
+                if (Prefs.autoUpdateCheck.value) {
+                    look()
+                    propose()
+                }
                 delay(DAY)
             }
         }
+    }
+
+    /** True when the version found is installed without asking. */
+    fun installsByItself(info: UpdateInfo): Boolean =
+        Prefs.autoInstallUpdates.value && info.file?.installer == true && Prefs.updateTried.value != info.version
+
+    /**
+     * After a check the person did not ask for: shows the new version, or first downloads it when it is to be
+     * installed by itself.
+     */
+    internal fun propose() {
+        val info = _available.value ?: return
+        when {
+            installsByItself(info) -> if (_step.value == UpdateStep.Idle || _step.value == UpdateStep.Failed) install(info)
+                // Already downloaded and put off: asked again.
+                else _offer.value = true
+            info.version != Prefs.updateLaterVersion.value || nowMillis() - Prefs.updateLaterAt.value >= DAY -> _offer.value = true
+        }
+    }
+
+    /** "Later": the sheet closes. A download goes on. */
+    fun later() {
+        _available.value?.let {
+            Prefs.updateLaterVersion.set(it.version)
+            Prefs.updateLaterAt.set(nowMillis())
+        }
+        _offer.value = false
+    }
+
+    /** The end of the countdown of an automatic installation. */
+    fun installNow(path: String) {
+        _available.value?.let { Prefs.updateTried.set(it.version) }
+        launchInstaller(path)
     }
 
     fun checkNow() {
@@ -97,6 +142,7 @@ object Updates {
                 _step.value = UpdateStep.Idle
             }
             _available.value = found
+            if (found == null) _offer.value = false
             when {
                 newest == null -> UpdateCheck.NothingPublished
                 found == null -> UpdateCheck.UpToDate
@@ -117,6 +163,7 @@ object Updates {
         if (job?.isActive == true) return
         if (!AppInstaller.allowed()) {
             _step.value = UpdateStep.NeedsPermission
+            if (installsByItself(info)) _offer.value = true
             return
         }
         _step.value = UpdateStep.Downloading(0f)
@@ -124,8 +171,14 @@ object Updates {
             try {
                 val path = fetch(info.version, file)
                 _step.value = UpdateStep.Ready(path)
-                // Android refuses to open its question while the app is out of sight: the button stays there for later.
-                if (AppVisibility.visible.value) launchInstaller(path)
+                if (installsByItself(info)) {
+                    // The sheet counts down before the app closes.
+                    _offer.value = true
+                    if (!AppVisibility.visible.value) notifyReady(info)
+                } else if (AppVisibility.visible.value) {
+                    // Android refuses to open its question while the app is out of sight: the button stays there for later.
+                    launchInstaller(path)
+                }
             } catch (e: CancellationException) {
                 _step.value = UpdateStep.Idle
                 throw e
@@ -133,6 +186,16 @@ object Updates {
                 _step.value = UpdateStep.Failed
             }
         }
+    }
+
+    private fun notifyReady(info: UpdateInfo) {
+        if (!Prefs.notifDone.value) return
+        SystemNotifications.post(
+            NotificationSpec(
+                NotifId.of("update"), NotifChannel.Done,
+                tr("upd_available", mapOf("v" to info.version)), tr("upd_ready"),
+            ),
+        )
     }
 
     /** Opens the installer of the system on the downloaded file. */

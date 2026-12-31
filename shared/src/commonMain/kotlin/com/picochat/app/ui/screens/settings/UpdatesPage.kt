@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Close
@@ -64,6 +65,7 @@ import com.picochat.app.ui.navigation.NavController
 import com.picochat.app.ui.theme.M3PopIn
 import com.picochat.app.ui.theme.rememberLoop
 import com.picochat.app.util.AppInfo
+import com.picochat.app.util.platformName
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.number
 import kotlinx.datetime.toLocalDateTime
@@ -104,6 +106,7 @@ fun UpdatesPage(nav: NavController) {
                     },
                 )
             }
+            if (platformName != "ios") row { AutoInstallRow() }
             row {
                 SettingSwitchRow(
                     icon = Icons.Rounded.Science,
@@ -128,6 +131,24 @@ fun UpdatesPage(nav: NavController) {
         }
     }
 }
+
+/** Also offered by the sheet that proposes an update. */
+@Composable
+internal fun AutoInstallRow() = SettingSwitchRow(
+    icon = Icons.Rounded.Autorenew,
+    title = tr("upd_autoinstall"),
+    subtitle = tr(if (platformName == "android") "upd_autoinstall_android" else "upd_autoinstall_sub"),
+    value = Prefs.autoInstallUpdates.value && Prefs.autoUpdateCheck.value,
+    onChanged = {
+        Prefs.autoInstallUpdates.set(it)
+        if (it) {
+            Prefs.autoUpdateCheck.set(true)
+            Prefs.updateTried.set("")
+            val info = Updates.available.value
+            if (info != null) Updates.install(info) else Updates.checkNow()
+        }
+    },
+)
 
 /** The installed version and where the check stands: never "up to date" without a check. */
 @Composable
@@ -180,7 +201,7 @@ private fun VersionCard(check: UpdateCheck) {
 
 /** The new version: what it brings and one button to install it. */
 @Composable
-private fun NewVersionCard(info: UpdateInfo) {
+internal fun NewVersionCard(info: UpdateInfo) {
     val s = MaterialTheme.colorScheme
     var whole by remember(info.version) { mutableStateOf(false) }
     M3PopIn(key = info.version) {
@@ -259,7 +280,7 @@ private fun InstallArea(info: UpdateInfo) {
             is UpdateStep.Ready -> {
                 StepText(tr("upd_ready"))
                 M3LabelButton(
-                    tr("upd_install"), onClick = { Updates.launchInstaller(now.path) },
+                    tr("upd_install"), onClick = { Updates.installNow(now.path) },
                     icon = Icons.Rounded.InstallMobile, expand = true, height = 48.dp,
                 )
             }
