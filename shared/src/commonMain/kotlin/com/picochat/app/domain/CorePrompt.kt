@@ -81,11 +81,18 @@ object CorePrompt {
     internal fun turnNote(
         question: String, small: Boolean, wantsFile: Boolean, hasResults: Boolean, cloud: CloudModel? = null, spoken: Boolean = false,
         guided: Boolean = small, kind: MessageKind = MessageKind.OTHER, subject: String = "", photo: String = "",
+        /** The last document of the conversation, "" = none. */
+        document: String = "",
     ): String = buildList {
         val translating = isTranslation(question)
         when {
             wantsFile && guided -> add(
-                "Write the complete file in one block. Its first line is ```file:${FileOutput.suggestName(question)} and its last line is ```.",
+                "Write the complete file in one block. Its first line is ```file:${document.ifEmpty { FileOutput.suggestName(question) }} and its last line is ```.",
+            )
+            wantsFile && document.isNotEmpty() -> add(
+                "The user wants a file: write its file block now. To change only parts of \"$document\", write instead a block that starts with " +
+                    "```edit:$document, holds for each change the lines <<<<<<<, the exact old text, =======, the new text, >>>>>>>, and ends with ```. " +
+                    "To highlight words, the new text is ==the same words==.",
             )
             wantsFile -> add("The user wants a file: write its file block now.")
         }
@@ -272,7 +279,7 @@ object CorePrompt {
             |# Tools
             |You use a tool by writing its tag. The app replaces the tag with the result, so the user never sees it: write it without announcing or explaining it.
             |- Exact calculation: [[calc: 456+45]] with digits, + - * / ^ and parentheses only. The app shows the result, so do not write it. For percentages, equations and word problems, show the steps and the result yourself.
-            |- File, when the user wants a document, table, CV, letter, report, plan or a file of any kind: one block that starts with the line ```file:NAME.EXT (a fitting name), holds the full content and ends with ```. Formats: txt, md, csv, json, html, xml, code; docx and pdf (write markdown); xlsx (write CSV). For audio, video, pptx or zip, offer the closest text version. Any other text or code stays outside a file block.
+            |- File, when the user wants a document, table, CV, letter, report, plan or a file of any kind: one block that starts with the line ```file:NAME.EXT (a fitting name), holds the full content and ends with ```. Formats: docx, pdf, odt, rtf, epub (write markdown, ==text== highlights); pptx, odp (markdown, one "## title" for each slide); xlsx, ods (write CSV, formulas like =SUM(A2:A9); several sheets: a line "# Sheet: name" before each); txt, md, csv, json, html, xml, svg, ics, code; 3D models: scad, obj, stl (as text). For audio or video, offer a script instead. Any other text or code stays outside a file block.
             |- Picture of a real place, animal or object, when it really helps: [[image: Lyon, France]] alone on its line, 2 at most. Use ![description](URL) only with an image address given by the user or the web results.
             """.trimMargin(),
         )
@@ -302,7 +309,7 @@ object CorePrompt {
         )
         appendLine("Tags the app replaces with a result. Write them only when they are needed, without explaining them:")
         appendLine("- exact calculation: [[calc: 456+45]], without writing the result")
-        appendLine("- file the user asks for: a line ```file:NAME.EXT, the content, then ``` (docx, pdf: markdown; xlsx: CSV)")
+        appendLine("- file the user asks for: a line ```file:NAME.EXT, the content, then ``` (docx, pdf, pptx: markdown; xlsx: CSV)")
         if (canSearch) appendLine("- recent or unknown facts: reply with only [[search: short query]] and wait for the results")
         if (canImage) appendLine("- picture to create: [[imagine: detailed English prompt]]")
     }

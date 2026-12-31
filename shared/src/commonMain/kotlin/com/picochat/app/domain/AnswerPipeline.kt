@@ -132,9 +132,17 @@ internal class AnswerPipeline(
     private val contextTokens = tuned.contextTokens
     private val answerTokens = tuned.maxTokens.coerceAtMost((contextTokens / 2).coerceAtLeast(256))
     private val compact = cloud == null && (model.isSmall || contextTokens - answerTokens < COMPACT_BELOW)
+    /** Documents the conversation already has, that the message may ask to change: the newest first. */
+    private val documents: List<String> = (
+        request.files.filterNot { it.isImage }.map { it.name } +
+            history.asReversed().flatMap { m ->
+                if (m.role == ChatRole.ASSISTANT) FileOutput.extract(m.text).map { it.name } else FileContext.read(m.context).map { it.name }
+            }
+        ).distinct()
     private val wantsFile = FileOutput.requested(
         question,
-        previousHadFile = history.lastOrNull { it.role == ChatRole.ASSISTANT }?.text.orEmpty().contains("```file:"),
+        previousHadFile = history.lastOrNull { it.role == ChatRole.ASSISTANT }?.text.orEmpty().contains("```file:") ||
+            request.files.any { !it.isImage } || (earlier != null),
     )
 
     /** What the message does in the conversation: a check of the last answer, a correction... */
@@ -243,7 +251,10 @@ internal class AnswerPipeline(
         if (request.style.isEmpty()) "" else "Your previous answer:\n${request.previous.take(dataBudget() / 2)}\n\nWrite this answer again, with this change: ${request.style}",
         // "un vrai tableau": with the answer far above, a small model writes another one with invented facts.
         before.lastOrNull()?.takeIf { kind == MessageKind.REWORK && model.isGuided }?.let { "Your last answer:\n${Citations.remove(withoutThoughts(it.text)).take(dataBudget() / 2)}\n" }.orEmpty(),
-        CorePrompt.turnNote(question, model.isSmall, wantsFile, sources.isNotEmpty(), cloud, request.spoken, model.isGuided, kind, if (sources.isEmpty()) "" else ChatTopic.subject(before), photo),
+        CorePrompt.turnNote(
+            question, model.isSmall, wantsFile, sources.isNotEmpty(), cloud, request.spoken, model.isGuided, kind,
+            if (sources.isEmpty()) "" else ChatTopic.subject(before), photo, documents.firstOrNull().orEmpty(),
+        ),
         // A tiny model only needs the question alone (see [again]): more orders make it worse.
         if (retrying && !model.isSmall) "Write the complete result now, not only its announcement.${if (WeakAnswer.canChoose(question)) " Choose one yourself and ask no question." else ""}" else "",
     ).filter { it.isNotEmpty() }.joinToString("\n")
@@ -776,7 +787,7 @@ internal class AnswerPipeline(
 
     /** Final text and memories, also after a stop or an error. */
     private fun finish() {
-        var text = shown().let { if (wantsFile) FileOutput.adopt(it, question) else it }
+        var text = changeFiles(shown().let { if (wantsFile) FileOutput.adopt(it, question) else it })
             .let { if (photo.isEmpty() || it.isBlank() || "[[image:" in it) it else "$it\n\n[[image: $photo]]" }
         nearMiss?.takeIf { SettingsCommands.claimsChange(text) }?.let {
             val (honest, card) = SettingsCommands.notDone(it)
@@ -792,6 +803,54 @@ internal class AnswerPipeline(
             emptyList()
         }
         edit { it.copy(text = text, memories = request.memories + harvested) }
+    }
+
+    // ---- Changes to an existing file
+
+    /** Each ```edit:name block becomes the changed file. */
+    private fun changeFiles(text: String): String {
+        var out = text
+        for (edit in FileOutput.edits(text).asReversed()) out = out.replaceRange(edit.range, changed(edit))
+        return out
+    }
+
+    /** A version of a document: who holds it, its text and its own file when there is one. */
+    private class Version(val name: String, val text: String, val path: String?)
+
+    private fun versions(): Sequence<Version> = sequence {
+        request.files.filterNot { it.isImage }.forEach { yield(Version(it.name, it.text, it.path)) }
+        for (m in done.asReversed()) {
+            if (m.id == answerId) continue
+            if (m.role == ChatRole.ASSISTANT) {
+                FileOutput.extract(m.text).asReversed().forEach { yield(Version(it.name, it.content, DocStore.find(m, it.name))) }
+            } else {
+                val texts = FileContext.read(m.context)
+                m.files.forEach { name ->
+                    yield(Version(name, texts.firstOrNull { it.name == name }?.text.orEmpty(), DocStore.find(m, name)))
+                }
+            }
+        }
+    }
+
+    private fun changed(edit: EditBlock): String {
+        fun extension(name: String) = name.substringAfterLast('.', "").lowercase()
+        // The model sometimes renames the file: then the newest one of the same kind.
+        val target = versions().firstOrNull { it.name.equals(edit.name, ignoreCase = true) }
+            ?: versions().firstOrNull { extension(it.name) == extension(edit.name) }
+        val hunks = DocEdit.hunks(edit.body)
+        if (target == null || hunks.isEmpty()) return "_${tr("file_edit_failed")}_"
+        val ext = extension(target.name)
+        // Inside the file itself, so that its layout and pictures stay.
+        val bytes = target.path?.takeIf { ext in DocEdit.patched }?.let(DocStore::bytes)
+        val patched = bytes?.let { DocEdit.patch(ext, it, hunks) }
+        val content = if (patched != null) {
+            Attachments.read(target.name, patched)
+        } else {
+            val (changed, count) = DocEdit.apply(target.text.ifEmpty { bytes?.let { Attachments.read(target.name, it) }.orEmpty() }, hunks)
+            changed.takeIf { count > 0 }
+        } ?: return "_${tr("file_edit_failed")}_"
+        if (patched != null) answer()?.let { DocStore.put(it, target.name, patched) }
+        return "```file:${target.name}\n${content.trimEnd()}\n```"
     }
 
     // ---- Developer mode

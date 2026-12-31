@@ -23,6 +23,7 @@ object ResetManager {
         ChatStore.flush()
         Pictures.clear()
         Attachments.clearCache()
+        DocStore.keepOnly(emptySequence())
     }
 
     /** Chats, memory, models, cloud accounts and settings. The intro shows again afterwards. */

@@ -1,5 +1,10 @@
 package com.picochat.app.ui.screens.chat
 
+import com.picochat.app.ui.navigation.currentNav
+import com.picochat.app.ui.navigation.NavController
+import com.picochat.app.ui.screens.files.openFile
+import com.picochat.app.domain.FileContext
+import com.picochat.app.domain.DocStore
 import com.picochat.app.util.platformName
 import com.picochat.app.ui.theme.m3Clickable
 import com.picochat.app.ui.components.showM3Menu
@@ -183,7 +188,8 @@ internal fun MessageView(
             if (generating && !waiting) PicoAvatar(Modifier.padding(top = 10.dp), size = 30.dp, mood = PicoMood.Writing)
             if (!generating) {
                 val written = remember(message.text) { FileOutput.extract(message.text) }
-                written.forEach { WrittenFileCard(it) }
+                written.forEach { WrittenFileCard(it, message) }
+                if (written.size > 1) AllFilesButton(written, message)
             }
             if (message.stopped) {
                 Text(tr("stopped"), Modifier.padding(top = 6.dp), style = MaterialTheme.typography.bodySmall, color = scheme.onSurfaceVariant)
@@ -210,6 +216,17 @@ internal fun MessageView(
     }
 }
 
+/** A document sent with a question: the file when it was kept, else what was read from it. */
+private fun openAttached(nav: NavController, m: ChatMessage, name: String) {
+    val text = FileContext.read(m.context).firstOrNull { it.name == name }?.text
+    val bytes = DocStore.find(m, name)?.let(DocStore::bytes)
+    when {
+        bytes != null -> nav.openFile(name, bytes)
+        text != null -> nav.openFile(if (name.endsWith(".txt")) name else "$name.txt", text.encodeToByteArray())
+        else -> M3Overlay.toast(tr("viewer_unreadable"))
+    }
+}
+
 private fun saveCard(chatId: String, messageId: String, index: Int, card: JsonObject) =
     ChatStore.updateMessage(chatId, messageId) { m -> m.copy(cards = m.cards.mapIndexed { i, old -> if (i == index) card else old }) }
 
@@ -233,8 +250,9 @@ private fun Question(chatId: String, m: ChatMessage, busy: Boolean, actions: Mes
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
+            val nav = currentNav()
             for (name in m.files) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.m3Clickable(onClick = { openAttached(nav, m, name) }, shape = RoundedCornerShape(8.dp)), verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.AttachFile, contentDescription = null, tint = scheme.onPrimaryContainer, modifier = Modifier.size(16.dp))
                     Text(name, Modifier.padding(start = 4.dp), style = MaterialTheme.typography.labelMedium, color = scheme.onPrimaryContainer)
                 }

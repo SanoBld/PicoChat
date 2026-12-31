@@ -106,6 +106,7 @@ object ChatService {
             files = files.map { it.name },
             images = files.mapNotNull { it.imagePath },
         )
+        files.forEach { f -> f.path?.let(DocStore::bytes)?.let { DocStore.put(user, f.name, it) } }
         ChatStore.update(chatId) { c ->
             c.copy(
                 messages = c.messages + user,
@@ -173,7 +174,7 @@ object ChatService {
 
     /** The files of a question already sent. The pictures are only known until the app closes. */
     private fun attachmentsOf(m: ChatMessage): List<Attachment> =
-        FileContext.read(m.context) + m.images.map { Attachment(it.substringAfterLast('/'), "", it) }
+        FileContext.read(m.context).map { it.copy(path = DocStore.find(m, it.name)) } + m.images.map { Attachment(it.substringAfterLast('/'), "", it) }
 
     /** Replaces a question, with its files, and answers it. What came after it is removed. */
     fun edit(chatId: String, messageId: String, text: String) {

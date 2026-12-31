@@ -15,6 +15,8 @@ data class Attachment(
     val text: String,
     /** Set for images: the file the vision model reads. */
     val imagePath: String? = null,
+    /** A copy of the file itself, kept to open it again and to change it. */
+    val path: String? = null,
 ) {
     val isImage: Boolean get() = imagePath != null
 }
@@ -25,11 +27,12 @@ object Attachments {
         "txt md csv tsv json xml html htm yaml yml toml log ini cfg conf env sh bat ps1 dart py js jsx ts tsx java kt kts swift " +
             "c cpp cc h hpp cs go rs rb php lua r sql css scss vue svelte gradle tex rtf srt gitignore"
         ).split(' ')
-    private val zipTypes = listOf("docx", "xlsx", "pptx", "odt", "ods", "odp")
+    /** Archives can be opened and listed; their text files are read. */
+    private val archiveTypes = listOf("zip")
     private val imageTypes = listOf("png", "jpg", "jpeg", "webp", "gif", "bmp")
 
     /** Every extension that can be read. */
-    val extensions: List<String> = textTypes + zipTypes + "pdf" + imageTypes
+    val extensions: List<String> = textTypes + DocRead.zipped + "pdf" + archiveTypes + imageTypes
 
     /** Opens the file dialog. Files that cannot be read are left out. */
     suspend fun pick(): List<Attachment> = withContext(Dispatchers.IO) {
@@ -41,19 +44,47 @@ object Attachments {
     /** Reads one file (picked, dropped or pasted). Null when the format is not supported or holds no text. */
     fun fromBytes(name: String, bytes: ByteArray): Attachment? {
         val ext = name.substringAfterLast('.', "").lowercase()
+        if (ext in imageTypes) return runCatching { Attachment(name, "", saveImage(ext, bytes)) }.getOrNull()
+        val text = read(name, bytes) ?: return null
+        return Attachment(name, text, path = runCatching { saveCopy(bytes) }.getOrNull())
+    }
+
+    /** The text of a document, null when the format is not supported or it holds none. */
+    fun read(name: String, bytes: ByteArray): String? {
+        val ext = name.substringAfterLast('.', "").lowercase()
         return runCatching {
             when {
-                ext in imageTypes -> Attachment(name, "", saveImage(ext, bytes))
-                ext == "pdf" -> withText(name, pdfText(bytes))
-                ext in zipTypes -> withText(name, Zip.read(bytes) { names, text -> readDocument(ext, names, text) })
-                ext in textTypes || '.' !in name -> Attachment(name, bytes.decodeToString())
+                ext == "pdf" -> withText(pdfText(bytes))
+                ext == "rtf" -> withText(DocRead.rtf(bytes.decodeToString()))
+                ext in DocRead.zipped -> withText(Zip.open(bytes) { DocRead.read(ext, it) })
+                ext in archiveTypes -> withText(Zip.open(bytes, ::readArchive))
+                ext in textTypes || '.' !in name -> bytes.decodeToString()
                 else -> null
             }
         }.getOrNull()
     }
 
+    private const val ARCHIVE_TEXT = 200_000
+
+    /** The names of an archive, then the text of its files. */
+    private fun readArchive(zip: Zip.Archive): String {
+        val out = StringBuilder("Files: ").append(zip.names.joinToString()).append('\n')
+        for (name in zip.names) {
+            if (out.length > ARCHIVE_TEXT) break
+            if (name.substringAfterLast('.', "").lowercase() !in textTypes || zip.size(name) > ARCHIVE_TEXT) continue
+            out.append("\n=== ").append(name).append(" ===\n").append(zip.text(name).orEmpty())
+        }
+        return out.toString()
+    }
+
+    private fun saveCopy(bytes: ByteArray): String {
+        val path = "${Disk.dir("cache/docs")}/${newId()}"
+        Disk.fs.write(path.toPath()) { write(bytes) }
+        return path
+    }
+
     /** A scanned PDF or an empty document has nothing to read. */
-    private fun withText(name: String, text: String): Attachment? = if (text.isBlank()) null else Attachment(name, text)
+    private fun withText(text: String): String? = text.ifBlank { null }
 
     private fun dir() = Disk.dir("cache/images")
 
@@ -66,93 +97,8 @@ object Attachments {
 
     /** Images are only needed while the app runs: called at startup. */
     fun clearCache() {
-        Disk.listNames(dir()).forEach { runCatching { Disk.delete("${dir()}/$it") } }
-    }
-
-    // ---- Office documents (zipped XML)
-
-    private val anyTag = Regex("<[^>]+>")
-
-    private fun unescape(s: String) = s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'")
-        .replace("&amp;", "&")
-
-    private fun strip(xml: String) = unescape(xml.replace(anyTag, ""))
-
-    private fun number(name: String): Int = Regex("\\d+").find(name.substringAfterLast('/'))?.value?.toIntOrNull() ?: 0
-
-    private fun numbered(names: List<String>, pattern: String): List<String> {
-        val re = Regex(pattern)
-        return names.filter { re.matches(it) }.sortedBy(::number)
-    }
-
-    internal fun readDocument(ext: String, names: List<String>, text: (String) -> String?): String = when (ext) {
-        "docx" -> strip(text("word/document.xml").orEmpty().replace("</w:p>", "\n").replace(Regex("<w:tab ?/>"), "\t"))
-        "pptx" -> numbered(names, "ppt/slides/slide\\d+\\.xml").mapIndexed { i, name ->
-            "# Slide ${i + 1}\n" + elements(text(name).orEmpty(), "a:t").joinToString("\n") { unescape(it.body) }
-        }.joinToString("\n")
-        "xlsx" -> readSheets(names, text)
-        else -> strip(
-            text("content.xml").orEmpty()
-                .replace("</text:p></table:table-cell>", "\t").replace("</table:table-cell>", "\t")
-                .replace("</text:p>", "\n").replace("</table:table-row>", "\n"),
-        )
-    }
-
-    internal class Element(val attributes: String, val body: String)
-
-    /** Every <[tag] ...>...</[tag]> of [xml] (not nested), also the empty <[tag] .../>. */
-    internal fun elements(xml: String, tag: String): List<Element> {
-        val out = mutableListOf<Element>()
-        var i = 0
-        while (true) {
-            val open = xml.indexOf("<$tag", i)
-            if (open < 0) return out
-            val afterName = open + tag.length + 1
-            val close = xml.indexOf('>', afterName)
-            if (close < 0) return out
-            i = close + 1
-            if (xml[afterName] !in " />\n\r\t") continue // <c> is not <col>
-            if (xml[close - 1] == '/') {
-                out += Element(xml.substring(afterName, close - 1), "")
-                continue
-            }
-            val end = xml.indexOf("</$tag>", close)
-            if (end < 0) return out
-            out += Element(xml.substring(afterName, close), xml.substring(close + 1, end))
-            i = end
+        for (folder in listOf(dir(), Disk.dir("cache/docs"))) {
+            Disk.listNames(folder).forEach { runCatching { Disk.delete("$folder/$it") } }
         }
-    }
-
-    private fun attribute(attributes: String, name: String): String? = Regex("(?:^|\\s)$name=\"([^\"]*)\"").find(attributes)?.groupValues?.get(1)
-
-    /** "BC12" -> 55 (columns count from 1). */
-    internal fun columnIndex(ref: String): Int = ref.takeWhile { it in 'A'..'Z' }.fold(0) { n, c -> n * 26 + (c - 'A' + 1) }
-
-    private const val MAX_COLUMNS = 2000
-
-    private fun readSheets(names: List<String>, text: (String) -> String?): String {
-        val shared = elements(text("xl/sharedStrings.xml").orEmpty(), "si").map { si -> elements(si.body, "t").joinToString("") { unescape(it.body) } }
-        val titles = elements(text("xl/workbook.xml").orEmpty(), "sheet").map { unescape(attribute(it.attributes, "name").orEmpty()) }
-        return numbered(names, "xl/worksheets/sheet\\d+\\.xml").joinToString("") { name ->
-            val rows = elements(text(name).orEmpty(), "row").joinToString("") { row -> readRow(row.body, shared) + "\n" }
-            "# Sheet: ${titles.getOrNull(number(name) - 1) ?: name}\n$rows"
-        }
-    }
-
-    private fun readRow(xml: String, shared: List<String>): String {
-        val cells = mutableListOf<String>()
-        for (c in elements(xml, "c")) {
-            val value = elements(c.body, "v").firstOrNull()?.body.orEmpty()
-            val shown = when (attribute(c.attributes, "t")) {
-                "s" -> value.toIntOrNull()?.let(shared::getOrNull).orEmpty()
-                "inlineStr" -> elements(c.body, "t").joinToString("") { unescape(it.body) }
-                else -> unescape(value)
-            }
-            val formula = elements(c.body, "f").firstOrNull()?.body?.takeIf { it.isNotEmpty() }?.let { " (=${unescape(it)})" }.orEmpty()
-            val column = columnIndex(attribute(c.attributes, "r").orEmpty())
-            while (cells.size < minOf(column, MAX_COLUMNS) - 1) cells += ""
-            cells += (shown + formula).replace('\t', ' ').replace('\n', ' ')
-        }
-        return cells.joinToString("\t")
     }
 }
