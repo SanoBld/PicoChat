@@ -11,40 +11,57 @@ object Zip {
     /** Longest entry read, so that a hostile file cannot fill the memory. */
     private const val MAX_ENTRY = 32L * 1024 * 1024
 
-    /** Entry names (no leading slash) and a reader for their text. */
-    fun <T> read(bytes: ByteArray, block: (names: List<String>, text: (String) -> String?) -> T): T {
+    /** Most entries looked at in one archive. */
+    private const val MAX_ENTRIES = 4000
+
+    /** One open archive: the names of its files and a reader for each of them. */
+    class Archive internal constructor(val names: List<String>, private val zip: FileSystem) {
+        fun bytes(name: String): ByteArray? {
+            val path = "/$name".toPath()
+            if (!zip.exists(path)) return null
+            return zip.read(path) {
+                val out = Buffer()
+                do {
+                    val n = if (out.size < MAX_ENTRY) read(out, 64 * 1024L) else -1L
+                } while (n >= 0)
+                out.readByteArray()
+            }
+        }
+
+        fun text(name: String): String? = bytes(name)?.decodeToString()
+
+        /** Size of an entry once unpacked. */
+        fun size(name: String): Long = zip.metadataOrNull("/$name".toPath())?.size ?: 0L
+    }
+
+    fun <T> open(bytes: ByteArray, block: (Archive) -> T): T {
         val tmp = "${Disk.dir("cache")}/${newId()}.zip".toPath()
         try {
             Disk.fs.write(tmp) { write(bytes) }
             val zip = Disk.fs.openZip(tmp)
-            val names = zip.listRecursively("/".toPath()).map { it.toString().replace('\\', '/').trimStart('/') }.toList()
-            return block(names) { name -> readText(zip, name) }
+            val names = zip.listRecursively("/".toPath()).take(MAX_ENTRIES).filter { zip.metadataOrNull(it)?.isDirectory != true }
+                .map { it.toString().replace('\\', '/').trimStart('/') }.toList()
+            return block(Archive(names, zip))
         } finally {
             Disk.fs.delete(tmp, mustExist = false)
         }
     }
 
-    private fun readText(zip: FileSystem, name: String): String? {
-        val path = "/$name".toPath()
-        if (!zip.exists(path)) return null
-        return zip.read(path) {
-            val out = Buffer()
-            do {
-                val n = if (out.size < MAX_ENTRY) read(out, 64 * 1024L) else -1L
-            } while (n >= 0)
-            out.readUtf8()
-        }
-    }
+    /** Entry names (no leading slash) and a reader for their text. */
+    fun <T> read(bytes: ByteArray, block: (names: List<String>, text: (String) -> String?) -> T): T =
+        open(bytes) { zip -> block(zip.names) { zip.text(it) } }
 
     /** Zip file with the texts of [files], stored without compression. */
-    fun build(files: Map<String, String>): ByteArray {
+    fun build(files: Map<String, String>): ByteArray = pack(files.map { it.key to it.value.encodeToByteArray() })
+
+    /** Zip file with [files] in this order, stored without compression. */
+    fun pack(files: List<Pair<String, ByteArray>>): ByteArray {
         val out = Buffer()
         val directory = Buffer()
-        for ((name, text) in files) {
+        for ((name, data) in files) {
             val n = name.encodeUtf8()
-            val data = text.encodeUtf8()
             val offset = out.size.toInt()
-            val crc = crc32(data.toByteArray())
+            val crc = crc32(data)
             fun Buffer.common() {
                 writeShortLe(20) // version needed
                 writeShortLe(0x0800) // names are UTF-8
