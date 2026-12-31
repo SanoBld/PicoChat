@@ -37,6 +37,7 @@ import com.picochat.app.data.store.Prefs
 import com.picochat.app.domain.Abilities
 import com.picochat.app.domain.SherpaModels
 import com.picochat.app.domain.VoiceDownloads
+import com.picochat.app.l10n.Strings
 import com.picochat.app.l10n.tr
 import com.picochat.app.ui.components.LogoBadge
 import com.picochat.app.ui.components.M3ButtonKind
@@ -138,8 +139,6 @@ private fun DrawCard(onCloud: () -> Unit) {
     }
 }
 
-private val voiceNames = listOf("fr" to "Français", "en" to "English", "es" to "Español", "de" to "Deutsch")
-
 /** The voice models of the app: they listen and speak for every AI. */
 private fun LazyListScope.soundItems() {
     if (!SherpaModels.supported) {
@@ -153,8 +152,9 @@ private fun LazyListScope.soundItems() {
         VoiceRow(VoiceDownloads.ASR, Icons.Rounded.Mic, "NVIDIA Canary", tr("sound_listen_about", mapOf("size" to "150 MB")))
     }
     item(key = "speak-title") { SectionTitle(tr("sound_speak"), Modifier.padding(horizontal = 14.dp)) }
-    items(voiceNames, key = { "voice:${it.first}" }) { (lang, name) ->
-        VoiceRow(lang, Icons.Rounded.RecordVoiceOver, name, tr("sound_speak_about", mapOf("size" to "64 MB")))
+    // One download speaks every language of the app.
+    item(key = "voice") {
+        VoiceRow(Strings.lang, Icons.Rounded.RecordVoiceOver, "Supertonic", tr("vm_dl_voice_sub"))
     }
 }
 

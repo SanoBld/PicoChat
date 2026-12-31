@@ -133,14 +133,13 @@ internal object AudioCards {
     }
 
     private suspend fun read(text: String, lang: String): String? {
-        val files = SherpaModels.voiceFiles(lang)
-        val synth = SherpaSynth(files.model, files.tokens, files.dataDir)
+        val synth = SherpaSynth(SherpaModels.voiceFiles(lang))
         val parts = mutableListOf<FloatArray>()
         var rate = 0
         try {
             for (chunk in SpokenText.chunks(text, 180)) {
                 currentCoroutineContext().ensureActive()
-                val audio = synth.generate(chunk) ?: continue // a bad sentence is skipped
+                val audio = synth.generate(chunk, lang = lang, voice = VoiceService.voice())?.let(VoiceService::tidy) ?: continue // a bad sentence is skipped
                 rate = audio.sampleRate
                 parts += audio.samples
             }

@@ -134,13 +134,13 @@ object VoiceService {
     }
 
     /** The voice chosen in the settings. */
-    private fun voice(): Int = (Prefs.voiceName.value.toIntOrNull() ?: 0).coerceIn(0, SherpaModels.VOICES - 1)
+    internal fun voice(): Int = (Prefs.voiceName.value.toIntOrNull() ?: 0).coerceIn(0, SherpaModels.VOICES - 1)
 
     /**
      * Supertonic speaks low and leaves a long blank around each sentence: brought close to the level of the other sounds
      * of the device, with a short breath between two sentences.
      */
-    private fun tidy(audio: SynthAudio): SynthAudio {
+    internal fun tidy(audio: SynthAudio): SynthAudio {
         val samples = audio.samples
         val peak = samples.maxOfOrNull { abs(it) } ?: return audio
         if (peak < 0.05f) return audio // nearly silent: not a voice
