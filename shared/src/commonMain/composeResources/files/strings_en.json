@@ -1184,5 +1184,20 @@
  "proj_tpl_travel": "Travel",
  "proj_tpl_travel_inst": "You help me plan this trip: route, budget, things to book. Take the documents and my tastes into account.",
   "set_ai_not_done": "I have not changed any setting. Here is “{name}”: you can change it yourself.",
-  "set_ai_dark_too": "I also switched to the dark theme."
+  "set_ai_dark_too": "I also switched to the dark theme.",
+  "pc_title": "Personal context",
+  "pc_sub": "Your name and how the AI should answer you",
+  "pc_how": "How to answer",
+  "pc_preview": "See what the AI receives",
+  "pc_preview_none": "Nothing yet.",
+  "pc_preview_memories": "Memories sent ({n}):",
+  "pc_preview_off": "Memory is off: your name and memories are not sent.",
+  "mem_add_short": "Add",
+  "mem_import_file": "From a file",
+  "mem_search": "Search memories",
+  "mem_none_found": "No memory matches.",
+  "mem_edit": "Edit memory",
+  "mem_deleted": "Memory deleted",
+  "undo": "Undo",
+  "mem_import_ai": "From another AI"
 }

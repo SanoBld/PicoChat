@@ -1,8 +1,6 @@
 package com.picochat.app.domain
 
 import com.picochat.app.data.cloud.CloudModel
-import com.picochat.app.data.store.DEFAULT_SYSTEM_PROMPT
-import com.picochat.app.data.store.MemoryStore
 import com.picochat.app.data.store.Prefs
 import com.picochat.app.data.store.Project
 import com.picochat.app.l10n.Strings
@@ -44,12 +42,11 @@ object CorePrompt {
     ): String = buildString {
         if (small) appendSmallRules(cloud, hasResults) else if (guided) appendGuidedRules(cloud, canSearch, hasResults) else if (compact) appendCompactRules(cloud, canSearch, canImage) else appendRules(cloud, canSearch, canImage, hasResults)
         lengthRule()?.let(::appendLine)
-        if (project?.shareMemory != false) appendMemory(cloud, compact, memories, mayWrite = !guided)
+        val personal = PersonalContext.of(memories, cloud, chatInstructions, shareMemory = project?.shareMemory != false)
+        if (project?.shareMemory != false) appendMemory(personal, cloud, compact, small, mayWrite = !guided)
         if (project != null) appendProject(project, projectDocuments, small, cloud)
         appendContext(cloud, today = !small || hasResults)
-        val own = Prefs.systemPrompt.value.trim().takeIf { it != DEFAULT_SYSTEM_PROMPT }.orEmpty()
-        val asked = listOf(own, chatInstructions.trim()).filter { it.isNotEmpty() }
-        if (asked.isNotEmpty()) appendLine("The user's own instructions, to follow in every answer:\n${asked.joinToString("\n")}")
+        if (personal.instructions.isNotEmpty()) appendLine("${headers(small).instructions}\n${personal.instructions}")
     }.trim()
 
     private fun StringBuilder.appendProject(project: Project, documents: String, small: Boolean, cloud: CloudModel?) {
@@ -366,14 +363,40 @@ object CorePrompt {
 
     private fun own(): Own = ownTexts[Strings.englishName()] ?: english
 
-    private fun StringBuilder.appendMemory(cloud: CloudModel?, compact: Boolean, memories: Int, mayWrite: Boolean) {
+    /** What introduces the person's own data. In the app's language for the tiny models, like the rest of their prompt. */
+    private class Headers(val name: (String) -> String, val facts: String, val instructions: String)
+
+    private val ownHeaders = mapOf(
+        "French" to Headers(
+            { "L'utilisateur s'appelle $it." },
+            "Ce que l'utilisateur t'a dit sur lui (à utiliser seulement si c'est utile) :",
+            "Consignes de l'utilisateur, à suivre dans toutes les réponses :",
+        ),
+        "Spanish" to Headers(
+            { "El usuario se llama $it." },
+            "Lo que el usuario te ha contado sobre sí mismo (úsalo solo si ayuda):",
+            "Indicaciones del usuario, que debes seguir en todas las respuestas:",
+        ),
+        "German" to Headers(
+            { "Der Nutzer heißt $it." },
+            "Was der Nutzer dir über sich erzählt hat (nur nutzen, wenn es hilft):",
+            "Wünsche des Nutzers, die in jeder Antwort gelten:",
+        ),
+    )
+    private val englishHeaders = Headers(
+        { "The user's name is $it." },
+        "What the user told you about themselves before (use it only when it helps):",
+        "The user's own instructions, to follow in every answer:",
+    )
+
+    private fun headers(small: Boolean): Headers = ownHeaders[Strings.englishName()].takeIf { small } ?: englishHeaders
+
+    private fun StringBuilder.appendMemory(personal: PersonalContext, cloud: CloudModel?, compact: Boolean, small: Boolean, mayWrite: Boolean) {
         if (!Prefs.memoryEnabled.value || (cloud != null && !Prefs.cloudCtxMemory.value)) return
-        val name = Prefs.userName.value.trim()
-        if (name.isNotEmpty()) appendLine("The user's name is $name.")
-        val facts = MemoryStore.recent(memories).asReversed()
-        if (facts.isNotEmpty()) {
-            appendLine("What the user told you about themselves before (use it only when it helps):")
-            facts.forEach { appendLine("- $it") }
+        if (personal.name.isNotEmpty()) appendLine(headers(small).name(personal.name))
+        if (personal.facts.isNotEmpty()) {
+            appendLine(headers(small).facts)
+            personal.facts.forEach { appendLine("- $it") }
         }
         if (!mayWrite) return
         if (compact) {

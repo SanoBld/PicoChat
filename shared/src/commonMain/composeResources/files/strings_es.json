@@ -1184,5 +1184,20 @@
  "proj_tpl_travel": "Viaje",
  "proj_tpl_travel_inst": "Me ayudas a preparar este viaje: itinerario, presupuesto y reservas. Ten en cuenta los documentos y mis gustos.",
   "set_ai_not_done": "No he cambiado ningún ajuste. Este es «{name}»: puedes cambiarlo tú.",
-  "set_ai_dark_too": "También he puesto el tema oscuro."
+  "set_ai_dark_too": "También he puesto el tema oscuro.",
+  "pc_title": "Contexto personal",
+  "pc_sub": "Tu nombre y cómo debe responderte la IA",
+  "pc_how": "Cómo responder",
+  "pc_preview": "Ver lo que recibe la IA",
+  "pc_preview_none": "Nada por ahora.",
+  "pc_preview_memories": "Recuerdos enviados ({n}):",
+  "pc_preview_off": "La memoria está desactivada: tu nombre y tus recuerdos no se envían.",
+  "mem_add_short": "Añadir",
+  "mem_import_file": "Desde un archivo",
+  "mem_search": "Buscar un recuerdo",
+  "mem_none_found": "Ningún recuerdo coincide.",
+  "mem_edit": "Editar el recuerdo",
+  "mem_deleted": "Recuerdo borrado",
+  "undo": "Deshacer",
+  "mem_import_ai": "De otra IA"
 }

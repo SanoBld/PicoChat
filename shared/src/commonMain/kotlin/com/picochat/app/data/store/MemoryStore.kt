@@ -52,6 +52,22 @@ object MemoryStore {
         saveLocal()
     }
 
+    /** New text for one fact. False when it is empty, too short or already said by another one. */
+    fun edit(id: String, text: String): Boolean {
+        val t = text.trim().trimEnd('.').trim()
+        if (t.length < 3 || _items.value.any { it.id != id && it.text.equals(t, ignoreCase = true) }) return false
+        _items.value = _items.value.map { if (it.id == id) it.copy(text = t) else it }
+        saveLocal()
+        return true
+    }
+
+    /** Puts back a fact that was just removed, where it was. */
+    fun restore(item: MemoryItem, index: Int) {
+        if (_items.value.any { it.id == item.id || it.text.equals(item.text, ignoreCase = true) }) return
+        _items.value = _items.value.toMutableList().apply { add(index.coerceIn(0, size), item) }
+        saveLocal()
+    }
+
     fun clear() {
         _items.value = emptyList()
         saveLocal()

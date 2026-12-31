@@ -53,6 +53,7 @@ internal enum class WritingStyle(val temperature: Double, val label: String) {
 @Composable
 fun ChatSettingsPage(nav: NavController, tab: MutableState<String> = remember { SettingsTabs.start("chat") }) {
     var resetting by remember { mutableStateOf(false) }
+    var personal by remember { mutableStateOf(false) }
     val recommended by rememberRecommended()
     val best = recommended?.forEffort
     SettingsPageFrame(nav, tr("set_chat"), tabs = "chat", tab = tab) {
@@ -99,18 +100,7 @@ fun ChatSettingsPage(nav: NavController, tab: MutableState<String> = remember { 
                 switchRow(Icons.Rounded.Campaign, "set_ai_say", Prefs.sayActions)
             }
             SettingsSection(tr("cs_personal")) {
-                row {
-                    SettingTextRow(
-                        Icons.Rounded.Badge, tr("ap_name"), tr("ap_name_hint"), Prefs.userName.value,
-                        onChanged = { Prefs.userName.set(it.trim()) },
-                    )
-                }
-                row {
-                    SettingTextRow(
-                        Icons.Rounded.Psychology, tr("cs_system_prompt"), tr("cs_system_prompt_hint"), Prefs.systemPrompt.value,
-                        onChanged = { Prefs.systemPrompt.set(it.trim().ifEmpty { DEFAULT_SYSTEM_PROMPT }) },
-                    )
-                }
+                row { PersonalContextRow { personal = true } }
             }
             SettingsSection(tr("cs_interface")) {
                 switchRow(Icons.Rounded.Stream, "cs_stream", Prefs.streamResponses)
@@ -129,6 +119,7 @@ fun ChatSettingsPage(nav: NavController, tab: MutableState<String> = remember { 
             }
         }
     }
+    if (personal) PersonalContextSheet { personal = false }
     if (resetting) {
         AlertDialog(
             onDismissRequest = { resetting = false },
