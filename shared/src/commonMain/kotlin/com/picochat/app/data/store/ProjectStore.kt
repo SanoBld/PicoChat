@@ -31,6 +31,8 @@ data class Project(
     val name: String = "",
     val description: String = "",
     val icon: String = "📁",
+    /** Its colour: 0 = the theme's, then one of the choices of the app. */
+    val color: Int = 0,
     val instructions: String = "",
     val files: List<ProjectFile> = emptyList(),
     /** Facts remembered in the chats of this project, newest first. */
@@ -84,8 +86,8 @@ object ProjectStore {
 
     fun get(id: String): Project? = if (id.isEmpty()) null else _projects.value.firstOrNull { it.id == id }
 
-    fun create(name: String, description: String = "", icon: String = "📁"): Project {
-        val p = Project(name = name.trim(), description = description.trim(), icon = icon)
+    fun create(name: String, description: String = "", icon: String = "📁", color: Int = 0): Project {
+        val p = Project(name = name.trim(), description = description.trim(), icon = icon, color = color)
         _projects.update { listOf(p) + it }
         changed(p.id)
         return p

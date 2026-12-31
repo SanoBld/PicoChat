@@ -1184,5 +1184,11 @@
  "proj_tpl_travel": "Travel",
  "proj_tpl_travel_inst": "You help me plan this trip: route, budget, things to book. Take the documents and my tastes into account.",
   "set_ai_not_done": "I have not changed any setting. Here is “{name}”: you can change it yourself.",
-  "set_ai_dark_too": "I also switched to the dark theme."
+  "set_ai_dark_too": "I also switched to the dark theme.",
+ "proj_overview": "Project overview",
+ "proj_ask": "Ask something in this project",
+ "proj_tab_custom": "Options",
+ "proj_no_chat": "No chat yet. Write your first question above.",
+ "proj_any_emoji": "Any emoji: type or paste it",
+ "proj_color": "Colour {n}"
 }

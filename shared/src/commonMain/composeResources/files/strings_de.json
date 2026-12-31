@@ -1184,5 +1184,11 @@
  "proj_tpl_travel": "Reise",
  "proj_tpl_travel_inst": "Du hilfst mir, diese Reise zu planen: Route, Budget, Buchungen. Berücksichtige die Dokumente und meine Vorlieben.",
   "set_ai_not_done": "Ich habe keine Einstellung geändert. Hier ist „{name}“: Du kannst sie selbst ändern.",
-  "set_ai_dark_too": "Ich habe auch das dunkle Design eingeschaltet."
+  "set_ai_dark_too": "Ich habe auch das dunkle Design eingeschaltet.",
+ "proj_overview": "Projektübersicht",
+ "proj_ask": "Etwas in diesem Projekt fragen",
+ "proj_tab_custom": "Optionen",
+ "proj_no_chat": "Noch keine Chats. Schreiben Sie oben Ihre erste Frage.",
+ "proj_any_emoji": "Beliebiges Emoji: eingeben oder einfügen",
+ "proj_color": "Farbe {n}"
 }
