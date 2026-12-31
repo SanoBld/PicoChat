@@ -1,5 +1,6 @@
 package com.picochat.app.ui.screens.home
 
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
@@ -128,7 +129,9 @@ private fun ChatMenuDrawer(nav: NavController, state: DrawerState) {
         drawerContainerColor = scheme.surfaceContainerLow,
         windowInsets = WindowInsets(0, 0, 0, 0),
     ) {
-        Box(Modifier.weight(1f)) {
+        // An opening drawer gives the focus to the first thing that can take it, which would be the search field:
+        // the keyboard came up by itself and hid the settings button. This box takes it instead.
+        Box(Modifier.weight(1f).focusable()) {
             ChatListScreen(
                 selectedId = nav.home.chatId,
                 onOpen = { nav.showChat(it) },
