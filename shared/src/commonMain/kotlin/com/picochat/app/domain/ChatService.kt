@@ -106,7 +106,7 @@ object ChatService {
             files = files.map { it.name },
             images = files.mapNotNull { it.imagePath },
         )
-        files.forEach { f -> f.path?.let(DocStore::bytes)?.let { DocStore.put(user, f.name, it) } }
+        files.forEach { f -> (f.path ?: f.imagePath)?.let(DocStore::bytes)?.let { DocStore.put(user, f.name, it) } }
         ChatStore.update(chatId) { c ->
             c.copy(
                 messages = c.messages + user,
