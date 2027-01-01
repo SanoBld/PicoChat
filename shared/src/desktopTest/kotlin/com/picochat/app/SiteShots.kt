@@ -297,6 +297,16 @@ object SiteScenes {
         Prefs.memoryEnabled.set(true)
     }
 
+    private fun fileAnswer(question: String, chat: File, viewer: File) {
+        Prefs.memoryEnabled.set(false)
+        Stage.phone().use { s ->
+            s.live(3.0); s.ask(question); s.photo(chat)
+            println(ChatStore.chats.value.first().messages.last().text.take(1500))
+            s.tap(" · Ouvrir", 4.0); s.photo(viewer)
+        }
+        Prefs.memoryEnabled.set(true)
+    }
+
     /** Opens a page of the settings, further down the list if needed. */
     private fun Stage.setting(name: String) {
         live(3.0)
@@ -309,7 +319,7 @@ object SiteScenes {
     val all: List<Pair<String, (File) -> Unit>> = listOf(
         "memory" to { dir ->
             for (t in listOf("Habite à Lyon avec un chat, Biscuit", "Préfère les réponses courtes", "Est végétarienne")) MemoryStore.add(t)
-            Stage.phone().use { s -> s.live(3.0); s.tab("Mémoire", 2.0); s.swipe(-430f); s.live(1.5); s.photo(File(dir, "memory.png")) }
+            Stage.phone().use { s -> s.live(3.0); s.tab("Mémoire", 2.5); s.photo(File(dir, "memory.png")) }
         },
         "phone" to { dir ->
             warmUp()
@@ -348,12 +358,16 @@ object SiteScenes {
             }
             ProjectStore.addText(p.id, "Billets d'avion", "Départ de Lyon le 12 avril à 9 h 40, retour le 19 avril.")
             ProjectStore.addText(p.id, "Idées de visites", "Belém, l'Alfama, le tram 28, Sintra.")
-            Stage.phone().use { s -> s.live(3.0); s.tap("Ouvrir le menu", 2.0); s.tap("Projets", 2.0); s.tap("Voyage à Lisbonne", 2.5); s.photo(File(dir, "project.png")) }
+            Stage.phone().use { s -> s.live(3.0); s.tap("Ouvrir le menu", 2.0); s.tap("Projets", 2.0); s.tap("Voyage à Lisbonne", 2.5); s.tapTab("Documents", 2.0); s.photo(File(dir, "project.png")) }
         },
         "chatset" to { dir ->
             Stage.phone().use { s -> s.live(3.0); s.ask("Active le noir pur"); s.photo(File(dir, "chatset.png")) }
             Prefs.pureBlack.set(false)
         },
+        "store" to { dir -> Stage.phone().use { s -> s.live(3.0); s.tab("Modèles", 5.0); s.tapTab("Code", 3.0); s.photo(File(dir, "store.png")) } },
+        "doc" to { dir -> fileAnswer("Fais-moi un fichier Word : une courte lettre pour demander à mon propriétaire de réparer le chauffage.", File(dir, "doc-chat.png"), File(dir, "doc.png")) },
+        "threed" to { dir -> fileAnswer("Crée un fichier 3D .scad d'un bonhomme de neige : trois boules empilées, un nez pointu et un chapeau.", File(dir, "3d-chat.png"), File(dir, "3d.png")) },
+        "voice" to { dir -> Stage.phone().use { s -> s.live(3.0); s.tap("Mode vocal", 5.0); s.photo(File(dir, "voice.png")) } },
         "updates" to { dir -> Stage.phone().use { s -> s.setting("Mises à jour"); s.live(3.0); s.photo(File(dir, "updates.png")) } },
         // last: the home page then says that the sync waits for another device
         "sync" to { dir -> Stage.phone().use { s -> s.setting("Synchronisation"); s.tap("Créer un groupe", 3.0); s.photo(File(dir, "sync.png")) } },
