@@ -1,6 +1,15 @@
 {
-  "updated": "2027-01-01T07:14:04Z",
+  "updated": "2027-01-01T12:35:07Z",
   "commits": [
+    {
+      "sha": "7ee1d8536652eb199e5c09d2ebc716c39a10ac56",
+      "message": "docs: website pictures, videos and texts for documents, 3D, the store categories and voice (#85)\n\nClaude-Session: https://claude.ai/code/session_01X5ivpMt458amKxP2V3n8sA\n\nCo-authored-by: Claude <noreply@anthropic.com>",
+      "date": "2027-01-01T12:34:52Z",
+      "author": "SanoBld",
+      "avatar": "https://avatars.githubusercontent.com/u/117576435?v=4",
+      "url": "https://github.com/SanoBld/PicoChat/commit/7ee1d8536652eb199e5c09d2ebc716c39a10ac56",
+      "tags": []
+    },
     {
       "sha": "67b43e1ada7e1a3c9b0c7993ea5e8645a5b97565",
       "message": "fix: voice mode, keyboard and updates on phones, clearer texts (#84)\n\nReplaces #78, #79, #80, #81, #82 and #83.\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>\nClaude-Session: https://claude.ai/code/session_01X5ivpQ2KxbWqyfhtbVrTVk",
